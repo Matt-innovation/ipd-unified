@@ -2,9 +2,9 @@
  "login": {
   "file": "training/videos/01-login.mp4",
   "poster": "training/videos/01-login.jpg",
-  "v": "202611282250",
+  "v": "202611300453",
   "voice": "en-AU-WilliamNeural",
-  "seconds": 164,
+  "seconds": 185,
   "w": 1296,
   "h": 3072
  },
@@ -29,9 +29,9 @@
  "quote": {
   "file": "training/videos/04-quote.mp4",
   "poster": "training/videos/04-quote.jpg",
-  "v": "202611290208",
+  "v": "202611300512",
   "voice": "en-AU-WilliamNeural",
-  "seconds": 256,
+  "seconds": 284,
   "w": 1296,
   "h": 3072
  },
@@ -56,9 +56,9 @@
  "sendclient": {
   "file": "training/videos/07-sendclient.mp4",
   "poster": "training/videos/07-sendclient.jpg",
-  "v": "202611290219",
+  "v": "202611300504",
   "voice": "en-AU-WilliamNeural",
-  "seconds": 153,
+  "seconds": 170,
   "w": 1296,
   "h": 3072
  },

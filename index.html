@@ -444,6 +444,12 @@ body.mk-open{overflow:hidden}
 .q9-tab.on{color:var(--text);border-bottom-color:#d97706}
 .q9-panel{margin-bottom:10px}
 .op-total{margin-top:8px;font-size:14px}
+.qs-jtrow.jt3 .qs-jtbtn{min-width:0}
+.qs-jthint{margin-top:8px;padding:8px 10px;border-radius:8px;background:#fef3c7;color:#92400e;font-size:13px;font-weight:600;display:flex;flex-wrap:wrap;align-items:center;gap:8px}
+.eq-lim table{border-collapse:collapse;margin:6px 0}.eq-lim th,.eq-lim td{padding:3px 6px;font-size:13px;text-align:left}.eq-lim input{width:58px;padding:4px;font-size:16px}
+.nv-upd{position:fixed;left:50%;top:calc(10px + env(safe-area-inset-top));transform:translateX(-50%);z-index:10000;background:#111;color:#fff;font-weight:700;font-size:14px;padding:8px 16px;border-radius:20px;box-shadow:0 4px 14px rgba(0,0,0,.35)}
+.sm-ver{padding:8px 16px calc(10px + env(safe-area-inset-bottom));font-size:11px;color:var(--text-mid);border-top:1px solid var(--border)}
+.me-ver{font-size:11px;color:var(--text-mid);margin-top:6px}
 .nv-bar{position:fixed;left:12px;right:12px;bottom:calc(12px + env(safe-area-inset-bottom));z-index:9999;display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding:10px 12px;border-radius:12px;background:#1e3a5f;color:#fff;font-size:14px;box-shadow:0 4px 16px rgba(0,0,0,.3)}
 .pl-sec{font-size:12px;font-weight:800;color:var(--text-mid);text-transform:uppercase;letter-spacing:.03em;margin-top:4px}
 .pl-opt{display:flex;gap:8px;align-items:flex-start;padding:8px;border:1px solid var(--border2);border-radius:var(--radius-sm);font-size:14px}
@@ -2537,7 +2543,8 @@ body.sm-on .top-logo-mark{width:26px;height:26px;font-size:14px}
 const GP_SETTINGS = {
   targets: {                 // target gross profit by job type
     maintenance:  0.55,      // Maintenance
-    construction: 0.45,      // Construction / Reno / Hot water
+    construction: 0.45,      // Construction / Reno (and hot water when the job type step has no Hot water tab)
+    hotwater:     0.45,      // Hot water (its own job type in the 9 steps, 30 Nov 2026)
   },
   amberBand: 0.05,           // amber when GP is within 5 points below target, red below that
   labourCostPerHour: {       // what each hour of labour costs IPD (ex GST)
@@ -2751,7 +2758,9 @@ const CAT_COLORS = {
 let onHand = {}, stockCat = 'ALL', quoteCat = 'All', activeScreen = 'stock';
 let reeceCache = {};
 let bundles = [], reece = [], knowledge = [], quote = [];
-let quoteJobType = null; // 'maintenance' | 'construction' — asked at the start of each new quote
+let quoteJobType = null; // 'maintenance' | 'construction' | 'hotwater' — asked at the start of each new quote
+const JT_NAME = { maintenance: 'Maintenance', construction: 'Construction', hotwater: 'Hot water' };
+const JT_LONG = { maintenance: 'maintenance', construction: 'building / reno', hotwater: 'hot water' };
 let quoteDiscountPct = 0; // whole-quote % discount (0–50), shown as its own "Discount (x%)" line
 let knowledgeState = 'loading'; // 'loading' | 'ok' | error message shown on the Knowledge tab
 // Bundle costs (ex GST) from the server's /bundle-costs, keyed by ServiceM8 bundle uuid.
@@ -3205,6 +3214,10 @@ function renderQuote() { return PILOT_UI ? renderQuotePilot() : renderQuoteClass
 // All maths ex GST. Bundle lines use the server's bundle cost (parts × qty, ex GST). A bundle with
 // no known cost — costs not loaded, or any part the server couldn't cost — is left out of GP
 // entirely (its price too — counting its price without its full cost would overstate GP).
+function jtHot() { return !!(PILOT_UI && CURRENT_USER && typeof cqFeat !== 'undefined' && cqFeat && cqFeat.quoteSteps); }
+function jtList() { return jtHot() || quoteJobType === 'hotwater' ? ['maintenance', 'construction', 'hotwater'] : ['maintenance', 'construction']; }
+// hot water on the quote (a hot water bundle or unit): an old draft saved as Construction is offered "Switch to Hot water"
+function jtHasHotWater() { return quote.some(i => i.id !== 'discount' && /hot ?water|\bhwu\b|^bhwu|heat pump|instantaneous|storage (gas|electric)|tempering/i.test((i.name || '') + ' ' + (i.code || ''))); }
 function setQuoteJobType(t) { quoteJobType = t; renderGP(); updateQuoteBar(); if (typeof qdSave === 'function') qdSave(); }
 function isGstFreeLine(i) {
   // Reece lines carry the price file's GST % (10 or 0) as `markup`.
@@ -3263,22 +3276,21 @@ function eqMin() { return eqSet && eqSet.equipMin > 0 ? eqSet.equipMin : 550; }
 function eqAuto(i) { return i.type !== 'labour' && i.type !== 'bundle' && i.id !== 'discount' && (parseFloat(i.cost) || 0) >= eqMin() - 1e-9; }
 function eqIsSet(i) { return i.id !== 'discount' && (i.equip === true || (i.equip !== false && eqAuto(i))); }
 async function eqLoad() { if (!eqOn()) return; try { const j = await authFetch('/gp-settings'); if (j && j.equipMin) { eqSet = j; if (j.floor) Object.assign(GP_SETTINGS.targets, j.floor); renderGP(); } } catch (e) {} }   // the technician floor is the GP target
-const gpClientLimit = t => (eqSet && eqSet.clientLimit && eqSet.clientLimit[t]) || ({ maintenance: 0.60, construction: 0.50 })[t];
+const gpClientLimit = t => (eqSet && eqSet.clientLimit && eqSet.clientLimit[t]) || ({ maintenance: 0.60, construction: 0.50, hotwater: 0.50 })[t];
 // Quote price target (UPLIFT_SPREAD): the Job GP "Add uplift to reach target" prices at, above the client-side limit so the
 // discount ladder has room. Owners change it (GP limits), everyone sees it. Switch off: the technician floor, as before.
-const GP_PRICE_DEFAULT = { maintenance: 0.65, construction: 0.55 };
+const GP_PRICE_DEFAULT = { maintenance: 0.65, construction: 0.55, hotwater: 0.55 };
 function gpPriceTarget(t) {
   if (!(typeof usOn === 'function' && usOn())) return GP_SETTINGS.targets[t];
   const v = (eqSet && eqSet.priceTarget && eqSet.priceTarget[t]) || GP_PRICE_DEFAULT[t];
   return Math.max(v, gpClientLimit(t), GP_SETTINGS.targets[t]);
 }
-async function eqLimits() {
+function eqLimits() { const f = document.getElementById('eq-lim-form'); if (f) { f.hidden = !f.hidden; return; } }
+async function eqLimitsSave() {
   if (!eqSet || !eqSet.canChange) return;
-  const f = eqSet.floor, c = eqSet.clientLimit, ask = (q, v) => { const a = prompt(q, String(Math.round(v * 100))); return a == null ? null : parseFloat(a); };
-  const v = [ask('Technician floor, maintenance (%):', f.maintenance), ask('Technician floor, building / reno / hot water (%):', f.construction), ask('Client-side GP limit, maintenance (%):', c.maintenance), ask('Client-side GP limit, building / reno / hot water (%):', c.construction)];
-  const pt = eqSet.priceTarget; if (pt && usOn()) v.push(ask('Quote price target, maintenance (%): what Add uplift to reach target prices at', pt.maintenance), ask('Quote price target, building / reno / hot water (%):', pt.construction));
-  if (v.some(x => x == null || !(x >= 10 && x <= 90))) return showToast('Not changed: use a GP from 10% to 90%');
-  try { eqSet = await authFetch('/gp-settings', { method: 'POST', body: JSON.stringify({ floor: { maintenance: v[0], construction: v[1] }, clientLimit: { maintenance: v[2], construction: v[3] }, ...(v.length > 4 ? { priceTarget: { maintenance: v[4], construction: v[5] } } : {}) }) }); Object.assign(GP_SETTINGS.targets, eqSet.floor); showToast('GP limits saved'); updateQuoteUI(); renderGP(); } catch (e) { showToast('Not saved: ' + e.message); }
+  const body = { floor: {}, clientLimit: {} }; if (usOn()) body.priceTarget = {};
+  for (const el of document.querySelectorAll('#eq-lim-form [data-eqk]')) { const v = parseFloat(el.value); if (!(v >= 10 && v <= 90)) return showToast('Not changed: use a GP from 10% to 90%'); body[el.dataset.eqk][el.dataset.eqt] = v; }
+  try { eqSet = await authFetch('/gp-settings', { method: 'POST', body: JSON.stringify(body) }); Object.assign(GP_SETTINGS.targets, eqSet.floor); showToast('GP limits saved'); updateQuoteUI(); renderGP(); } catch (e) { showToast('Not saved: ' + e.message); }
 }
 async function eqChange() {
   if (!eqSet || !eqSet.canChange) return;
@@ -3308,7 +3320,7 @@ function eqPanelHtml(g) {
   if (g.sellEx > 0) {
     const tgt = quoteJobType ? GP_SETTINGS.targets[quoteJobType] : null;
     out.push('<div class="eq-how">How this was worked out: job sell ' + m2(g.sellEx) + ' ex GST' + (discountFraction() > 0 ? ' (after the discount)' : '') + ' − job cost ' + m2(g.cost) + ' = GP ' + m2(g.sellEx - g.cost) + ' (' + ((g.sellEx - g.cost) / g.sellEx * 100).toFixed(1) + '%)'
-      + (g.equip.length ? '. Set aside: sell ' + m2(g.eSellEx) + ' ex GST, cost ' + m2(g.eCost) : '') + (tgt != null ? '. Target ' + Math.round(tgt * 100) + '% (' + (quoteJobType === 'maintenance' ? 'maintenance' : 'building / reno / hot water') + ')' : '') + '. Sell is ex GST; costs are ex GST.</div>');
+      + (g.equip.length ? '. Set aside: sell ' + m2(g.eSellEx) + ' ex GST, cost ' + m2(g.eCost) : '') + (tgt != null ? '. Target ' + Math.round(tgt * 100) + '% (' + (JT_LONG[quoteJobType] || 'building / reno / hot water') + ')' : '') + '. Sell is ex GST; costs are ex GST.</div>');
   }
   if (allGp != null) out.push('<div class="eq-small">Overall GP with everything included: ' + (allGp * 100).toFixed(1) + '%</div>');
   if (ga.hours > 0 && ga.sellEx > 0) out.push('<div class="eq-small">GP per labour hour: ' + money((ga.sellEx - ga.cost) / ga.hours) + ' an hour (' + (Math.round(ga.hours * 10) / 10) + ' h, everything included)</div>');
@@ -3320,8 +3332,12 @@ function eqPanelHtml(g) {
   if (all.length) out.push('<details class="eq-list"><summary>Major equipment: ' + money(eqMin()) + ' or more each (cost ex GST), set aside by itself' + (eqSet && eqSet.canChange ? '' : ' · set by the owners') + '</summary>'
     + all.map(r => '<label class="eq-row"><input type="checkbox" data-eqid="' + escHtml(r.id) + '"' + (r.on ? ' checked' : '') + '> <span>' + escHtml(r.name.slice(0, 90)) + (r.cost > 0 ? ' <small>cost $' + r.cost.toFixed(0) + '</small>' : '') + '</span></label>').join('')
     + (eqSet && eqSet.canChange ? '<button type="button" class="eq-chg" onclick="eqChange()">Change the $' + eqMin().toFixed(0) + ' (owners)</button>' : '') + '</details>');
-  if (eqSet && eqSet.floor) out.push('<details class="eq-list"><summary>GP limits: floor ' + Math.round(eqSet.floor.maintenance * 100) + '% / ' + Math.round(eqSet.floor.construction * 100) + '% · client-side ' + Math.round(gpClientLimit('maintenance') * 100) + '% / ' + Math.round(gpClientLimit('construction') * 100) + '%' + (usOn() ? ' · price target ' + Math.round(gpPriceTarget('maintenance') * 100) + '% / ' + Math.round(gpPriceTarget('construction') * 100) + '%' : '') + ' (maintenance / building)</summary>'
-    + '<div class="eq-small">Technician floor: the lowest Job GP your own discount can reach. Client-side limit: the discount ladder the client sees never goes below it.' + (usOn() ? ' Quote price target: 🎯 Add uplift to reach target prices every choice at this Job GP, so the ladder has room to discount.' : '') + '</div>' + (eqSet.canChange ? '<button type="button" class="eq-chg" onclick="eqLimits()">Change the GP limits (owners)</button>' : '') + '</details>');
+  const jts = jtList(), p3 = fn => jts.map(t => Math.round(fn(t) * 100) + '%').join(' / ');
+  if (eqSet && eqSet.floor) out.push('<details class="eq-list"><summary>GP limits: floor ' + p3(t => GP_SETTINGS.targets[t]) + ' · client-side ' + p3(gpClientLimit) + (usOn() ? ' · price target ' + p3(gpPriceTarget) : '') + ' (' + jts.map(t => JT_LONG[t]).join(' / ') + ')</summary>'
+    + '<div class="eq-small">Technician floor: the lowest Job GP your own discount can reach. Client-side limit: the discount ladder the client sees never goes below it.' + (usOn() ? ' Quote price target: 🎯 Add uplift to reach target prices every choice at this Job GP, so the ladder has room to discount.' : '') + '</div>' + (eqSet.canChange ? '<button type="button" class="eq-chg" onclick="eqLimits()">Change the GP limits (owners)</button>'
+      + '<div id="eq-lim-form" class="eq-lim" hidden><table><tr><th></th><th>Floor</th><th>Client-side</th>' + (usOn() ? '<th>Price target</th>' : '') + '</tr>'
+      + jts.map(t => '<tr><td>' + JT_NAME[t] + '</td>' + [['floor', GP_SETTINGS.targets[t]], ['clientLimit', gpClientLimit(t)]].concat(usOn() ? [['priceTarget', gpPriceTarget(t)]] : []).map(([k, v]) => '<td><input type="number" inputmode="decimal" min="10" max="90" step="1" data-eqk="' + k + '" data-eqt="' + t + '" value="' + Math.round(v * 100) + '">%</td>').join('') + '</tr>').join('')
+      + '</table><button type="button" class="eq-chg" onclick="eqLimitsSave()">Save GP limits</button></div>' : '') + '</details>');
   return out.join('');
 }
 document.addEventListener('change', e => { const c = e.target.closest && e.target.closest('[data-eqid]'); if (c) eqToggle(c.dataset.eqid); });
@@ -3408,7 +3424,8 @@ function renderGP() {
   const target = T[quoteJobType];
   const typeRow = qsMode ? '' : '<div class="gp-type-row">'
     + `<button class="gp-type${quoteJobType==='maintenance'?' active':''}" onclick="setQuoteJobType('maintenance')">Maintenance (target ${pctTxt(T.maintenance)})</button>`
-    + `<button class="gp-type${quoteJobType==='construction'?' active':''}" onclick="setQuoteJobType('construction')">Construction / Reno / Hot water (target ${pctTxt(T.construction)})</button></div>`;
+    + `<button class="gp-type${quoteJobType==='construction'?' active':''}" onclick="setQuoteJobType('construction')">Construction / Reno${jtList().includes('hotwater') ? '' : ' / Hot water'} (target ${pctTxt(T.construction)})</button>`
+    + (jtList().includes('hotwater') ? `<button class="gp-type${quoteJobType==='hotwater'?' active':''}" onclick="setQuoteJobType('hotwater')">Hot water (target ${pctTxt(T.hotwater)})</button>` : '') + '</div>';
   const g = calcGP();
   let body;
   if (g.sellEx <= 0) {
@@ -4889,12 +4906,14 @@ function showLogin() {
 function setUser(u) {
   CURRENT_USER = u;
   enablePilotUI();
+  setTimeout(() => { if (typeof nvCheck === 'function') nvCheck(); }, 1500);   // on open: is there a newer app version?
   if (typeof qdRestore === 'function') qdRestore();
   try { localStorage.setItem(AUTH_USER_KEY, JSON.stringify(u)); } catch (e) {}
   document.getElementById('login-overlay').hidden = true;
   document.getElementById('pin-overlay').classList.add('hidden');   // a personal login replaces the PIN
   document.getElementById('me-card').hidden = false;
   document.getElementById('me-line').textContent = 'Logged in as ' + u.name + ' — ' + (ROLE_NAMES[u.role] || u.role) + (u.title ? ' (' + u.title + ')' : '');
+  { const ml = document.getElementById('me-line'); let mv = document.getElementById('me-ver'); if (ml && !mv) { mv = document.createElement('div'); mv.id = 'me-ver'; mv.className = 'me-ver'; ml.after(mv); } if (mv) mv.textContent = 'App version ' + APP_VERSION; }
   document.getElementById('me-users-btn').hidden = !u.canManageUsers;
   document.getElementById('me-sched-btn').hidden = !u.canManageUsers;
   if (typeof renderHome === 'function') renderHome();
@@ -5070,6 +5089,7 @@ const HOME5_TEXT = { quote: ['Build a quote', 'Price a job, send to ServiceM8'],
 function home5On() { return !!(PILOT_UI && CURRENT_USER && typeof cqFeat !== 'undefined' && cqFeat && cqFeat.homeTabs); }
 function smRender() {
   const on = home5On();
+  const sv = document.getElementById('sm-ver'); if (sv) sv.textContent = 'App version ' + APP_VERSION;
   document.body.classList.toggle('sm-on', on);
   const list = document.getElementById('sm-list'); if (!list || !on) return;
   const items = HOME_ACTIONS.filter(homeAllowed).filter(a => !HOME5.includes(a.id));
@@ -6126,7 +6146,7 @@ document.addEventListener('input', e => {
 // ── REPORT A PROBLEM ─────────────────────────────────────────────────────────
 // Logged-in staff only. Their words plus what the app knows (screen, version, phone, recent errors and — if
 // ticked — the job number and quote lines). Saved on our server and emailed to Matt. Never to ServiceM8.
-const APP_VERSION = '2026-11-30c pilot';   // bump on every release: logged-in phones see the change and refresh (nvCheck)
+const APP_VERSION = '2026-11-30e pilot';   // bump on every release: logged-in phones see the change and refresh (nvCheck)
 const RP_ERRORS = [];
 window.addEventListener('error', e => { RP_ERRORS.push(new Date().toISOString().slice(11, 19) + ' ' + String(e.message || 'error').slice(0, 200) + (e.filename ? ' @' + String(e.filename).split('/').pop() + ':' + e.lineno : '')); if (RP_ERRORS.length > 20) RP_ERRORS.shift(); });
 window.addEventListener('unhandledrejection', e => { RP_ERRORS.push(new Date().toISOString().slice(11, 19) + ' ' + String((e.reason && e.reason.message) || e.reason || 'rejected').slice(0, 200)); if (RP_ERRORS.length > 20) RP_ERRORS.shift(); });
@@ -6946,7 +6966,7 @@ function bbGp(f) {   // price and GP of the form, with major equipment set aside
   for (const l of lab) { cost += l.hours * BB_RATE[l.kind].cost(); sellSum += l.hours * BB_RATE[l.kind].sell(); hours += l.hours; }
   const price = f.priceTouched ? Number(f.priceInc) || 0 : Math.round(sellSum * 100) / 100, ex = price / 1.1;
   const all = ex > 0 ? (ex - cost) / ex : null, jobEx = ex - eSellEx, job = jobEx > 0 ? (jobEx - (cost - eCost)) / jobEx : null;
-  const target = BB_45.includes(f.category) ? GP_SETTINGS.targets.construction : GP_SETTINGS.targets.maintenance;
+  const target = f.category === 'Hot water' ? GP_SETTINGS.targets.hotwater : BB_45.includes(f.category) ? GP_SETTINGS.targets.construction : GP_SETTINGS.targets.maintenance;
   return { price, sellSum, cost, all, job, set, hours, perHour: hours > 0 ? (ex - cost) / hours : null, target };
 }
 function bbRender() {
@@ -7508,7 +7528,8 @@ function cqSendSum() {
 function qsJtRender() {
   const box = document.getElementById('qs-jt'); if (!box) return;
   const b = (k, t, sub) => '<button type="button" class="qs-jtbtn' + (quoteJobType === k ? ' on' : '') + '" data-qsjt="' + k + '" aria-pressed="' + (quoteJobType === k) + '">' + t + '<small>' + sub + '</small></button>';
-  const h = '<div class="qs-jtrow">' + b('maintenance', 'Maintenance', 'repairs, leaks, blockages, service calls') + b('construction', 'Construction', 'building, renovation, hot water') + '</div><div class="qs-note">This sets the GP targets in the background.</div>';
+  const hint = quoteJobType === 'construction' && jtHasHotWater() ? '<div class="qs-jthint" id="qs-jthint">This quote has hot water on it and was saved as Construction. Hot water is now its own job type. <button type="button" class="q-btn" data-qsjt="hotwater">Switch to Hot water</button></div>' : '';
+  const h = '<div class="qs-jtrow jt3">' + b('maintenance', 'Maintenance', 'repairs, leaks, blockages, service calls') + b('construction', 'Construction', 'building, renovation') + b('hotwater', 'Hot water', 'hot water units, replacements') + '</div>' + hint + '<div class="qs-note">This sets the GP targets in the background.</div>';
   if (box.innerHTML !== h) box.innerHTML = h;
 }
 document.addEventListener('click', e => { const b = e.target.closest && e.target.closest('[data-qsjt]'); if (!b) return; setQuoteJobType(b.dataset.qsjt); qsJtRender(); if (typeof qsRender === 'function') qsRender(); });
@@ -7562,19 +7583,51 @@ document.addEventListener('click', e => { const b = e.target.closest && e.target
 // ── NEW VERSION CHECK (logged-in app only; the shared PIN app is unchanged) ──────────────────────────
 // Every 5 minutes and when the app comes back to the screen, it reads the app's version from the server. If it is
 // newer: with no quote lines on screen it refreshes by itself; otherwise a bar offers "Refresh now".
+// AUTO-UPDATE (logged in): on open, when the app comes back to the front, and every 5 minutes, ask the server for its
+// APP_VERSION. If it is newer: wait until nobody is typing or drawing, save the draft, show "Updating…", and load a fresh
+// copy (a new address, so no cached copy is used). If the same old copy comes back twice, offer "Refresh now" instead.
+const NV = { want: null, timer: null, lastEdit: 0 };
+['input', 'keydown', 'pointerdown'].forEach(t => document.addEventListener(t, e => { if (e.target && e.target.closest && e.target.closest('input,textarea,select,[contenteditable],#mk')) NV.lastEdit = Date.now(); }, true));
+function nvBusy() {
+  const a = document.activeElement, mk = document.getElementById('mk');
+  if (a && a.matches && a.matches('input:not([type=checkbox]):not([type=radio]):not([type=button]),textarea,select,[contenteditable="true"]')) return 'typing';
+  if (Date.now() - NV.lastEdit < 5000) return 'typing';
+  if ((mk && !mk.hidden) || document.body.classList.contains('mk-open')) return 'drawing';
+  if (document.querySelector('#sign-pad:not([hidden]), .sig-open')) return 'signing';
+  return '';
+}
+function nvTried(v) { try { const t = JSON.parse(sessionStorage.getItem('ipd_nv_tried') || '{}'); return t.v === v && Date.now() - t.at < 10 * 60e3 ? t.n : 0; } catch (e) { return 0; } }
+function nvApply() {
+  clearTimeout(NV.timer); if (!NV.want) return;
+  if (nvBusy() || document.visibilityState !== 'visible') { NV.timer = setTimeout(nvApply, 2000); return; }
+  if (nvTried(NV.want) >= 2) {   // the server keeps giving the old copy: ask instead of looping
+    if (!document.getElementById('nv-bar')) { const bar = document.createElement('div'); bar.id = 'nv-bar'; bar.className = 'nv-bar';
+      bar.innerHTML = 'A new version (' + escHtml(NV.want) + ') is ready. <button type="button" class="q-btn primary" onclick="nvGo(true)">Refresh now</button> <button type="button" class="q-btn" onclick="this.parentNode.remove()">Later</button>'; document.body.appendChild(bar); }
+    return;
+  }
+  nvGo(false);
+}
+function nvGo(force) {
+  try { if (typeof qdSaveNow === 'function') qdSaveNow(); } catch (e) {}   // the quote on screen is kept first
+  try { const n = nvTried(NV.want); sessionStorage.setItem('ipd_nv_tried', JSON.stringify({ v: NV.want, n: force ? 0 : n + 1, at: Date.now() })); } catch (e) {}
+  let m = document.getElementById('nv-upd'); if (!m) { m = document.createElement('div'); m.id = 'nv-upd'; m.className = 'nv-upd'; m.textContent = 'Updating…'; document.body.appendChild(m); }
+  const q = new URLSearchParams(location.search); q.set('v', String(NV.want || Date.now()).replace(/\s+/g, '-'));
+  setTimeout(() => location.replace(location.pathname + '?' + q.toString() + location.hash), 700);
+}
 async function nvCheck() {
-  if (!(PILOT_UI && CURRENT_USER) || document.getElementById('nv-bar')) return;
+  if (!(PILOT_UI && CURRENT_USER) || document.getElementById('nv-upd')) return;
+  try { if ('serviceWorker' in navigator) { const reg = await navigator.serviceWorker.getRegistration(); if (reg) reg.update().catch(() => {}); } } catch (e) {}
   try {
     const r = await fetch(location.pathname + '?nv=' + Date.now(), { cache: 'no-store' }); if (!r.ok) return;
     const m = /const APP_VERSION = '([^']+)'/.exec(await r.text()); if (!m || m[1] === APP_VERSION) return;
-    if (!quote.some(i => i.id !== 'discount') && document.visibilityState === 'visible') { location.reload(); return; }
-    const bar = document.createElement('div'); bar.id = 'nv-bar'; bar.className = 'nv-bar';
-    bar.innerHTML = 'A new version of the app is ready. <button type="button" class="q-btn primary" onclick="location.reload()">Refresh now</button> <button type="button" class="q-btn" onclick="this.parentNode.remove()">Later</button>';
-    document.body.appendChild(bar);
+    NV.want = m[1]; nvApply();
   } catch (e) {}
 }
 setInterval(nvCheck, 5 * 60 * 1000);
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') nvCheck(); });
+window.addEventListener('pageshow', e => { if (e.persisted) nvCheck(); });    // brought back from memory (iPhone / iPad Home Screen app)
+window.addEventListener('focus', () => nvCheck());
+window.addEventListener('online', () => nvCheck());
 
 // ── CLEAR QUOTE (QUOTE_STEPS=on, logged in) ───────────────────────────────────────────────────────────
 // One "Clear quote" at the top of the steps. It asks first; job number and client details stay unless the tick says
@@ -8107,7 +8160,7 @@ function qsSummary(n) {
   switch (n) {
     case 1: return job ? 'Job ' + job : 'No job number yet';
     case 2: { const d = job && typeof cqClientGet === 'function' ? cqClientGet(job) : null; return d && d.name ? d.name + ((d.sm8 && d.sm8.address) ? ', ' + d.sm8.address.split(',')[0] : '') : 'Not read yet'; }
-    case 3: return quoteJobType === 'maintenance' ? 'Maintenance' : quoteJobType === 'construction' ? 'Construction' : 'Choose the job type';
+    case 3: return JT_NAME[quoteJobType] || 'Choose the job type';
     case 4: { const t = v('q-job-desc'); return (typeof scOn === 'function' && scOn() ? 'Scope of Work: ' : 'Job description: ') + (t ? 'written' : 'empty') + (typeof scOn === 'function' && scOn() && typeof soMode === 'function' ? ' · invoice: ' + ({ none: 'not set', same: 'same', different: 'own text' })[soMode()] : ''); }
     case 5: { const it = [...document.querySelectorAll('#cq-list .cq-item[data-cq]')], k = it.length, sh = it.filter(x => (x.querySelector('[data-cqclient]') || {}).checked).length, w = it.filter(x => /Waiting|Sending/.test(x.textContent)).length;
       return k ? 'Photos: ' + k + ' added' + (phOn() ? ', ' + sh + ' shown to client' + (w ? ', ' + w + ' waiting for the diary' : '') : '') : 'No photos'; }
@@ -8875,6 +8928,6 @@ function trOnScreen() { trGuideFix(); if (CURRENT_USER && PILOT_UI && !trCourse)
 
 window.addEventListener('load',init);
 </script>
-<div id="side-menu" aria-hidden="true"><div class="sm-back" onclick="smClose()"></div><nav class="sm-panel" aria-label="Menu"><div class="sm-hd"><span>Menu</span><button class="sm-close" onclick="smClose()" aria-label="Close menu">✕</button></div><div class="sm-list" id="sm-list"></div></nav></div>
+<div id="side-menu" aria-hidden="true"><div class="sm-back" onclick="smClose()"></div><nav class="sm-panel" aria-label="Menu"><div class="sm-hd"><span>Menu</span><button class="sm-close" onclick="smClose()" aria-label="Close menu">✕</button></div><div class="sm-list" id="sm-list"></div><div class="sm-ver" id="sm-ver"></div></nav></div>
 </body>
 </html>
