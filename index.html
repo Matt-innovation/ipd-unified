@@ -3250,12 +3250,21 @@ function eqAuto(i) { return i.type !== 'labour' && i.type !== 'bundle' && i.id !
 function eqIsSet(i) { return i.id !== 'discount' && (i.equip === true || (i.equip !== false && eqAuto(i))); }
 async function eqLoad() { if (!eqOn()) return; try { const j = await authFetch('/gp-settings'); if (j && j.equipMin) { eqSet = j; if (j.floor) Object.assign(GP_SETTINGS.targets, j.floor); renderGP(); } } catch (e) {} }   // the technician floor is the GP target
 const gpClientLimit = t => (eqSet && eqSet.clientLimit && eqSet.clientLimit[t]) || ({ maintenance: 0.60, construction: 0.50 })[t];
+// Quote price target (UPLIFT_SPREAD): the Job GP "Add uplift to reach target" prices at, above the client-side limit so the
+// discount ladder has room. Owners change it (GP limits), everyone sees it. Switch off: the technician floor, as before.
+const GP_PRICE_DEFAULT = { maintenance: 0.65, construction: 0.55 };
+function gpPriceTarget(t) {
+  if (!(typeof usOn === 'function' && usOn())) return GP_SETTINGS.targets[t];
+  const v = (eqSet && eqSet.priceTarget && eqSet.priceTarget[t]) || GP_PRICE_DEFAULT[t];
+  return Math.max(v, gpClientLimit(t), GP_SETTINGS.targets[t]);
+}
 async function eqLimits() {
   if (!eqSet || !eqSet.canChange) return;
   const f = eqSet.floor, c = eqSet.clientLimit, ask = (q, v) => { const a = prompt(q, String(Math.round(v * 100))); return a == null ? null : parseFloat(a); };
   const v = [ask('Technician floor, maintenance (%):', f.maintenance), ask('Technician floor, building / reno / hot water (%):', f.construction), ask('Client-side GP limit, maintenance (%):', c.maintenance), ask('Client-side GP limit, building / reno / hot water (%):', c.construction)];
+  const pt = eqSet.priceTarget; if (pt && usOn()) v.push(ask('Quote price target, maintenance (%): what Add uplift to reach target prices at', pt.maintenance), ask('Quote price target, building / reno / hot water (%):', pt.construction));
   if (v.some(x => x == null || !(x >= 10 && x <= 90))) return showToast('Not changed: use a GP from 10% to 90%');
-  try { eqSet = await authFetch('/gp-settings', { method: 'POST', body: JSON.stringify({ floor: { maintenance: v[0], construction: v[1] }, clientLimit: { maintenance: v[2], construction: v[3] } }) }); Object.assign(GP_SETTINGS.targets, eqSet.floor); showToast('GP limits saved'); updateQuoteUI(); renderGP(); } catch (e) { showToast('Not saved: ' + e.message); }
+  try { eqSet = await authFetch('/gp-settings', { method: 'POST', body: JSON.stringify({ floor: { maintenance: v[0], construction: v[1] }, clientLimit: { maintenance: v[2], construction: v[3] }, ...(v.length > 4 ? { priceTarget: { maintenance: v[4], construction: v[5] } } : {}) }) }); Object.assign(GP_SETTINGS.targets, eqSet.floor); showToast('GP limits saved'); updateQuoteUI(); renderGP(); } catch (e) { showToast('Not saved: ' + e.message); }
 }
 async function eqChange() {
   if (!eqSet || !eqSet.canChange) return;
@@ -3297,8 +3306,8 @@ function eqPanelHtml(g) {
   if (all.length) out.push('<details class="eq-list"><summary>Major equipment: ' + money(eqMin()) + ' or more each (cost ex GST), set aside by itself' + (eqSet && eqSet.canChange ? '' : ' · set by the owners') + '</summary>'
     + all.map(r => '<label class="eq-row"><input type="checkbox" data-eqid="' + escHtml(r.id) + '"' + (r.on ? ' checked' : '') + '> <span>' + escHtml(r.name.slice(0, 90)) + (r.cost > 0 ? ' <small>cost $' + r.cost.toFixed(0) + '</small>' : '') + '</span></label>').join('')
     + (eqSet && eqSet.canChange ? '<button type="button" class="eq-chg" onclick="eqChange()">Change the $' + eqMin().toFixed(0) + ' (owners)</button>' : '') + '</details>');
-  if (eqSet && eqSet.floor) out.push('<details class="eq-list"><summary>GP limits: floor ' + Math.round(eqSet.floor.maintenance * 100) + '% / ' + Math.round(eqSet.floor.construction * 100) + '% · client-side ' + Math.round(gpClientLimit('maintenance') * 100) + '% / ' + Math.round(gpClientLimit('construction') * 100) + '% (maintenance / building)</summary>'
-    + '<div class="eq-small">Technician floor: the lowest Job GP your own discount can reach. Client-side limit: the discount ladder the client sees never goes below it.</div>' + (eqSet.canChange ? '<button type="button" class="eq-chg" onclick="eqLimits()">Change the GP limits (owners)</button>' : '') + '</details>');
+  if (eqSet && eqSet.floor) out.push('<details class="eq-list"><summary>GP limits: floor ' + Math.round(eqSet.floor.maintenance * 100) + '% / ' + Math.round(eqSet.floor.construction * 100) + '% · client-side ' + Math.round(gpClientLimit('maintenance') * 100) + '% / ' + Math.round(gpClientLimit('construction') * 100) + '%' + (usOn() ? ' · price target ' + Math.round(gpPriceTarget('maintenance') * 100) + '% / ' + Math.round(gpPriceTarget('construction') * 100) + '%' : '') + ' (maintenance / building)</summary>'
+    + '<div class="eq-small">Technician floor: the lowest Job GP your own discount can reach. Client-side limit: the discount ladder the client sees never goes below it.' + (usOn() ? ' Quote price target: 🎯 Add uplift to reach target prices every choice at this Job GP, so the ladder has room to discount.' : '') + '</div>' + (eqSet.canChange ? '<button type="button" class="eq-chg" onclick="eqLimits()">Change the GP limits (owners)</button>' : '') + '</details>');
   return out.join('');
 }
 document.addEventListener('change', e => { const c = e.target.closest && e.target.closest('[data-eqid]'); if (c) eqToggle(c.dataset.eqid); });
@@ -3401,7 +3410,8 @@ function renderGP() {
       + `<div class="gp-row"><span>Lowest price to hold target (inc GST)</span><b>${money(lowestInc)}</b></div>`
       + `<div class="gp-row"><span>Room to discount</span><b class="${room < 0 ? 'neg' : ''}">${money(room)}</b></div>`
       // Below target only: same action as the Labour screen's button (same uplift line, units rounded up).
-      + ((typeof usOn === 'function' && usOn() ? usUnitsToTarget() > 0 : gp < target - 1e-9) ? `<button class="gp-max-btn gp-uplift-btn" onclick="addUpliftToTarget()">🎯 Add uplift to reach target${typeof usOn === 'function' && usOn() ? ' (shared into the prices, every option)' : ''}</button>` : '')
+      + ((typeof usOn === 'function' && usOn() ? usUnitsToTarget() > 0 : gp < target - 1e-9) ? `<button class="gp-max-btn gp-uplift-btn" onclick="addUpliftToTarget()">🎯 Add uplift to reach target${typeof usOn === 'function' && usOn() ? ' ' + pctTxt(gpPriceTarget(quoteJobType)) + ' (shared into the prices, every option)' : ''}</button>` : '')
+      + (typeof usOn === 'function' && usOn() ? `<div class="gp-row gp-pt"><span>Quote price target (🎯 prices every choice here)</span><b>${pctTxt(gpPriceTarget(quoteJobType))}</b></div>` : '')
       + (typeof usCur === 'function' && usCur() ? `<div class="eq-small us-note">Uplift $${usCur().U.toFixed(0)} (ex GST) is shared into the line prices (each option carries its own). The client sees only the line prices.</div>` : '');
   }
   const notes = [];
@@ -4457,7 +4467,7 @@ function addUpliftToTarget() {
   const gp = (g.sellEx - g.cost) / g.sellEx;
   if (typeof usOn === 'function' && usOn()) {   // uplift in the prices: every option reaches the target by itself
     const u = usUnitsToTarget();
-    if (!u) { showToast('Every choice the client can make is already at or above the ' + Math.round(target * 100) + '% target, no uplift added'); return; }
+    if (!u) { showToast('Every choice the client can make is already at or above the ' + Math.round(gpPriceTarget(quoteJobType) * 100) + '% price target, no uplift added'); return; }
     addUpliftLine(u); updateQuoteUI();
     const g3 = calcGP(); showToast('Uplift of $' + u + ' (ex GST) shared into the prices, GP now ' + ((g3.sellEx - g3.cost) / g3.sellEx * 100).toFixed(1) + '% whatever the client picks');
     goScreen('quote'); return;
@@ -4645,7 +4655,7 @@ function usShare(i) { const P = usCur(), r = P && P.map.get(i); return r && r.sh
 function usUnitsToTarget() {
   if (!quoteJobType) return 0;
   const lines = quote.filter(i => i.id !== 'uplift' && i.id !== 'discount'); if (!lines.length) return 0;
-  const need = usNeedTotal(usGroups(lines), GP_SETTINGS.targets[quoteJobType], discountFraction());
+  const need = usNeedTotal(usGroups(lines), gpPriceTarget(quoteJobType), discountFraction());
   const up = quote.find(i => i.id === 'uplift'), have = up ? (Number(up.qty) || 0) * UPLIFT.sellIncGst / 1.1 : 0;
   return Math.max(0, Math.ceil(need / (UPLIFT.sellIncGst / 1.1) - (have / (UPLIFT.sellIncGst / 1.1)) - 1e-6));
 }
@@ -6085,7 +6095,7 @@ document.addEventListener('input', e => {
 // ── REPORT A PROBLEM ─────────────────────────────────────────────────────────
 // Logged-in staff only. Their words plus what the app knows (screen, version, phone, recent errors and — if
 // ticked — the job number and quote lines). Saved on our server and emailed to Matt. Never to ServiceM8.
-const APP_VERSION = '2026-11-30a pilot';   // bump on every release: logged-in phones see the change and refresh (nvCheck)
+const APP_VERSION = '2026-11-30b pilot';   // bump on every release: logged-in phones see the change and refresh (nvCheck)
 const RP_ERRORS = [];
 window.addEventListener('error', e => { RP_ERRORS.push(new Date().toISOString().slice(11, 19) + ' ' + String(e.message || 'error').slice(0, 200) + (e.filename ? ' @' + String(e.filename).split('/').pop() + ':' + e.lineno : '')); if (RP_ERRORS.length > 20) RP_ERRORS.shift(); });
 window.addEventListener('unhandledrejection', e => { RP_ERRORS.push(new Date().toISOString().slice(11, 19) + ' ' + String((e.reason && e.reason.message) || e.reason || 'rejected').slice(0, 200)); if (RP_ERRORS.length > 20) RP_ERRORS.shift(); });
