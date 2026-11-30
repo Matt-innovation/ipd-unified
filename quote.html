@@ -22,6 +22,14 @@
   .meta { color: var(--muted); font-size: 14px; }
   .meta div { overflow-wrap: anywhere; }
   .desc { white-space: pre-wrap; margin-top: 10px; }
+  tr.dline { display: none; }
+  .tot.orig { color: #374151; }
+  .ladder.none { background: #fef2f2; color: #991b1b; }
+  button.primary:disabled { opacity: .45; cursor: not-allowed; }
+  .ladder { margin: 6px 0; padding: 8px 10px; border-radius: 10px; background: #ecfdf5; color: #065f46; font-weight: 600; }
+  .tot.sav span:last-child { color: #065f46; }
+  td.ln { white-space: pre-line; }
+  .desc-h { margin: 14px 0 0; font-size: 16px; }
   table { width: 100%; border-collapse: collapse; }
   td { padding: 9px 0; border-bottom: 1px solid var(--line); vertical-align: top; overflow-wrap: anywhere; }
   td.q { width: 48px; text-align: center; color: var(--muted); }
@@ -69,6 +77,9 @@
   tr.haslinks td { border-bottom: 0; padding-bottom: 2px; }
   label.optl { display: flex; align-items: center; gap: 8px; font-size: 13px; font-weight: 700; color: var(--brand); margin-bottom: 4px; }
   label.optl input { width: 24px; height: 24px; margin: 0; flex: none; }
+  .ldesc { font-size: 13px; color: #475569; margin-top: 3px; white-space: pre-line; }
+  .lbd { margin-top: 6px; font-size: 12.5px; color: #475569; border-left: 3px solid #e2e8f0; padding-left: 8px; }
+  .lbd div { display: flex; justify-content: space-between; gap: 10px; padding: 1px 0; }
   tr.off td { color: var(--muted); }
   tr.off td.a { text-decoration: line-through; }
   .opthint { font-size: 13px; color: var(--muted); margin: 0 0 8px; }
@@ -139,11 +150,52 @@ const MOCK_NOTE = 'For illustration only, final layout may vary.';
 let ALL = [], LINKS = [], CHOICE = null;
 // Options the client ticks: required lines + ticked options make the total (deposit 20% over $1,000, as the server works it out).
 const r2 = v => Math.round(v * 100) / 100;
-function totalsNow() {
-  const q = Q, total = r2(q.lines.reduce((t, l, i) => t + (!l.optional || CHOICE.has(i) ? l.qty * l.priceInc : 0), 0));
-  return { totalInc: total, gstInc: r2(total / 11), deposit: total > 1000 ? r2(total * 0.2) : 0 };
+// a % discount line is worked out on what the client chose; stages kept as shares follow the choice (as the server does)
+const lineOn = (l, i) => !l.optional || CHOICE.has(i);
+const baseNow = () => r2(Q.lines.reduce((t, l, i) => t + (lineOn(l, i) && !(l.discountPct > 0) ? l.qty * l.priceInc : 0), 0));
+const lineAmt = (l, i) => (l.discountPct > 0 ? -r2(baseNow() * l.discountPct / 100) : l.qty * l.priceInc);
+function ladderNow() {
+  const q = Q, ld = q.ladder; if (!ld || !(ld.levels || []).length) return { pct: 0, next: null };
+  if (q.signed) return { pct: q.signed.ladderPct || 0, next: null };
+  const metric = ld.mode === 'value' ? baseNow() : q.lines.filter((l, i) => l.optional && CHOICE.has(i)).length;
+  const got = ld.levels.filter(x => metric >= x.min).pop(), next = ld.levels.find(x => metric < x.min && x.pct > (got ? got.pct : 0));
+  return { pct: got ? got.pct : 0, next: next ? { pct: next.pct, more: ld.mode === 'value' ? r2(next.min - metric) : next.min - metric } : null, mode: ld.mode };
 }
-const totalsHtml = () => { const t = totalsNow(); return `<div class="tot big"><span>Total (inc GST)</span><span id="tot-total">${aud(t.totalInc)}</span></div>
+function totalsNow() {
+  const q = Q, before = r2(q.lines.reduce((t, l, i) => t + (lineOn(l, i) ? lineAmt(l, i) : 0), 0)), ld = ladderNow();
+  const savings = ld.pct > 0 ? r2(before * ld.pct / 100) : 0, total = r2(before - savings), deposit = total > 1000 ? r2(total * 0.2) : 0;
+  let st = stages(q).map(x => ({ name: x.name, amountInc: x.amountInc }));
+  if (!q.signed && stages(q).some(x => x.share > 0)) { let left = r2(total - deposit); st = stages(q).map((x, i, a) => { const v = i === a.length - 1 ? left : r2((total - deposit) * x.share); left = r2(left - v); return { name: x.name, amountInc: v }; }); }
+  else if (q.signed && Array.isArray(q.signed.stages)) st = q.signed.stages;
+  // in dollars: the technician's discount (a % line, or a minus-price line) + the option discount, together
+  const neg = r2(q.lines.reduce((t, l, i) => t + (lineOn(l, i) && !(l.discountPct > 0) && l.priceInc < 0 ? l.qty * l.priceInc : 0), 0));
+  const pctDisc = r2(q.lines.reduce((t, l, i) => t + (lineOn(l, i) && l.discountPct > 0 ? lineAmt(l, i) : 0), 0));
+  const discountInc = r2(-pctDisc - neg + savings), originalInc = r2(baseNow() - neg);
+  const chosenAny = q.lines.some((l, i) => lineOn(l, i) && !(l.discountPct > 0) && l.priceInc >= 0);
+  return { totalInc: total, gstInc: r2(total / 11), deposit, stages: st, savings, ladder: ld, originalInc, discountInc, chosenAny };
+}
+// the dollar view: on quotes made with the options switches on, whenever there is a discount
+const dollarView = t => !!(Q.dollarView && t.discountInc > 0.004);
+const isDiscLine = l => l.discountPct > 0 || l.priceInc < 0;
+const NONE_MSG = 'Please choose at least one item to continue';
+const scheduleHtml = () => { const t = totalsNow(); return `<table><tbody>
+        ${t.deposit ? `<tr><td>Deposit, due on acceptance</td><td class="q"></td><td class="a">${aud(t.deposit)}</td></tr>` : ''}
+        ${t.stages.map((x, i) => `<tr><td>Stage ${i + 1}: ${esc(x.name)}<div class="note">Invoiced when this stage is complete</div></td><td class="q"></td><td class="a">${aud(x.amountInc)}</td></tr>`).join('')}
+      </tbody></table>
+      <div class="tot"><span>Total (inc GST)</span><span>${aud(t.totalInc)}</span></div>`; };
+const ladderMsgD = t => { const n = t.ladder && t.ladder.next;
+  if (Q.signed) return t.discountInc ? `You saved ${aud(t.discountInc)}.` : '';
+  if (!Q.ladder) return ''; const atLeast = n ? r2((t.totalInc + t.savings) * n.pct / 100) : 0;
+  const nx = n ? (t.ladder.mode === 'value' ? ` Add ${aud(n.more)} more and you save at least ${aud(atLeast)}.` : ` Add ${n.more === 1 ? 'one more option' : n.more + ' more options'} and you save at least ${aud(atLeast)}.`) : '';
+  return t.savings ? `You're saving ${aud(t.discountInc)}.${nx}` : nx.trim(); };
+const ladderMsg = t => { if (Q.dollarView) return ladderMsgD(t); const n = t.ladder && t.ladder.next; if (Q.signed) return t.savings ? `You saved ${aud(t.savings)} (${t.ladder.pct}% for the options chosen).` : '';
+  if (!Q.ladder) return ''; const nx = n ? (t.ladder.mode === 'value' ? ` Add ${aud(n.more)} more to save ${n.pct}%.` : ` Add ${n.more === 1 ? 'one more option' : n.more + ' more options'} to save ${n.pct}%.`) : '';
+  return t.savings ? `You're saving ${aud(t.savings)} (${t.ladder.pct}%).${nx}` : nx.trim(); };
+const totalsHtml = () => { const t = totalsNow(), lm = ladderMsg(t);
+  if (dollarView(t)) return `<div class="tot orig"><span>Original price</span><span id="tot-orig">${aud(t.originalInc)}</span></div><div class="tot sav"><span>Discount</span><span id="tot-disc">−${aud(t.discountInc)}</span></div>${lm ? `<div class="ladder" id="ladder-msg">${esc(lm)}</div>` : ''}<div class="tot big"><span>Your price (inc GST)</span><span id="tot-total">${aud(t.totalInc)}</span></div>
+      <div class="tot note"><span>Includes GST of</span><span>${aud(t.gstInc)}</span></div>
+      ${t.deposit ? `<div class="tot dep"><span>Deposit due on acceptance (20%)</span><span>${aud(t.deposit)}</span></div>` : ''}`;
+  return `${!t.chosenAny && !Q.signed ? `<div class="ladder none" id="none-msg">${NONE_MSG}</div>` : ''}${t.savings ? `<div class="tot sav"><span>Option savings (${t.ladder.pct}%)</span><span>−${aud(t.savings)}</span></div>` : ''}${lm ? `<div class="ladder" id="ladder-msg">${esc(lm)}</div>` : ''}<div class="tot big"><span>Total (inc GST)</span><span id="tot-total">${aud(t.totalInc)}</span></div>
       <div class="tot note"><span>Includes GST of</span><span>${aud(t.gstInc)}</span></div>
       ${t.deposit ? `<div class="tot dep"><span>Deposit due on acceptance (20%)</span><span>${aud(t.deposit)}</span></div>` : ''}`; };
 const imgUrl = (x, size) => API + '/client-quote/' + id + '/image/' + x.id + '?size=' + size;
@@ -180,8 +232,8 @@ function render() {
   const linkList = i => { const ks = LINKS.filter(k => k.line === i); return ks.length ? `<div class="plinks"><div class="plh">Product information</div>${ks.map(k => `<a href="${esc(k.url)}" target="_blank" rel="noopener noreferrer" data-link="${i}:${k.idx}">[${k.n}] ${esc(k.title)} <span>· ${esc(k.type || 'Information')} · ${esc(k.site || '')}</span></a>`).join('')}</div>` : ''; };
   const whole = ALL.filter(x => x.line === null || x.line === undefined);
   const lineImgs = i => ALL.filter(x => x.line === i);
-  const lines = q.lines.map((l, i) => { const lk = linkList(i); const cls = [lk ? 'haslinks' : '', l.optional ? 'opt' : '', l.optional && !CHOICE.has(i) ? 'off' : ''].filter(Boolean).join(' ');
-    return `<tr data-line="${i}"${cls ? ` class="${cls}"` : ''}><td>${l.optional ? `<label class="optl"><input type="checkbox" data-opt="${i}"${CHOICE.has(i) ? ' checked' : ''}${lockOpt ? ' disabled' : ''}><span>Optional</span></label>` : ''}${esc(l.name)}${lineImgs(i).length ? `<div class="lthumbs">${lineImgs(i).map(x => thumbBtn(x)).join('')}</div>` : ''}</td><td class="q">${l.qty === 1 ? '' : esc(l.qty)}</td><td class="a">${aud(l.qty * l.priceInc)}</td></tr>` + (lk ? `<tr class="plrow" data-linkrow="${i}"><td colspan="3">${lk}</td></tr>` : ''); }).join('');
+  const lines = q.lines.map((l, i) => { const lk = linkList(i); const cls = [lk ? 'haslinks' : '', l.optional ? 'opt' : '', l.optional && !CHOICE.has(i) ? 'off' : '', q.dollarView && isDiscLine(l) ? 'dline' : ''].filter(Boolean).join(' ');
+    return `<tr data-line="${i}"${cls ? ` class="${cls}"` : ''}><td class="ln">${l.optional ? `<label class="optl"><input type="checkbox" data-opt="${i}"${CHOICE.has(i) ? ' checked' : ''}${lockOpt ? ' disabled' : ''}><span>Optional</span></label>` : ''}${esc(l.name)}${l.desc ? `<div class="ldesc">${esc(l.desc)}</div>` : ''}${Array.isArray(l.breakdown) && l.breakdown.length ? `<div class="lbd">${l.breakdown.map(b => `<div><span>${esc(b.name)}${b.qty !== 1 ? ' ×' + esc(b.qty) : ''}</span><span>${aud(b.qty * b.priceInc)}</span></div>`).join('')}</div>` : ''}${lineImgs(i).length ? `<div class="lthumbs">${lineImgs(i).map(x => thumbBtn(x)).join('')}</div>` : ''}</td><td class="q">${l.qty === 1 ? '' : esc(l.qty)}</td><td class="a" data-amt="${i}">${aud(lineAmt(l, i))}</td></tr>` + (lk ? `<tr class="plrow" data-linkrow="${i}"><td colspan="3">${lk}</td></tr>` : ''); }).join('');
   const s = q.signed;
   $('#app').innerHTML = `${q.practice ? '<div class="practice">🎓 PRACTICE QUOTE: for staff training only. This is not a real quote.</div>' : ''}
     <header class="card">
@@ -195,7 +247,7 @@ function render() {
         ${q.client && q.client.address ? `<div>${esc(q.client.address)}</div>` : ''}
         <div>Issued ${day(q.issuedAt)} · ${q.expired ? '<b style="color:var(--warn)">Expired ' + day(q.expiresAt) + '</b>' : 'Valid until ' + day(q.expiresAt)}</div>
       </div>
-      ${q.description ? `<div class="desc">${esc(q.description)}</div>` : ''}
+      ${q.description ? (q.descTitle ? `<h3 class="desc-h">${esc(q.descTitle)}</h3>` : '') + `<div class="desc">${esc(q.description)}</div>` : ''}
     </section>
     ${whole.length ? `<section class="card" id="gallery">
       <h2>Photos and mock-ups</h2>
@@ -210,11 +262,7 @@ function render() {
     </section>
     ${stages(q).length ? `<section class="card" id="schedule">
       <h2>Payment schedule</h2>
-      <table><tbody>
-        ${q.deposit ? `<tr><td>Deposit, due on acceptance</td><td class="q"></td><td class="a">${aud(q.deposit)}</td></tr>` : ''}
-        ${stages(q).map((x, i) => `<tr><td>Stage ${i + 1}: ${esc(x.name)}<div class="note">Invoiced when this stage is complete</div></td><td class="q"></td><td class="a">${aud(x.amountInc)}</td></tr>`).join('')}
-      </tbody></table>
-      <div class="tot"><span>Total (inc GST)</span><span>${aud(q.totalInc)}</span></div>
+      <div id="sched">${scheduleHtml()}</div>
     </section>` : ''}
     <section class="card">
       <h2>Key terms</h2>
@@ -223,7 +271,7 @@ function render() {
       <p class="note">Terms version ${SHOWN.version}, ${tday(SHOWN.date)}.</p>
     </section>
     <section class="card ${s ? 'done' : ''}" id="accept">
-      ${s ? `<h2>Accepted</h2><p><b>Accepted by ${esc(s.name)}</b> on ${when(s.at)}, under terms version ${esc(s.termsVersion)}${s.termsDate ? ' of ' + tday(s.termsDate) : ''}.${s.totalInc != null ? ` Total accepted: <b>${aud(s.totalInc)}</b> inc GST.` : ''}</p><p class="note">${s.photoOk ? 'Photo permission given.' : 'No photo permission.'} Thank you — we'll be in touch to book the work.</p>`
+      ${s ? `<h2>Accepted</h2><p><b>Accepted by ${esc(s.name)}</b> on ${when(s.at)}, under terms version ${esc(s.termsVersion)}${s.termsDate ? ' of ' + tday(s.termsDate) : ''}.${s.discountInc ? ` Original price ${aud(s.originalInc)}, discount −${aud(s.discountInc)}, <b>price accepted ${aud(s.totalInc)}</b> inc GST.` : s.totalInc != null ? ` Total accepted: <b>${aud(s.totalInc)}</b> inc GST.` : ''}</p><p class="note">${s.photoOk ? 'Photo permission given.' : 'No photo permission.'} Thank you — we'll be in touch to book the work.</p>`
       : q.expired ? `<h2>This quote has expired</h2><p>Please contact us on ${esc(co.phone)} for an updated quote.</p>`
       : `<h2>Accept this quote</h2>
         <label for="sig-name">Your full name</label>
@@ -237,12 +285,16 @@ function render() {
   $('#open-terms').onclick = openTerms;
   const t2 = $('#open-terms-2'); if (t2) t2.onclick = e => { e.preventDefault(); openTerms(); };
   const sg = $('#sign'); if (sg) sg.onclick = sign;
+  signState();
   $('#pdf').onclick = pdf;
   document.querySelectorAll('[data-img]').forEach(b => (b.onclick = () => openViewer(+b.dataset.img)));
   document.querySelectorAll('[data-opt]').forEach(c => c.addEventListener('change', () => {
     const i = +c.dataset.opt; c.checked ? CHOICE.add(i) : CHOICE.delete(i);
     c.closest('tr').classList.toggle('off', !c.checked);
     document.getElementById('totals').innerHTML = totalsHtml();
+    document.querySelectorAll('[data-amt]').forEach(td => { const k = +td.dataset.amt; td.textContent = aud(lineAmt(Q.lines[k], k)); });   // a % discount follows the choice
+    const sc = document.getElementById('sched'); if (sc) sc.innerHTML = scheduleHtml();
+    signState();
   }));
   // a product link opens in a new tab; this page records it (the client's page stays open)
   document.querySelectorAll('[data-link]').forEach(a => a.addEventListener('click', () => {
@@ -306,8 +358,16 @@ function openTerms() {
 }
 $('#terms-close').onclick = () => { $('#terms').classList.remove('open'); document.body.style.overflow = ''; };
 
+// nothing chosen: Accept is greyed out and says why (a signed quote is never for nothing)
+function signState() {
+  const btn = $('#sign'), msg = $('#sig-msg'); if (!btn) return;
+  const none = !totalsNow().chosenAny; btn.disabled = none;
+  if (none) { msg.className = 'msg err'; msg.textContent = NONE_MSG; msg.dataset.none = '1'; }
+  else if (msg.dataset.none) { msg.textContent = ''; msg.className = 'msg'; delete msg.dataset.none; }
+}
 async function sign() {
   const msg = $('#sig-msg'), btn = $('#sign');
+  if (!totalsNow().chosenAny) { msg.className = 'msg err'; msg.textContent = NONE_MSG; return; }
   const name = $('#sig-name').value.trim();
   msg.className = 'msg err';
   if (name.length < 2) { msg.textContent = 'Please type your full name.'; return; }
@@ -368,19 +428,22 @@ async function buildPdf(doc, logo) {
   if (q.client && q.client.name) para('For: ' + q.client.name, 10);
   if (q.client && q.client.address) para(q.client.address, 10);
   para(`Issued ${day(q.issuedAt)}  ·  Valid until ${day(q.expiresAt)}`, 10);
-  if (q.description) { y += 3; para(q.description, 10); }
+  if (q.description) { y += 3; if (q.descTitle) para(q.descTitle, 11, 'bold'); para(q.description, 10); }
   y += 5;
   // lines
   doc.setFont('helvetica', 'bold'); doc.setFontSize(10); need(8);
   doc.text('Item', L, y); doc.text('Qty', 160, y, { align: 'right' }); doc.text('Amount', R, y, { align: 'right' }); y += 2; doc.line(L, y, R, y); y += 5;
   doc.setFont('helvetica', 'normal');
   q.lines.forEach((l, i) => {
+    if (q.dollarView && isDiscLine(l)) return;   // shown as "Discount" in dollars below
     const parts = doc.splitTextToSize(l.name, 128); need(parts.length * 4.5 + 2);
     const off = l.optional && !CHOICE.has(i);
     if (off) doc.setTextColor(140);
-    doc.text(parts, L, y); doc.text(String(l.qty), 160, y, { align: 'right' }); doc.text(aud(l.qty * l.priceInc).replace('−', '-'), R, y, { align: 'right' });
+    doc.text(parts, L, y); doc.text(String(l.qty), 160, y, { align: 'right' }); doc.text(aud(lineAmt(l, i)).replace('−', '-'), R, y, { align: 'right' });
     y += parts.length * 4.5 + 2;
     if (l.optional) { doc.setFontSize(8.5); doc.text(off ? 'Optional — not included' : 'Optional — included', L + 4, y - 1); doc.setFontSize(10); y += 3.5; }
+    if (l.desc) { doc.setFontSize(9); const d = doc.splitTextToSize(l.desc, 124); need(d.length * 4 + 1); doc.text(d, L + 4, y - 1); y += d.length * 4 + 1; doc.setFontSize(10); }
+    if (Array.isArray(l.breakdown)) { doc.setFontSize(8.5); for (const b of l.breakdown) { need(4); doc.text(doc.splitTextToSize(b.name + (b.qty !== 1 ? ' x' + b.qty : ''), 110)[0], L + 4, y - 1); doc.text(aud(b.qty * b.priceInc).replace('−', '-'), 160, y - 1, { align: 'right' }); y += 4; } doc.setFontSize(10); y += 1; }
     doc.setTextColor(0);
     for (const k of LINKS.filter(k => k.line === i)) {
       const t = doc.splitTextToSize(`[${k.n}] ${k.title} – ${k.type || 'Information'}`, 120)[0];
@@ -389,7 +452,9 @@ async function buildPdf(doc, logo) {
   });
   doc.line(L, y - 2, R, y - 2); y += 4; need(20);
   const TT = totalsNow();
-  doc.setFont('helvetica', 'bold'); doc.setFontSize(12); doc.text('Total (inc GST)', 120, y); doc.text(aud(TT.totalInc), R, y, { align: 'right' }); y += 5.5;
+  if (dollarView(TT)) { doc.setFont('helvetica', 'normal'); doc.setFontSize(10); doc.text('Original price', 120, y); doc.text(aud(TT.originalInc), R, y, { align: 'right' }); y += 5.5; doc.text('Discount', 120, y); doc.text('-' + aud(TT.discountInc), R, y, { align: 'right' }); y += 5.5; }
+  else if (TT.savings) { doc.setFont('helvetica', 'normal'); doc.setFontSize(10); doc.text(`Option savings (${TT.ladder.pct}%)`, 120, y); doc.text('-' + aud(TT.savings), R, y, { align: 'right' }); y += 5.5; }
+  doc.setFont('helvetica', 'bold'); doc.setFontSize(12); doc.text(dollarView(TT) ? 'Your price (inc GST)' : 'Total (inc GST)', 120, y); doc.text(aud(TT.totalInc), R, y, { align: 'right' }); y += 5.5;
   doc.setFont('helvetica', 'normal'); doc.setFontSize(9.5); doc.text('Includes GST of', 120, y); doc.text(aud(TT.gstInc), R, y, { align: 'right' }); y += 5;
   if (TT.deposit) { doc.setFont('helvetica', 'bold'); doc.text('Deposit due on acceptance (20%)', 120, y); doc.text(aud(TT.deposit), R, y, { align: 'right' }); y += 5; }
   y += 6;
@@ -398,14 +463,14 @@ async function buildPdf(doc, logo) {
     const row = (label, amt, sub) => { const parts = doc.splitTextToSize(label, 140); need(parts.length * 4.5 + (sub ? 4 : 0) + 2); doc.setFont('helvetica', 'normal'); doc.setFontSize(10);
       doc.text(parts, L, y); doc.text(aud(amt), R, y, { align: 'right' }); y += parts.length * 4.5;
       if (sub) { doc.setFontSize(8.5); doc.setTextColor(110); doc.text(sub, L, y); doc.setTextColor(0); y += 4; } y += 2; };
-    if (q.deposit) row('Deposit, due on acceptance', q.deposit);
-    stages(q).forEach((x, i) => row(`Stage ${i + 1}: ${x.name}`, x.amountInc, 'Invoiced when this stage is complete'));
-    doc.line(L, y - 2, R, y - 2); y += 3; doc.setFont('helvetica', 'bold'); doc.text('Total (inc GST)', L, y); doc.text(aud(q.totalInc), R, y, { align: 'right' }); y += 8;
+    if (TT.deposit) row('Deposit, due on acceptance', TT.deposit);
+    TT.stages.forEach((x, i) => row(`Stage ${i + 1}: ${x.name}`, x.amountInc, 'Invoiced when this stage is complete'));
+    doc.line(L, y - 2, R, y - 2); y += 3; doc.setFont('helvetica', 'bold'); doc.text('Total (inc GST)', L, y); doc.text(aud(TT.totalInc), R, y, { align: 'right' }); y += 8;
   }
   para('Key terms', 12, 'bold'); y += 1;
   for (const k of SHOWN.keyTerms) { need(5); doc.setFontSize(9.5); doc.text('•', L + 1, y); para(k, 9.5, 'normal', 5); y += 1; }
   y += 3;
-  if (s) { para(`${signedLine(s)} ${s.photoOk ? 'Photo permission given.' : 'No photo permission.'}`, 10, 'bold'); }
+  if (s) { para(`${signedLine(s)}${s.discountInc ? ` Original price ${aud(s.originalInc)}, discount -${aud(s.discountInc)}, price accepted ${aud(s.totalInc)} inc GST.` : ''} ${s.photoOk ? 'Photo permission given.' : 'No photo permission.'}`, 10, 'bold'); }
   else { para('To accept, open your quote link and sign, or contact us. The full terms and conditions follow.', 9.5, 'italic'); }
   // photos and mock-ups: whole quote first, then each line's (2 per row; a mock-up gets the full width)
   if (ALL.length) {

@@ -1,0 +1,14 @@
+{
+  "name": "IPD · Innovation Plumbing + Design",
+  "short_name": "IPD",
+  "id": "./index.html?pilot=1",
+  "start_url": "./index.html?pilot=1",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#111111",
+  "theme_color": "#111111",
+  "icons": [
+    { "src": "icon-400.png", "sizes": "400x400", "type": "image/png", "purpose": "any" }
+  ]
+}
