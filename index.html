@@ -609,6 +609,13 @@ body.pilot.on-quote .toast{bottom:150px}
 .gp-disc-label{font-size:11px;font-weight:700;color:var(--text-mid);text-transform:uppercase;letter-spacing:.5px;margin-right:2px}
 .gp-max-btn{padding:5px 10px;border-radius:999px;border:none;background:var(--btn-bg);color:var(--btn-text);font-size:11px;font-weight:700;font-family:var(--font);cursor:pointer}
 .gp-uplift-btn{display:block;width:100%;margin-top:8px;padding:9px 12px;font-size:12px}
+.us-br{font-size:11px;font-weight:500;color:#475569;margin-top:3px;line-height:1.35}
+.type-badge.s{background:#ede9fe;color:#5b21b6}
+.us-note{margin-top:6px}
+.sec-card{border:1px solid #ddd6fe;background:#faf5ff;border-radius:10px;padding:10px;margin:8px 0}
+.sec-line{display:flex;gap:8px;align-items:center;font-size:13px;padding:4px 0;border-bottom:1px dashed #e9d5ff}.sec-line span{flex:1;min-width:0}
+.sec-out,.sec-rm{border:1px solid #c4b5fd;background:#fff;border-radius:8px;padding:6px 10px;font-size:12px;min-height:34px}
+.sec-rm{margin-top:8px;width:100%}.sec-add{margin-top:8px}.sec-tot{margin-top:8px;font-size:13px}.sec-new{width:100%;margin-top:6px}.op-sec{color:#6d28d9}
 .review-wrap{flex:1;overflow-y:auto;padding:14px;display:flex;flex-direction:column;gap:12px;min-height:0}
 .review-card{background:var(--surface);border:1px solid var(--border2);border-radius:var(--radius);padding:12px}
 .review-card h3{font-size:12px;font-weight:600;color:var(--text-mid);margin-bottom:8px;text-transform:uppercase;letter-spacing:.5px}
@@ -1279,6 +1286,7 @@ body.dark input,body.dark textarea{color:var(--text);background:var(--surface2)}
               <div class="ql-rate" id="ql-rate"></div>
               <button class="qrow-add ghost ql-full" onclick="goScreen('labour')">Full labour calculator (2nd tradesman, builder rate, service fee, uplift)</button>
             </div>
+            <div class="ql-box sec-box" id="sec-box" hidden></div>
             <div class="qt-list" id="ql-lines"></div>
           </div>
           <div class="qt-panel qt-summary" id="qt-summary" hidden>
@@ -1327,6 +1335,7 @@ body.dark input,body.dark textarea{color:var(--text);background:var(--surface2)}
               </label>
               <div class="so-sm8" id="so-sm8" hidden></div>
               <input type="hidden" id="q-ladder" data-qtext="ipd_ladder">
+              <input type="hidden" id="q-sections" data-qtext="ipd_sections">
               <div class="so-tools" id="so-tools" hidden>
                 <div class="so-btns"><button type="button" class="q-btn" id="so-ai">✨ Write with AI</button><button type="button" class="q-btn" id="so-inv">Use as invoice description</button></div>
                 <label class="qs-same"><input type="checkbox" id="so-diff"> Different invoice description</label>
@@ -3158,10 +3167,12 @@ function renderQuotePilot() {
   if (!quote.length) { list.innerHTML='<div class="state-box"><span class="state-icon">📋</span><p>No items yet.<br>Add from Products, Bundles or Labour.</p></div>'; totals.style.display='none'; updateQuoteBar(); return; }
   list.innerHTML = quote.map(item => {
     if (item.id === 'discount') return `<div class="qline" data-id="discount"><div class="qline-actions"><button class="qa-del" data-del="discount">Delete</button></div><div class="quote-item qline-front"><div class="qi-top"><div class="qi-name">${esc(item.name)}</div><div class="qi-line" style="color:var(--red)">−$${Math.abs(item.price).toFixed(2)}</div></div><div class="qi-bot"><div class="qi-meta">On the whole quote</div><span class="qi-btns"><button class="qi-btn del" data-del="discount">Delete</button></span></div></div></div>`;
-    const line = item.price*item.qty; const isB = item.type==='bundle';
-    return `<div class="qline" data-id="${esc(item.id)}"><div class="qline-actions"><button class="qa-edit" data-edit="${esc(item.id)}">Edit</button><button class="qa-del" data-del="${esc(item.id)}">Delete</button></div><div class="quote-item qline-front"><div class="qi-top">${item.type==='reece'&&item.code?qImgTag(item.code):''}<div class="qi-name">${esc(item.name)} <span class="type-badge ${isB?'b':item.type==='labour'?'l':'r'}">${isB?'Bundle':item.type==='labour'?(item.kind==='materials'?'Materials':'Labour'):'Reece'}</span></div><div class="qi-line">$${line.toFixed(2)}</div></div><div class="qi-bot"><div class="qty-ctrl"><button class="qty-btn" onclick="chQty('${item.id}',-1)">−</button><span class="qty-num">${item.qty}</span><button class="qty-btn" onclick="chQty('${item.id}',1)">+</button></div><div class="qi-meta">$${item.price.toFixed(2)} ea</div><span class="qi-btns"><button class="qi-btn" data-edit="${esc(item.id)}">Edit</button><button class="qi-btn del" data-del="${esc(item.id)}">Delete</button></span></div></div></div>`;
+    const P = typeof usCur === 'function' ? usCur() : null, fp = qpP(P, item), line = fp*item.qty, isB = item.type==='bundle', isUp = !!P && item.id === 'uplift', sh = P && !isUp ? usShare(item) : 0;
+    const usb = sh ? `<div class="us-br">Base $${(parseFloat(item.price)||0).toFixed(2)} + uplift $${sh.toFixed(2)} = $${fp.toFixed(2)} each (staff only)</div>` : isUp ? `<div class="us-br">$${(item.qty*UPLIFT.sellIncGst/1.1).toFixed(0)} ex GST, shared into the line prices above (each option carries its own). The client never sees this line.</div>` : '';
+    const secb = item.sec && typeof secName === 'function' ? ` <span class="type-badge s">${esc(secName(item.sec))}</span>` : '';
+    return `<div class="qline" data-id="${esc(item.id)}"><div class="qline-actions"><button class="qa-edit" data-edit="${esc(item.id)}">Edit</button><button class="qa-del" data-del="${esc(item.id)}">Delete</button></div><div class="quote-item qline-front"><div class="qi-top">${item.type==='reece'&&item.code?qImgTag(item.code):''}<div class="qi-name">${esc(item.name)} <span class="type-badge ${isB?'b':item.type==='labour'?'l':'r'}">${isB?'Bundle':item.type==='labour'?(item.kind==='materials'?'Materials':'Labour'):'Reece'}</span>${secb}${usb}</div><div class="qi-line">${isUp ? 'in the prices' : '$' + line.toFixed(2)}</div></div><div class="qi-bot"><div class="qty-ctrl"><button class="qty-btn" onclick="chQty('${item.id}',-1)">−</button><span class="qty-num">${item.qty}</span><button class="qty-btn" onclick="chQty('${item.id}',1)">+</button></div><div class="qi-meta">${isUp ? item.qty + ' units' : '$' + fp.toFixed(2) + ' ea'}</div><span class="qi-btns"><button class="qi-btn" data-edit="${esc(item.id)}">Edit</button><button class="qi-btn del" data-del="${esc(item.id)}">Delete</button></span></div></div></div>`;
   }).join('');
-  const totalInc=quote.reduce((s,i)=>s+i.price*i.qty,0); const gst=totalInc/11; const sub=totalInc-gst;
+  const totalInc=quote.reduce((s,i)=>s+qp(i)*i.qty,0); const gst=totalInc/11; const sub=totalInc-gst;
   document.getElementById('t-sub').textContent='$'+sub.toFixed(2);
   document.getElementById('t-gst').textContent='$'+gst.toFixed(2);
   document.getElementById('t-total').textContent='$'+totalInc.toFixed(2);
@@ -3171,6 +3182,7 @@ function renderQuotePilot() {
   if (typeof plDecorate === 'function') plDecorate(list);
   if (typeof opDecorate === 'function') opDecorate(list);
   if (typeof opPanelRender === 'function') opPanelRender();
+  if (typeof secRender === 'function') secRender();
   if (typeof swRender === 'function') swRender();
 }
 
@@ -3185,13 +3197,14 @@ function isGstFreeLine(i) {
   return i.type === 'reece' && i.markup !== undefined && i.markup !== null && i.markup !== '' && Number(i.markup) === 0;
 }
 function calcGP(opt) {
-  const all = !!(opt && opt.all), eq = !all && eqOn();
+  const all = !!(opt && opt.all), eq = !all && eqOn(), P = typeof usCur === 'function' ? usCur() : null;   // P: uplift in the prices
   let sellInc = 0, sellEx = 0, cost = 0, hasBundle = false, noCost = 0, bundlesNoCost = 0, eSellInc = 0, eSellEx = 0, eCost = 0, hours = 0;
   const equip = [];
   for (const i of quote) {
     if (i.type === 'labour' && i.id !== 'discount') hours += (Number(i.hours) || (/\((\d+(?:\.\d+)?)h\)/.exec(i.name || '') || [])[1] * 1 || 0) * (Number(i.qty) || 1);
     if (i.id === 'discount') continue;                // applied below as a % of the counted sell
-    let lineInc = (parseFloat(i.price) || 0) * i.qty;
+    if (P && i.id === 'uplift') continue;             // already inside the line prices
+    let lineInc = qpP(P, i) * i.qty;
     let lineCost;
     if (i.type === 'bundle') {
       const bc = bundleCosts && bundleCosts[i.id];
@@ -3316,7 +3329,7 @@ function fmtPct(p) { return Number.isInteger(p) ? String(p) : p.toFixed(1); }
 function syncDiscountLine() {
   const idx = quote.findIndex(i => i.id === 'discount'); if (idx >= 0) quote.splice(idx, 1);
   const d = discountFraction(); if (d <= 0) return;
-  const base = quote.reduce((s, i) => s + (parseFloat(i.price) || 0) * i.qty, 0);
+  const base = quote.reduce((s, i) => s + qp(i) * i.qty, 0);
   if (base <= 0) return;
   const amount = Math.round(base * d * 100) / 100;
   quote.push({ id: 'discount', type: 'labour', name: 'Discount (' + fmtPct(quoteDiscountPct) + '%)', code: '', price: -amount, qty: 1, cost: 0, gpCost: 0 });
@@ -3388,7 +3401,8 @@ function renderGP() {
       + `<div class="gp-row"><span>Lowest price to hold target (inc GST)</span><b>${money(lowestInc)}</b></div>`
       + `<div class="gp-row"><span>Room to discount</span><b class="${room < 0 ? 'neg' : ''}">${money(room)}</b></div>`
       // Below target only: same action as the Labour screen's button (same uplift line, units rounded up).
-      + (gp < target - 1e-9 ? `<button class="gp-max-btn gp-uplift-btn" onclick="addUpliftToTarget()">🎯 Add uplift to reach target</button>` : '');
+      + ((typeof usOn === 'function' && usOn() ? usUnitsToTarget() > 0 : gp < target - 1e-9) ? `<button class="gp-max-btn gp-uplift-btn" onclick="addUpliftToTarget()">🎯 Add uplift to reach target${typeof usOn === 'function' && usOn() ? ' (shared into the prices, every option)' : ''}</button>` : '')
+      + (typeof usCur === 'function' && usCur() ? `<div class="eq-small us-note">Uplift $${usCur().U.toFixed(0)} (ex GST) is shared into the line prices (each option carries its own). The client sees only the line prices.</div>` : '');
   }
   const notes = [];
   if (g.bundlesNoCost) notes.push(`GP excludes ${g.bundlesNoCost} bundle${g.bundlesNoCost === 1 ? '' : 's'} with no cost`);
@@ -3410,14 +3424,14 @@ async function sendQuoteToSM8() {
   if (badLines.length) { showToast('❌ Not sent — no valid price on: ' + badLines.map(i => i.name).join(', ')); return; }
   if (typeof swBeforeSend === 'function' && !swBeforeSend()) return;
   if (typeof vrBeforeSend === 'function' && !(await vrBeforeSend())) return;
-  const totalInc=quote.reduce((s,i)=>s+i.price*i.qty,0);
+  const totalInc=quote.reduce((s,i)=>s+qp(i)*i.qty,0);
   const jobNumber=(document.getElementById('job-number-input')?.value||'').trim();
   const qt=id=>(document.getElementById(id)?.value||'').trim();                            // logged-in Summary tab only
   let jobDescription=qt('q-job-desc'); const invoiceDescription=(typeof soInvoice==='function'?soInvoice():qt('q-invoice-desc')), diaryNote=qt('q-diary-note');
   if (typeof soConfirmJobDesc==='function' && jobNumber && !soConfirmJobDesc(jobNumber, jobDescription)) jobDescription='';   // keep ServiceM8's
   showToast('Sending to ServiceM8...');
   try {
-    const res=await fetch(PROXY+'/send-quote',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({quoteItems:quote.map(i=>({name:i.name,qty:i.qty,price:i.price,cost:quoteLineCost(i),code:i.code||'',type:i.type||'reece',uuid:i.type==='bundle'?i.id:'',...(i.type==='labour'?{lineKind:lineKindOf(i)}:{})})),totalInc,jobNumber,...(jobDescription?{jobDescription}:{}),...(invoiceDescription?{invoiceDescription}:{}),...(diaryNote?{diaryNote}:{})})});
+    const res=await fetch(PROXY+'/send-quote',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({quoteItems:(typeof usCur==='function'&&usCur()?quote.filter(i=>i.id!=='uplift'):quote).map(i=>({name:i.name,qty:i.qty,price:typeof qp==='function'?Math.round(qp(i)*100)/100:i.price,...(typeof usShare==='function'&&usShare(i)?{basePrice:Number(i.price),upliftInc:Math.round(usShare(i)*100)/100}:{}),cost:quoteLineCost(i),code:i.code||'',type:i.type||'reece',uuid:i.type==='bundle'?i.id:'',...(i.type==='labour'?{lineKind:lineKindOf(i)}:{})})),totalInc,jobNumber,...(jobDescription?{jobDescription}:{}),...(invoiceDescription?{invoiceDescription}:{}),...(diaryNote?{diaryNote}:{})})});
     const data=await res.json();
     if(res.ok&&data.success){
       showToast(data.practice ? '🎓 Practice only, nothing was sent' : '✅ Quote sent to ServiceM8!');
@@ -4189,7 +4203,7 @@ function renderQLabour() {
 // sticky bar: total, GP % (same maths as the GP panel), Send
 function updateQuoteBar() {
   const tot = document.getElementById('qbar-total'); if (!tot) return;
-  const totalInc = quote.reduce((s, i) => s + i.price * i.qty, 0);
+  const totalInc = quote.reduce((s, i) => s + qp(i) * i.qty, 0);
   tot.textContent = '$' + totalInc.toFixed(2);
   const gpEl = document.getElementById('qbar-gp'), g = calcGP();
   gpEl.className = 'qbar-gp';
@@ -4441,12 +4455,199 @@ function addUpliftToTarget() {
   const g = calcGP();
   if (g.sellEx <= 0) { showToast('Add items to the quote first'); return; }
   const gp = (g.sellEx - g.cost) / g.sellEx;
+  if (typeof usOn === 'function' && usOn()) {   // uplift in the prices: every option reaches the target by itself
+    const u = usUnitsToTarget();
+    if (!u) { showToast('Every choice the client can make is already at or above the ' + Math.round(target * 100) + '% target, no uplift added'); return; }
+    addUpliftLine(u); updateQuoteUI();
+    const g3 = calcGP(); showToast('Uplift of $' + u + ' (ex GST) shared into the prices, GP now ' + ((g3.sellEx - g3.cost) / g3.sellEx * 100).toFixed(1) + '% whatever the client picks');
+    goScreen('quote'); return;
+  }
   if (gp >= target - 1e-9) { showToast('GP is already ' + (gp * 100).toFixed(1) + '% — at or above target, no uplift added'); return; }
   const units = upliftUnitsToTarget(g, target);
   addUpliftLine(units); updateQuoteUI();
   const g2 = calcGP();
   showToast('Added ' + units + ' uplift units — GP now ' + ((g2.sellEx - g2.cost) / g2.sellEx * 100).toFixed(1) + '%');
   goScreen('quote');
+}
+
+// ── UPLIFT IN THE PRICES (UPLIFT_SPREAD=on, logged in) ───────────────────────────────────────────────
+// The client never sees an Uplift line. The uplift is shared into the line prices: the required lines together, and
+// each option by itself (an optional line, or an optional labour-and-materials section), are lifted to the same Job GP,
+// lowest first. "Add uplift to reach target" sizes it so every one of them reaches the target on its own, so whatever
+// the client picks, the GP holds. Inside a group each line takes a share in proportion to its own cost. Lifted prices
+// are rounded to $1 ($0.50 under $50) and the group's last single line takes the remainder, so they add up exactly.
+// The quote keeps the base prices and the one uplift line (staff see both); qp(i) is the price everything else uses
+// (totals, GP, discount, ladder, the client link and ServiceM8). Switch off: everything is exactly as before.
+// ==US-PURE==
+// lines: [{group, raw (unit price inc GST), qty, gstFree, w (its job cost ex GST), sell (its job sell ex GST)}]
+// groups: {name: {c, s, e}} job cost, job sell (ex GST, before discount) and major equipment sell set aside
+// U: uplift to share, ex GST; d: the technician's whole-quote discount (0–0.5). Returns {out:[{unit, share}], level}.
+function usSpread(lines, groups, U, d) {
+  d = d || 0;
+  const out = lines.map(l => ({ unit: l.raw, share: 0 })), give = {};
+  if (!(U > 0) || !lines.length) return { out, level: null };
+  const G = Object.entries(groups).filter(([, g]) => g.c > 0);
+  const need = (g, L) => Math.max(0, (g.c / (1 - L) + d * (g.e || 0)) / (1 - d) - g.s);
+  let level = null;
+  if (G.length) {
+    let lo = -50, hi = 0.999999;
+    for (let k = 0; k < 200; k++) { const m = (lo + hi) / 2; if (G.reduce((a, [, g]) => a + need(g, m), 0) < U) lo = m; else hi = m; }
+    level = (lo + hi) / 2;
+    for (const [n, g] of G) give[n] = need(g, level);
+  } else {   // no costs known anywhere: share by sell
+    for (const l of lines) give[l.group] = (give[l.group] || 0) + Math.max(0, l.sell);
+  }
+  const tot = Object.values(give).reduce((a, b) => a + b, 0);
+  if (!(tot > 0)) return { out, level };
+  for (const n in give) give[n] *= U / tot;                          // the shares add up to U exactly
+  const r2 = v => Math.round(v * 100) / 100;
+  for (const n in give) {
+    const idx = lines.map((l, k) => (l.group === n ? k : -1)).filter(k => k >= 0);
+    let W = idx.reduce((a, k) => a + Math.max(0, lines[k].w), 0), by = 'w';
+    if (!(W > 0)) { W = idx.reduce((a, k) => a + Math.max(0, lines[k].sell), 0); by = 'sell'; }
+    if (!(W > 0) || !(give[n] > 0)) continue;
+    const ch = [];
+    for (const k of idx) {
+      const l = lines[k], ex = give[n] * Math.max(0, l[by]) / W; if (!(ex > 0)) continue;
+      const inc = ex * (l.gstFree ? 1 : 1.1), q = l.qty || 1;
+      out[k] = { unit: l.raw + inc / q, share: inc / q }; ch.push(k);
+    }
+    if (!ch.length) continue;
+    const T = ch.reduce((a, k) => a + out[k].unit * (lines[k].qty || 1), 0);
+    const rounded = ch.map(k => { const u = out[k].unit, st = u >= 50 ? 1 : 0.5; return Math.round(u / st) * st; });
+    const ab = ch.length > 1 ? [...ch.keys()].reverse().find(j => (lines[ch[j]].qty || 1) === 1) : undefined;   // one line alone: just neat
+    if (ab !== undefined) {
+      const rest = ch.reduce((a, k, j) => a + (j === ab ? 0 : rounded[j] * (lines[k].qty || 1)), 0), last = r2(T - rest);
+      if (last >= lines[ch[ab]].raw - 1e-9) { ch.forEach((k, j) => { const u = j === ab ? last : rounded[j]; out[k] = { unit: u, share: u - lines[k].raw }; }); continue; }
+    }
+    if (ab === undefined) {   // no single line to take the remainder (e.g. qty 2): neat prices, total moves by the rounding only
+      ch.forEach((k, j) => { const l = lines[k], st = out[k].unit >= 50 ? 1 : 0.5; let u = rounded[j]; if (u < l.raw + 1e-9) u = Math.ceil((l.raw + 1e-9) / st) * st; out[k] = { unit: u, share: u - l.raw }; });
+      continue;
+    }
+    ch.forEach(k => { const u = r2(out[k].unit); out[k] = { unit: u, share: u - lines[k].raw }; });   // can't round neatly: to the cent
+  }
+  return { out, level };
+}
+// uplift (ex GST) each group still needs to reach GP t on its own
+function usNeedTotal(groups, t, d) { d = d || 0; return Object.values(groups).filter(g => g.c > 0).reduce((a, g) => a + Math.max(0, (g.c / (1 - t) + d * (g.e || 0)) / (1 - d) - g.s), 0); }
+// ==/US-PURE==
+// ── LABOUR AND MATERIALS SECTIONS (LM_SECTIONS=on, logged in) ────────────────────────────────────────
+// A section is ONE line on the client's quote: a name and description the technician writes, and one price (its lines
+// added up, each with its share of the uplift). Hours, rates, materials and the uplift stay staff only unless "Show
+// breakdown to the client" is ticked (off by default). Any number of sections; each can be optional (Optional tab) and
+// then carries its own share of the uplift. Bundles and the Materials allowance card work as before. ServiceM8 gets
+// every line, as now (the breakdown stays on the staff side). Kept with the quote (drafts, versions) in #q-sections.
+function secOn() { return !!(PILOT_UI && CURRENT_USER && typeof cqFeat !== 'undefined' && cqFeat && cqFeat.lmSections); }
+let secCacheV = null, secCache = [];
+function secGet() { const v = (document.getElementById('q-sections') || {}).value || ''; if (v !== secCacheV) { secCacheV = v; try { const a = JSON.parse(v || '[]'); secCache = Array.isArray(a) ? a : []; } catch (e) { secCache = []; } } return secCache; }
+function secSet(v) { const h = document.getElementById('q-sections'); if (!h) return; h.value = JSON.stringify(v); h.dispatchEvent(new Event('input', { bubbles: true })); }
+function secName(id) { const x = secGet().find(y => y.id === id); return (x && x.name) || 'Labour and materials'; }
+function secOf(i) { return i && i.sec && secOn() ? secGet().find(x => x.id === i.sec) || null : null; }
+const secCanJoin = i => i.type !== 'bundle' && i.id !== 'uplift' && i.id !== 'discount';
+// what the client sees: one row per line, or one per section (at its first line); final prices; no uplift line
+function clientRows() {
+  const P = typeof usCur === 'function' ? usCur() : null, rows = [], seen = new Set(), r2 = v => Math.round(v * 100) / 100;
+  for (const i of quote) {
+    if (P && i.id === 'uplift') continue;
+    const x = secOf(i);
+    if (x) {
+      if (seen.has(x.id)) continue; seen.add(x.id);
+      const mem = quote.filter(y => y.sec === x.id);
+      rows.push({ key: 'S:' + x.id, sec: x, items: mem, name: x.name || 'Labour and materials', desc: x.desc || '', qty: 1, priceInc: r2(mem.reduce((a, y) => a + qpP(P, y) * y.qty, 0)), optional: !!mem[0].optional, defaultOn: !!mem[0].defaultOn, breakdown: x.show ? mem.map(y => ({ name: y.name, qty: Number(y.qty), priceInc: r2(qpP(P, y)) })) : null });
+    } else rows.push({ key: String(i.id), item: i, items: [i], name: i.name, qty: Number(i.qty), priceInc: P ? r2(qpP(P, i)) : Number(i.price), optional: !!i.optional, defaultOn: !!i.defaultOn });
+  }
+  return rows;
+}
+function secRender() {
+  const box = document.getElementById('sec-box'); if (!box) return;
+  if (!secOn()) { box.hidden = true; return; }
+  box.hidden = false;
+  const S = secGet(), P = typeof usCur === 'function' ? usCur() : null, free = quote.filter(i => secCanJoin(i) && !secOf(i));
+  const money = v => '$' + v.toLocaleString('en-AU', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  box.innerHTML = '<div class="mat-h">Labour and materials sections</div><div class="k-sub">Each section is ONE line on the client\'s quote: your name and description, and one price. The hours, rates, materials and uplift stay staff only unless you tick Show breakdown. Make a section optional in step 9 (Optional tab).</div>'
+    + S.map(x => { const mem = quote.filter(i => i.sec === x.id), tot = mem.reduce((a, i) => a + qpP(P, i) * i.qty, 0);
+      return '<div class="sec-card" data-sec="' + escHtml(x.id) + '">'
+        + '<label class="k-label">Name the client sees<input class="k-input" data-secf="name" maxlength="80" value="' + escHtml(x.name || '') + '" placeholder="e.g. Labour and materials: bathroom"></label>'
+        + '<label class="k-label">Description the client sees<textarea class="k-input" data-secf="desc" rows="3" maxlength="600" placeholder="e.g. Supply and install new vanity, tapware and waste, including all fittings">' + escHtml(x.desc || '') + '</textarea></label>'
+        + '<label class="qs-same"><input type="checkbox" data-secf="show"' + (x.show ? ' checked' : '') + '> Show breakdown to the client</label>'
+        + '<div class="sec-lines">' + (mem.length ? mem.map(i => '<div class="sec-line"><span>' + escHtml(String(i.name).slice(0, 60)) + (i.qty !== 1 ? ' ×' + i.qty : '') + '</span><b>' + money(qpP(P, i) * i.qty) + '</b><button type="button" class="sec-out" data-secout="' + escHtml(String(i.id)) + '">Take out</button></div>').join('') : '<div class="k-sub">No lines in this section yet.</div>') + '</div>'
+        + (free.length ? '<select class="k-input sec-add" data-secadd><option value="">＋ Put a line in this section…</option>' + free.map(i => '<option value="' + escHtml(String(i.id)) + '">' + escHtml(String(i.name).slice(0, 60)) + '</option>').join('') + '</select>' : '')
+        + '<div class="sec-tot">The client sees: <b>' + escHtml(x.name || 'Labour and materials') + '</b> ' + money(tot) + ' (inc GST)' + (mem[0] && mem[0].optional ? ' · optional' : '') + (x.show ? ' · with the breakdown' : '') + '</div>'
+        + '<button type="button" class="sec-rm" data-secrm>Remove this section (its lines stay on the quote)</button></div>'; }).join('')
+    + '<button type="button" class="k-btn sec-new" data-secnew>＋ New labour and materials section</button>';
+}
+document.addEventListener('input', e => {
+  const f = e.target.closest && e.target.closest('[data-secf]'); if (!f || f.type === 'checkbox') return;
+  const id = f.closest('[data-sec]').dataset.sec, S = secGet().map(x => ({ ...x })), x = S.find(y => y.id === id); if (!x) return;
+  x[f.dataset.secf] = f.value; secSet(S);
+  const t = f.closest('.sec-card').querySelector('.sec-tot b'); if (t && f.dataset.secf === 'name') t.textContent = f.value || 'Labour and materials';
+});
+document.addEventListener('change', e => {
+  const t = e.target; if (!t.closest || !t.closest('#sec-box')) return;
+  const card = t.closest('[data-sec]'); if (!card) return;
+  const id = card.dataset.sec, S = secGet().map(x => ({ ...x })), x = S.find(y => y.id === id); if (!x) return;
+  if (t.matches('[data-secf="show"]')) { x.show = t.checked; secSet(S); updateQuoteUI(); secRender(); }
+  else if (t.matches('[data-secf]')) { secSet(S); updateQuoteUI(); }
+  else if (t.matches('[data-secadd]') && t.value) {
+    const it = quote.find(i => String(i.id) === t.value), mate = quote.find(i => i.sec === id);
+    if (it) { it.sec = id; if (mate && mate.optional) { it.optional = true; it.defaultOn = !!mate.defaultOn; } else { delete it.optional; delete it.defaultOn; } }
+    updateQuoteUI(); secRender();
+  }
+});
+document.addEventListener('click', e => {
+  const b = e.target.closest && e.target.closest('#sec-box button'); if (!b) return;
+  const S = secGet().map(x => ({ ...x }));
+  if (b.matches('[data-secnew]')) {
+    const id = 's' + Date.now().toString(36), free = quote.filter(i => secCanJoin(i) && !secOf(i) && i.type === 'labour');
+    S.push({ id, name: S.length ? 'Labour and materials ' + (S.length + 1) : 'Labour and materials', desc: '', show: false }); secSet(S);
+    free.forEach(i => { i.sec = id; delete i.optional; delete i.defaultOn; });   // starts with the labour / materials lines not in a section yet
+    showToast(free.length ? 'Section made with ' + free.length + ' labour / materials line' + (free.length === 1 ? '' : 's') + '. Name it and describe the work.' : 'Section made. Put lines in it with "Put a line in this section".');
+  } else if (b.matches('[data-secout]')) { const it = quote.find(i => String(i.id) === b.dataset.secout); if (it) { delete it.sec; delete it.optional; delete it.defaultOn; } }
+  else if (b.matches('[data-secrm]')) { const id = b.closest('[data-sec]').dataset.sec; quote.forEach(i => { if (i.sec === id) delete i.sec; }); secSet(S.filter(x => x.id !== id)); }
+  else return;
+  updateQuoteUI(); secRender();
+});
+function usOn() { return !!(PILOT_UI && CURRENT_USER && typeof cqFeat !== 'undefined' && cqFeat && cqFeat.upliftSpread); }
+function optKey(i) { return i.sec && typeof secOf === 'function' && secOf(i) ? 'S:' + i.sec : String(i.id); }   // a section is one option
+function usGroupOf(i) { return i.optional ? optKey(i) : 'required'; }
+let usKey = null, usPlanNow = null, usLock = 0, usRaw = 0;
+function usSig() { return JSON.stringify([quote.map(i => [i.id, i.type, i.price, i.qty, i.optional ? 1 : 0, i.sec || '', i.cost, i.gpCost, i.equip, i.eqOff, i.markup]), quoteDiscountPct, eqOn(), eqMin(), bundleCosts ? Object.keys(bundleCosts).length : 0]); }
+// the job cost / sell of each group, at the base prices (no uplift)
+function usGroups(lines) {
+  usRaw++;
+  try {
+    const groups = {};
+    for (const k of new Set(lines.map(usGroupOf))) { const g = gpOf(x => x.id !== 'uplift' && x.id !== 'discount' && usGroupOf(x) === k); groups[k] = { c: g.cost, s: g.sellExFull, e: g.eSellEx || 0 }; }
+    return groups;
+  } finally { usRaw--; }
+}
+function usBuild() {
+  const up = quote.find(i => i.id === 'uplift'), U = up ? (Number(up.qty) || 0) * UPLIFT.sellIncGst / 1.1 : 0;
+  const lines = quote.filter(i => i.id !== 'uplift' && i.id !== 'discount');
+  if (!up || !(U > 0) || !lines.length) return { ok: false };
+  usRaw++;
+  try {
+    const L = lines.map(i => { const g = gpOf(x => x === i); return { group: usGroupOf(i), raw: parseFloat(i.price) || 0, qty: Number(i.qty) || 1, gstFree: isGstFreeLine(i), w: g.cost, sell: g.sellExFull }; });
+    const r = usSpread(L, usGroups(lines), U, discountFraction()), map = new Map();
+    lines.forEach((i, k) => map.set(i, r.out[k]));
+    return { ok: true, map, level: r.level, U };
+  } finally { usRaw--; }
+}
+function usCur() {
+  if (!usOn() || usRaw) return null;
+  if (!usLock) { const k = usSig(); if (k !== usKey) { usKey = k; usPlanNow = null; usLock++; try { usPlanNow = usBuild(); } finally { usLock--; } } }
+  return usPlanNow && usPlanNow.ok ? usPlanNow : null;
+}
+function qpP(P, i) { if (!P) return parseFloat(i.price) || 0; if (i.id === 'uplift') return 0; const r = P.map.get(i); return r ? r.unit : (parseFloat(i.price) || 0); }
+function qp(i) { return qpP(usCur(), i); }                                 // the price the client and ServiceM8 get
+function usShare(i) { const P = usCur(), r = P && P.map.get(i); return r && r.share > 0.004 ? r.share : 0; }
+// units still needed so every group (required, and each option) reaches the target on its own
+function usUnitsToTarget() {
+  if (!quoteJobType) return 0;
+  const lines = quote.filter(i => i.id !== 'uplift' && i.id !== 'discount'); if (!lines.length) return 0;
+  const need = usNeedTotal(usGroups(lines), GP_SETTINGS.targets[quoteJobType], discountFraction());
+  const up = quote.find(i => i.id === 'uplift'), have = up ? (Number(up.qty) || 0) * UPLIFT.sellIncGst / 1.1 : 0;
+  return Math.max(0, Math.ceil(need / (UPLIFT.sellIncGst / 1.1) - (have / (UPLIFT.sellIncGst / 1.1)) - 1e-6));
 }
 
 // ── AI ASSISTANT (Ask screen) ────────────────────────────────────────────────
@@ -5805,6 +6006,7 @@ function opDecorate(list) {
   if (!(CURRENT_USER && PILOT_UI && cqFeat && cqFeat.options)) return;
   list.querySelectorAll('.qline[data-id]').forEach(row => {
     const it = quote.find(i => String(i.id) === row.dataset.id); if (!it || it.id === 'discount') return;
+    if ((it.id === 'uplift' && typeof usCur === 'function' && usCur()) || (typeof secOf === 'function' && secOf(it))) return;
     const front = row.querySelector('.quote-item'); if (!front || front.querySelector('.op-btn')) return;
     const b = document.createElement('button'); b.type = 'button'; b.className = 'op-btn' + (it.optional ? ' on' : ''); b.dataset.opt = it.id; b.textContent = OP_LABEL(it);
     front.appendChild(b);
@@ -5813,9 +6015,11 @@ function opDecorate(list) {
 document.addEventListener('click', e => {
   const b = e.target.closest && e.target.closest('.op-btn[data-opt]'); if (!b) return;
   e.stopPropagation();
-  const it = quote.find(i => String(i.id) === b.dataset.opt); if (!it) return;
-  if (!it.optional) { it.optional = true; it.defaultOn = false; } else if (!it.defaultOn) it.defaultOn = true; else { delete it.optional; delete it.defaultOn; }
-  if (quote.filter(i => i.id !== 'discount').every(i => i.optional)) { delete it.optional; delete it.defaultOn; showToast('At least one line must be required'); }
+  const k = b.dataset.opt, grp = /^S:/.test(k) ? quote.filter(i => 'S:' + i.sec === k) : quote.filter(i => String(i.id) === k), it = grp[0]; if (!it) return;
+  const st = !it.optional ? 1 : !it.defaultOn ? 2 : 0;   // Required → Optional (unticked) → Optional (ticked) → Required
+  const put = v => grp.forEach(x => { if (v) { x.optional = true; x.defaultOn = v === 2; } else { delete x.optional; delete x.defaultOn; } });
+  put(st);
+  if (quote.filter(i => i.id !== 'discount' && !(i.id === 'uplift' && typeof usCur === 'function' && usCur())).every(i => i.optional)) { put(0); showToast('At least one line must be required'); }
   updateQuoteUI(); renderQuote();
 });
 
@@ -5881,7 +6085,7 @@ document.addEventListener('input', e => {
 // ── REPORT A PROBLEM ─────────────────────────────────────────────────────────
 // Logged-in staff only. Their words plus what the app knows (screen, version, phone, recent errors and — if
 // ticked — the job number and quote lines). Saved on our server and emailed to Matt. Never to ServiceM8.
-const APP_VERSION = '2026-11-28b pilot';   // bump on every release: logged-in phones see the change and refresh (nvCheck)
+const APP_VERSION = '2026-11-30a pilot';   // bump on every release: logged-in phones see the change and refresh (nvCheck)
 const RP_ERRORS = [];
 window.addEventListener('error', e => { RP_ERRORS.push(new Date().toISOString().slice(11, 19) + ' ' + String(e.message || 'error').slice(0, 200) + (e.filename ? ' @' + String(e.filename).split('/').pop() + ':' + e.lineno : '')); if (RP_ERRORS.length > 20) RP_ERRORS.shift(); });
 window.addEventListener('unhandledrejection', e => { RP_ERRORS.push(new Date().toISOString().slice(11, 19) + ' ' + String((e.reason && e.reason.message) || e.reason || 'rejected').slice(0, 200)); if (RP_ERRORS.length > 20) RP_ERRORS.shift(); });
@@ -6117,7 +6321,7 @@ const cqDel = key => cqTx('readwrite', st => st.delete(key));
 const cqJob = () => (document.getElementById('job-number-input')?.value || '').trim();
 const cqForJob = async job => (await cqAll()).filter(r => r.jobNumber === job).sort((a, b) => a.order - b.order);
 const cqLineKey = (i, n) => String(i.id || ('line-' + n + '-' + i.name));
-const cqLines = () => quote.map((i, n) => ({ key: cqLineKey(i, n), name: i.name }));
+const cqLines = () => clientRows().map(r => ({ key: r.item ? cqLineKey(r.item, quote.indexOf(r.item)) : r.key, name: r.name }));
 
 async function cqRefresh() {
   cqOn = false;
@@ -6248,7 +6452,7 @@ async function cqSend() {
     const invoiceDescription = typeof scOn === 'function' && scOn() ? (scFor('quote') || '') : (document.getElementById('q-invoice-desc')?.value || '').trim();
     const ladder = typeof ldForSend === 'function' ? ldForSend() : null;
     const j = await authFetch('/client-quote', { method: 'POST', body: JSON.stringify({ jobNumber: job, invoiceDescription, images, ...(ladder ? { ladder } : {}), ...(client ? { client } : {}), ...(stages ? { stages } : {}), ...(swOn() ? { swms: swSummary() } : {}),
-      lines: quote.map(i => ({ name: (cqFeat.bundleLinks && i.type === 'bundle' && bundleCosts && bundleCosts[i.id] && bundleCosts[i.id].desc) || i.name, qty: Number(i.qty), priceInc: Number(i.price), ...(cqFeat.bundleOptions && i.id === 'discount' && quoteDiscountPct > 0 ? { discountPct: quoteDiscountPct } : {}), ...(cqFeat.options && i.optional ? { optional: true, defaultOn: !!i.defaultOn } : {}), ...(cqFeat.productLinks && (i.links || []).length ? { links: i.links.map(k => k.source === 'kc' ? { id: k.id } : { url: k.url, title: k.title, type: k.type }) } : {}) })) }) });
+      lines: clientRows().map(r => !r.item ? { name: r.name, ...(r.desc ? { desc: r.desc } : {}), qty: 1, priceInc: r.priceInc, ...(cqFeat.options && r.optional ? { optional: true, defaultOn: !!r.defaultOn } : {}), ...(r.breakdown ? { breakdown: r.breakdown } : {}) } : (i => ({ name: (cqFeat.bundleLinks && i.type === 'bundle' && bundleCosts && bundleCosts[i.id] && bundleCosts[i.id].desc) || i.name, qty: Number(i.qty), priceInc: r.priceInc, ...(cqFeat.bundleOptions && i.id === 'discount' && quoteDiscountPct > 0 ? { discountPct: quoteDiscountPct } : {}), ...(cqFeat.options && i.optional ? { optional: true, defaultOn: !!i.defaultOn } : {}), ...(cqFeat.productLinks && (i.links || []).length ? { links: i.links.map(k => k.source === 'kc' ? { id: k.id } : { url: k.url, title: k.title, type: k.type }) } : {}) }))(r.item)) }) });
     const preview = j.link.replace('/quote.html#', '/quote.html?staff=1#');
     try { localStorage.setItem('ipd_cq_last_' + job, JSON.stringify({ link: j.link, expiresAt: j.expiresAt, at: Date.now() })); } catch (e) {}
     if (typeof sgLearn === 'function') sgLearn('link');
@@ -7110,12 +7314,14 @@ function blSync() {
 // Staff only: the Job GP for (a) the required lines only, (b) every option ticked, (c) the lowest-GP choice the
 // client could make; and each option's own GP. Discounts are a % (they scale with what is picked) and are capped so
 // that EVERY choice the client can make keeps the Job GP at or above the target.
-function gpOf(keep) { const q = quote; try { quote = q.filter(keep); return calcGP(); } finally { quote = q; } }
+function gpOf(keep) { if (typeof usCur === 'function') usCur(); const q = quote; usLock++; try { quote = q.filter(keep); return calcGP(); } finally { quote = q; usLock--; } }   // the uplift shares are fixed from the whole quote first
 const gpPct = g => (g && g.sellExFull > 0 ? (g.sellExFull - g.cost) / g.sellExFull : null);   // before the discount
 function gpCombos() {
-  const opts = quote.filter(i => i.optional && i.id !== 'discount'); if (!opts.length) return null;
+  // one option per optional line, or per optional labour-and-materials section (all its lines go together)
+  const opts = []; for (const i of quote) { if (!i.optional || i.id === 'discount' || i.id === 'uplift') continue; const k = optKey(i); if (!opts.some(o => o.id === k)) opts.push({ id: k, name: i.sec && typeof secName === 'function' ? secName(i.sec) : i.name }); }
+  if (!opts.length) return null;
   const n = Math.min(opts.length, 10), out = [];
-  for (let m = 0; m < 1 << n; m++) { const on = new Set(opts.filter((o, k) => k >= n || m & (1 << k)).map(o => String(o.id))); out.push({ on, g: gpOf(i => !i.optional || on.has(String(i.id))) }); }
+  for (let m = 0; m < 1 << n; m++) { const on = new Set(opts.filter((o, k) => k >= n || m & (1 << k)).map(o => o.id)); out.push({ on, g: gpOf(i => !i.optional || on.has(optKey(i))) }); }
   return { opts, list: out.filter(c => c.g.sellExFull > 0) };
 }
 function gpOptionsHtml() {
@@ -7127,7 +7333,7 @@ function gpOptionsHtml() {
     + '<div>Required items only: <b>' + pct(gpPct(req)) + '</b></div>'
     + '<div>All options ticked: <b>' + pct(gpPct(all)) + '</b></div>'
     + '<div>Lowest the client could choose: <b>' + pct(gpPct(low.g)) + '</b> (' + (lowNames.length ? escHtml(lowNames.join(' + ')) : 'no options') + ')</div>'
-    + c.opts.map(o => { const g = gpOf(i => i === o); return '<div class="gpo-one">Option: ' + escHtml(o.name.slice(0, 50)) + ' · its own GP <b>' + pct(gpPct(g)) + '</b></div>'; }).join('')
+    + c.opts.map(o => { const g = gpOf(i => i.optional && optKey(i) === o.id); return '<div class="gpo-one">Option: ' + escHtml(o.name.slice(0, 50)) + ' · its own GP <b>' + pct(gpPct(g)) + '</b></div>'; }).join('')
     + '<div class="eq-small">Discounts are a % of what the client picks, and are capped so every choice keeps the target.</div></div>';
 }
 
@@ -7146,7 +7352,7 @@ function ldSet(v) { const h = document.getElementById('q-ladder'); if (!h) retur
 function ldLevels() {
   const L = ldGet(), c = gpCombos(), t = quoteJobType ? gpClientLimit(quoteJobType) : null, m = discountFraction();
   if (!c || t == null) return { L, rows: [] };
-  const metric = x => (L.mode === 'value' ? quote.filter(i => i.id !== 'discount' && (!i.optional || x.on.has(String(i.id)))).reduce((a, i) => a + (parseFloat(i.price) || 0) * i.qty, 0) : x.on.size);
+  const metric = x => (L.mode === 'value' ? quote.filter(i => i.id !== 'discount' && (!i.optional || x.on.has(optKey(i)))).reduce((a, i) => a + qp(i) * i.qty, 0) : x.on.size);
   const gpAt = (g, dT) => { const sl = g.sellExFull - dT * (g.sellExFull + (g.eSellEx || 0)); return sl > 0 ? (sl - g.cost) / sl : null; };
   const rows = L.levels.map(lv => {
     const q = c.list.filter(x => metric(x) >= lv.min);
@@ -7164,7 +7370,7 @@ function ldHtml() {
   const head = '<div class="ld"><label class="qs-same"><input type="checkbox" data-ld="on"' + (L.on ? ' checked' : '') + '> Offer discounts to the client (the more options they tick, the more they save)</label>';
   if (!L.on) return head + '<div class="eq-small">Off: the client sees the full price and chooses options with no discount shown anywhere.</div></div>';
   if (!rows.length) return head + '<div class="eq-small">Choose the job type and add costs to set the discounts.</div></div>';
-  const full = quote.filter(i => i.id !== 'discount' && !i.optional).reduce((a, i) => a + (parseFloat(i.price) || 0) * i.qty, 0);
+  const full = quote.filter(i => i.id !== 'discount' && !i.optional).reduce((a, i) => a + qp(i) * i.qty, 0);
   return head + '<div class="ld-mode"><label>Discount by <select data-ld="mode"><option value="count"' + (L.mode === 'count' ? ' selected' : '') + '>number of options ticked</option><option value="value"' + (L.mode === 'value' ? ' selected' : '') + '>value chosen ($ inc GST)</option></select></label></div>'
     + rows.map((r, k) => '<div class="ld-row' + (r.capped ? ' capped' : '') + '"><label>' + (L.mode === 'value' ? '$' : '') + '<input type="number" inputmode="decimal" min="1" data-ldmin="' + k + '" value="' + r.min + '">' + (L.mode === 'value' ? ' or more' : ' + options') + '</label>'
       + '<label><input type="number" inputmode="decimal" min="0" max="30" step="0.5" data-ldpct="' + k + '" value="' + r.pct + '">%</label>'
@@ -7201,16 +7407,16 @@ document.addEventListener('click', e => {
 // sending step shows what the client will see (optional lines, discount offers on or off) with the same tick.
 function opPanelRender() {
   const box = document.getElementById('op-panel'); if (!box) return;
-  const lines = quote.filter(i => i.id !== 'discount');
+  const rows = clientRows().filter(r => !(r.item && r.item.id === 'discount')), lines = rows;
   if (!(CURRENT_USER && PILOT_UI && cqFeat && cqFeat.options) || !lines.length) { box.hidden = true; box.innerHTML = ''; return; }
   box.hidden = false;
   const lab = it => !it.optional ? '＋ Make optional' : it.defaultOn ? '☑ Optional · starts ticked' : '☐ Optional · starts unticked';
   box.innerHTML = '<div class="qs-sub">Your quote lines: make any of them optional for the client</div>'
-    + lines.map(it => '<div class="op-row"><span class="op-name">' + escHtml(String(it.name || '').slice(0, 80)) + ' <small>$' + ((parseFloat(it.price) || 0) * it.qty).toFixed(2) + '</small></span>'
-      + '<button type="button" class="op-btn op-big' + (it.optional ? ' on' : '') + '" data-opt="' + escHtml(String(it.id)) + '">' + lab(it) + '</button></div>').join('')
+    + rows.map(it => '<div class="op-row"><span class="op-name">' + escHtml(String(it.name || '').slice(0, 80)) + (it.sec ? ' <small class="op-sec">section, ' + it.items.length + ' line' + (it.items.length === 1 ? '' : 's') + '</small>' : '') + ' <small>$' + (it.priceInc * it.qty).toFixed(2) + '</small></span>'
+      + '<button type="button" class="op-btn op-big' + (it.optional ? ' on' : '') + '" data-opt="' + escHtml(it.key) + '">' + lab(it) + '</button></div>').join('')
     + '<div class="eq-small">Tap to change: Required → Optional (starts unticked) → Optional (starts ticked) → Required. The client ticks optional lines on their quote page and the total updates live.'
     + (typeof ldOn === 'function' && ldOn() ? ' Then the Offer a discount tab can give the client a discount for ticking more.' : '') + '</div>'
-    + (() => { const req = lines.filter(i => !i.optional).reduce((a, i) => a + (parseFloat(i.price) || 0) * i.qty, 0), all = lines.reduce((a, i) => a + (parseFloat(i.price) || 0) * i.qty, 0), d = 1 - discountFraction(), m = x => '$' + (x * d).toLocaleString('en-AU', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+    + (() => { const req = rows.filter(i => !i.optional).reduce((a, i) => a + i.priceInc * i.qty, 0), all = rows.reduce((a, i) => a + i.priceInc * i.qty, 0), d = 1 - discountFraction(), m = x => '$' + (x * d).toLocaleString('en-AU', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
         return '<div class="op-total" id="op-total">Total (inc GST): <b>' + m(all) + '</b>' + (lines.some(i => i.optional) ? ' with every option · <b>' + m(req) + '</b> with none' : '') + '</div>'; })();
 }
 function cqSendSum() {
@@ -7218,10 +7424,10 @@ function cqSendSum() {
   if (!send || !(CURRENT_USER && PILOT_UI && typeof cqFeat !== 'undefined' && cqFeat && cqFeat.on)) return;
   let el = document.getElementById('cq-sendsum');
   if (!el) { el = document.createElement('div'); el.id = 'cq-sendsum'; el.className = 'cq-sendsum'; send.parentNode.insertBefore(el, send); }
-  const lines = quote.filter(i => i.id !== 'discount');
+  const lines = clientRows().filter(r => !(r.item && r.item.id === 'discount'));
   if (!lines.length) { el.hidden = true; return; }
   el.hidden = false;
-  const opt = lines.filter(i => i.optional), ob = opt.filter(i => i.type === 'bundle').length, ticked = opt.filter(i => i.defaultOn).length;
+  const opt = lines.filter(i => i.optional), ob = opt.filter(i => i.item && i.item.type === 'bundle').length, ticked = opt.filter(i => i.defaultOn).length;
   const n = (k, w) => k + ' ' + w + (k === 1 ? '' : 's');
   let optTxt = cqFeat.options ? (opt.length ? n(opt.length, 'optional line') + (ob ? ' (' + n(ob, 'bundle') + ')' : '') + (ticked ? ', ' + ticked + ' start' + (ticked === 1 ? 's' : '') + ' ticked' : ', all start unticked') : 'no optional lines' + (document.getElementById('q9-tabs') ? ' (the Optional tab above)' : '')) : '';
   let ld = '';
@@ -7809,7 +8015,7 @@ let qsRaf = 0;
 // client-side limit, amber between the technician floor and that limit, red below the floor. Tap: the GP panel (step 8).
 function qsChip() {
   const c = document.getElementById('qs-gpchip'); if (!c) return;
-  const lines = quote.filter(i => i.id !== 'discount'), total = quote.reduce((t, i) => t + (parseFloat(i.price) || 0) * i.qty, 0);
+  const lines = quote.filter(i => i.id !== 'discount'), total = quote.reduce((t, i) => t + qp(i) * i.qty, 0);
   if (!lines.length) { c.hidden = true; return; }
   const g = calcGP(), gp = g.sellEx > 0 ? (g.sellEx - g.cost) / g.sellEx : null, ty = quoteJobType;
   const floor = ty ? GP_SETTINGS.targets[ty] : null, lim = ty && typeof gpClientLimit === 'function' && typeof eqOn === 'function' && eqOn() ? gpClientLimit(ty) : floor;
@@ -7846,9 +8052,9 @@ function qsSummary(n) {
     case 4: { const t = v('q-job-desc'); return (typeof scOn === 'function' && scOn() ? 'Scope of Work: ' : 'Job description: ') + (t ? 'written' : 'empty') + (typeof scOn === 'function' && scOn() && typeof soMode === 'function' ? ' · invoice: ' + ({ none: 'not set', same: 'same', different: 'own text' })[soMode()] : ''); }
     case 5: { const it = [...document.querySelectorAll('#cq-list .cq-item[data-cq]')], k = it.length, sh = it.filter(x => (x.querySelector('[data-cqclient]') || {}).checked).length, w = it.filter(x => /Waiting|Sending/.test(x.textContent)).length;
       return k ? 'Photos: ' + k + ' added' + (phOn() ? ', ' + sh + ' shown to client' + (w ? ', ' + w + ' waiting for the diary' : '') : '') : 'No photos'; }
-    case 6: return prods.length ? prods.length + ' line' + (prods.length === 1 ? '' : 's') + ', ' + money(prods.reduce((t, i) => t + (parseFloat(i.price) || 0) * i.qty, 0)) : 'No products yet';
-    case 7: return lab.length ? lab.length + ' labour / materials line' + (lab.length === 1 ? '' : 's') + ', ' + money(lab.reduce((t, i) => t + (parseFloat(i.price) || 0) * i.qty, 0)) : 'No labour yet';
-    case 8: { const tot = quote.reduce((t, i) => t + (parseFloat(i.price) || 0) * i.qty, 0); if (!lines.length) return 'Empty'; const g = calcGP(), gp = quoteJobType && g.sellEx > 0 ? (g.sellEx - g.cost) / g.sellEx : null;
+    case 6: return prods.length ? prods.length + ' line' + (prods.length === 1 ? '' : 's') + ', ' + money(prods.reduce((t, i) => t + qp(i) * i.qty, 0)) : 'No products yet';
+    case 7: return lab.length ? lab.length + ' labour / materials line' + (lab.length === 1 ? '' : 's') + ', ' + money(lab.reduce((t, i) => t + qp(i) * i.qty, 0)) : 'No labour yet';
+    case 8: { const tot = quote.reduce((t, i) => t + qp(i) * i.qty, 0); if (!lines.length) return 'Empty'; const g = calcGP(), gp = quoteJobType && g.sellEx > 0 ? (g.sellEx - g.cost) / g.sellEx : null;
       return money(tot) + ' inc GST · ' + lines.length + ' line' + (lines.length === 1 ? '' : 's') + (gp != null ? ' · ' + (typeof eqOn === 'function' && eqOn() ? 'Job GP ' : 'GP ') + (gp * 100).toFixed(1) + '%' : '') + (quoteDiscountPct ? ' · ' + quoteDiscountPct + '% off' : ''); }
     case 9: { const o = lines.filter(i => i.optional).length, L = typeof ldOn === 'function' && ldOn() && o ? ldGet() : null;
       return (/Link ready/.test((document.getElementById('cq-result') || {}).textContent || '') ? 'Link ready' : 'Not sent yet') + (o ? ' · ' + o + ' optional' : '') + (L && L.on ? ' · discount offer on' : ''); }
@@ -7899,7 +8105,7 @@ function qsDiscRender() {
   if (!lines.length) { box.innerHTML = '<div class="qs-note">Add lines to the quote to see the GP and what discount you can give.</div>'; return; }
   if (!quoteJobType) { box.innerHTML = '<div class="qs-note">Choose the job type above to see the GP minimum and the discount you can give.</div>'; return; }
   const target = GP_SETTINGS.targets[quoteJobType], g = calcGP(), pct = v => (v * 100).toFixed(1) + '%';
-  const base = lines.reduce((s, i) => s + (parseFloat(i.price) || 0) * i.qty, 0);
+  const base = lines.reduce((s, i) => s + qp(i) * i.qty, 0);
   if (!(g.sellExFull > 0)) { box.innerHTML = '<div class="qs-note">No costs known for these lines yet, so GP can\'t be worked out.</div>'; return; }
   const now = qsGp(discountFraction()), full = qsGp(0);
   const gate = typeof eqOn === 'function' && eqOn(), mx = gate ? dsMax() : null;   // GP_EQUIP: offer only what keeps the target
@@ -7921,7 +8127,7 @@ function qsDiscRender() {
 }
 document.addEventListener('click', e => {
   const b = e.target.closest && e.target.closest('[data-qsdisc]'); if (!b) return;
-  const k = b.dataset.qsdisc, lines = quote.filter(i => i.id !== 'discount'), base = lines.reduce((s, i) => s + (parseFloat(i.price) || 0) * i.qty, 0);
+  const k = b.dataset.qsdisc, lines = quote.filter(i => i.id !== 'discount'), base = lines.reduce((s, i) => s + qp(i) * i.qty, 0);
   let p = k === 'dol' ? Math.min(50, Math.floor((parseFloat(qsDollar) || 0) / base * 1000) / 10) : +k.slice(1);
   const v = qsGp(p / 100), target = quoteJobType ? GP_SETTINGS.targets[quoteJobType] : 0;
   if (p > 0 && v != null && v < target - 1e-9 && !confirm('This discount takes GP to ' + (v * 100).toFixed(1) + '%, below the ' + Math.round(target * 100) + '% minimum. Apply it anyway?')) return;
