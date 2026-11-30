@@ -8,6 +8,8 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black">
 <meta name="theme-color" content="#111111">
 <link rel="manifest" href="manifest.json">
+<script>/* Home Screen icon: the logged-in app's own manifest (start_url ?pilot=1) for anyone on the new app; the PIN app keeps manifest.json */
+(function () { try { if (/[?&]pilot=1\b/.test(location.search) || localStorage.getItem('ipd_auth_token') || localStorage.getItem('ipd_new_app')) document.querySelector('link[rel="manifest"]').setAttribute('href', 'manifest-pilot.json'); } catch (e) {} })();</script>
 <link rel="icon" type="image/png" href="icon-400.png">
 <link rel="apple-touch-icon" href="icon-400.png">
 <title>IPD · Innovation Plumbing + Design</title>
@@ -447,6 +449,18 @@ body.mk-open{overflow:hidden}
 .qs-jtrow.jt3 .qs-jtbtn{min-width:0}
 .qs-jthint{margin-top:8px;padding:8px 10px;border-radius:8px;background:#fef3c7;color:#92400e;font-size:13px;font-weight:600;display:flex;flex-wrap:wrap;align-items:center;gap:8px}
 .eq-lim table{border-collapse:collapse;margin:6px 0}.eq-lim th,.eq-lim td{padding:3px 6px;font-size:13px;text-align:left}.eq-lim input{width:58px;padding:4px;font-size:16px}
+.nv-bar.nv-small{left:auto;right:12px;max-width:420px;padding:8px 10px;font-size:14px}
+.pin-newapp{display:block;margin:6px auto 10px;padding:10px 14px;border-radius:12px;background:var(--btn2-bg);color:#fff;font-weight:700;text-decoration:none;text-align:center;max-width:320px}
+.pin-newapp[hidden]{display:none}
+.login-ver{font-size:11px;color:#9ca3af;margin:-4px 0 8px;text-align:center}
+/* calm scrolling and easy reading (logged-in app; the PIN app is not touched) */
+body.pilot #qs-steps{overscroll-behavior:contain;-webkit-overflow-scrolling:touch;scroll-behavior:auto;padding-bottom:40vh}   /* room below the last step, so opening or closing a step never has to move the page */
+body.pilot .qs-on .qs-step #qp-results,body.pilot .qs-on .qs-step #qb-results{max-height:none;overflow:visible}
+body.pilot button,body.pilot [role=button],body.pilot a,body.pilot input,body.pilot select,body.pilot label{touch-action:manipulation}
+body.pilot .cq-item img,body.pilot .lthumbs img{aspect-ratio:4/3;object-fit:cover;height:auto}
+body.pilot .qs-step{line-height:1.45}
+body.pilot #screen-quote button,body.pilot #screen-quote [role=button],body.pilot #screen-quote select,body.pilot .qs-chip-gp{min-height:44px}
+body.pilot .qs-step .eq-small,body.pilot .qs-step .qs-note,body.pilot .qs-step small{font-size:13px}
 .nv-upd{position:fixed;left:50%;top:calc(10px + env(safe-area-inset-top));transform:translateX(-50%);z-index:10000;background:#111;color:#fff;font-weight:700;font-size:14px;padding:8px 16px;border-radius:20px;box-shadow:0 4px 14px rgba(0,0,0,.35)}
 .sm-ver{padding:8px 16px calc(10px + env(safe-area-inset-bottom));font-size:11px;color:var(--text-mid);border-top:1px solid var(--border)}
 .me-ver{font-size:11px;color:var(--text-mid);margin-top:6px}
@@ -1006,6 +1020,7 @@ body.sm-on .top-logo-mark{width:26px;height:26px;font-size:14px}
     <div class="pin-logo-mark">🔧</div>
     <div class="pin-title">IPD</div>
     <div class="pin-sub">Innovation Plumbing + Design</div>
+    <a class="pin-newapp" id="pin-newapp" href="./?pilot=1" hidden>Open the new app (log in with your email)</a>
     <div class="pin-dots" id="pin-dots">
       <div class="pin-dot" id="pd0"></div>
       <div class="pin-dot" id="pd1"></div>
@@ -1034,6 +1049,7 @@ body.sm-on .top-logo-mark{width:26px;height:26px;font-size:14px}
     <div class="pin-logo-mark">🔧</div>
     <div class="pin-title">IPD</div>
     <div class="pin-sub">Log in with your work email</div>
+    <div class="login-ver" id="login-ver"></div>
     <div id="login-step1">
       <input class="login-input" id="login-id" type="email" inputmode="email" autocomplete="username" autocapitalize="off" spellcheck="false" placeholder="Your email">
       <div style="height:10px"></div>
@@ -3276,19 +3292,15 @@ function eqMin() { return eqSet && eqSet.equipMin > 0 ? eqSet.equipMin : 550; }
 function eqAuto(i) { return i.type !== 'labour' && i.type !== 'bundle' && i.id !== 'discount' && (parseFloat(i.cost) || 0) >= eqMin() - 1e-9; }
 function eqIsSet(i) { return i.id !== 'discount' && (i.equip === true || (i.equip !== false && eqAuto(i))); }
 async function eqLoad() { if (!eqOn()) return; try { const j = await authFetch('/gp-settings'); if (j && j.equipMin) { eqSet = j; if (j.floor) Object.assign(GP_SETTINGS.targets, j.floor); renderGP(); } } catch (e) {} }   // the technician floor is the GP target
-const gpClientLimit = t => (eqSet && eqSet.clientLimit && eqSet.clientLimit[t]) || ({ maintenance: 0.60, construction: 0.50, hotwater: 0.50 })[t];
-// Quote price target (UPLIFT_SPREAD): the Job GP "Add uplift to reach target" prices at, above the client-side limit so the
-// discount ladder has room. Owners change it (GP limits), everyone sees it. Switch off: the technician floor, as before.
-const GP_PRICE_DEFAULT = { maintenance: 0.65, construction: 0.55, hotwater: 0.55 };
-function gpPriceTarget(t) {
-  if (!(typeof usOn === 'function' && usOn())) return GP_SETTINGS.targets[t];
-  const v = (eqSet && eqSet.priceTarget && eqSet.priceTarget[t]) || GP_PRICE_DEFAULT[t];
-  return Math.max(v, gpClientLimit(t), GP_SETTINGS.targets[t]);
-}
+// ONE number per job type (Matt 30 Nov 2026): the BASE RATE (GP_SETTINGS.targets, owners change it, staff see it).
+// The client discount ladder's limit and "Add uplift to reach target" both use it: no separate client-side limit or price target.
+const gpBase = t => GP_SETTINGS.targets[t];
+const gpClientLimit = t => gpBase(t);
+function gpPriceTarget(t) { return gpBase(t); }
 function eqLimits() { const f = document.getElementById('eq-lim-form'); if (f) { f.hidden = !f.hidden; return; } }
 async function eqLimitsSave() {
   if (!eqSet || !eqSet.canChange) return;
-  const body = { floor: {}, clientLimit: {} }; if (usOn()) body.priceTarget = {};
+  const body = { floor: {} };
   for (const el of document.querySelectorAll('#eq-lim-form [data-eqk]')) { const v = parseFloat(el.value); if (!(v >= 10 && v <= 90)) return showToast('Not changed: use a GP from 10% to 90%'); body[el.dataset.eqk][el.dataset.eqt] = v; }
   try { eqSet = await authFetch('/gp-settings', { method: 'POST', body: JSON.stringify(body) }); Object.assign(GP_SETTINGS.targets, eqSet.floor); showToast('GP limits saved'); updateQuoteUI(); renderGP(); } catch (e) { showToast('Not saved: ' + e.message); }
 }
@@ -3333,11 +3345,11 @@ function eqPanelHtml(g) {
     + all.map(r => '<label class="eq-row"><input type="checkbox" data-eqid="' + escHtml(r.id) + '"' + (r.on ? ' checked' : '') + '> <span>' + escHtml(r.name.slice(0, 90)) + (r.cost > 0 ? ' <small>cost $' + r.cost.toFixed(0) + '</small>' : '') + '</span></label>').join('')
     + (eqSet && eqSet.canChange ? '<button type="button" class="eq-chg" onclick="eqChange()">Change the $' + eqMin().toFixed(0) + ' (owners)</button>' : '') + '</details>');
   const jts = jtList(), p3 = fn => jts.map(t => Math.round(fn(t) * 100) + '%').join(' / ');
-  if (eqSet && eqSet.floor) out.push('<details class="eq-list"><summary>GP limits: floor ' + p3(t => GP_SETTINGS.targets[t]) + ' · client-side ' + p3(gpClientLimit) + (usOn() ? ' · price target ' + p3(gpPriceTarget) : '') + ' (' + jts.map(t => JT_LONG[t]).join(' / ') + ')</summary>'
-    + '<div class="eq-small">Technician floor: the lowest Job GP your own discount can reach. Client-side limit: the discount ladder the client sees never goes below it.' + (usOn() ? ' Quote price target: 🎯 Add uplift to reach target prices every choice at this Job GP, so the ladder has room to discount.' : '') + '</div>' + (eqSet.canChange ? '<button type="button" class="eq-chg" onclick="eqLimits()">Change the GP limits (owners)</button>'
-      + '<div id="eq-lim-form" class="eq-lim" hidden><table><tr><th></th><th>Floor</th><th>Client-side</th>' + (usOn() ? '<th>Price target</th>' : '') + '</tr>'
-      + jts.map(t => '<tr><td>' + JT_NAME[t] + '</td>' + [['floor', GP_SETTINGS.targets[t]], ['clientLimit', gpClientLimit(t)]].concat(usOn() ? [['priceTarget', gpPriceTarget(t)]] : []).map(([k, v]) => '<td><input type="number" inputmode="decimal" min="10" max="90" step="1" data-eqk="' + k + '" data-eqt="' + t + '" value="' + Math.round(v * 100) + '">%</td>').join('') + '</tr>').join('')
-      + '</table><button type="button" class="eq-chg" onclick="eqLimitsSave()">Save GP limits</button></div>' : '') + '</details>');
+  if (eqSet && eqSet.floor) out.push('<details class="eq-list"><summary>GP base rate: ' + p3(gpBase) + ' (' + jts.map(t => JT_LONG[t]).join(' / ') + ')</summary>'
+    + '<div class="eq-small">One number per job type. 🎯 Add uplift to reach target prices up to it and no further. A discount (yours, or the client discount ladder) is offered only when the Job GP is above it, and never takes it below.</div>' + (eqSet.canChange ? '<button type="button" class="eq-chg" onclick="eqLimits()">Change the base rate (owners)</button>'
+      + '<div id="eq-lim-form" class="eq-lim" hidden><table><tr><th></th><th>Base rate</th></tr>'
+      + jts.map(t => '<tr><td>' + JT_NAME[t] + '</td><td><input type="number" inputmode="decimal" min="10" max="90" step="1" data-eqk="floor" data-eqt="' + t + '" value="' + Math.round(GP_SETTINGS.targets[t] * 100) + '">%</td></tr>').join('')
+      + '</table><button type="button" class="eq-chg" onclick="eqLimitsSave()">Save the base rate</button></div>' : '') + '</details>');
   return out.join('');
 }
 document.addEventListener('change', e => { const c = e.target.closest && e.target.closest('[data-eqid]'); if (c) eqToggle(c.dataset.eqid); });
@@ -3348,7 +3360,8 @@ function dsMax() {   // largest discount (0–0.5) that keeps the Job GP at or a
   if (!(g.sellExFull > 0)) return null;
   const m = x => Math.max(0, Math.min(0.5, (x.sellExFull - x.cost / (1 - t)) / (x.sellExFull + (x.eSellEx || 0))));
   const c = typeof gpCombos === 'function' ? gpCombos() : null;   // with options: whatever the client picks must still hold the target
-  return c && c.list.length ? Math.min(...c.list.map(x => m(x.g))) : m(g);
+  const r = c && c.list.length ? Math.min(...c.list.map(x => m(x.g))) : m(g);
+  return r < 0.005 ? 0 : r;   // under 0.5% (a rounding crumb after Add uplift) is not room: "No room to discount"
 }
 function dsGate() {
   const row = document.getElementById('gp-discount'); if (!row) return;
@@ -3442,7 +3455,6 @@ function renderGP() {
       + `<div class="gp-row"><span>Room to discount</span><b class="${room < 0 ? 'neg' : ''}">${money(room)}</b></div>`
       // Below target only: same action as the Labour screen's button (same uplift line, units rounded up).
       + ((typeof usOn === 'function' && usOn() ? usUnitsToTarget() > 0 : gp < target - 1e-9) ? `<button class="gp-max-btn gp-uplift-btn" onclick="addUpliftToTarget()">🎯 Add uplift to reach target${typeof usOn === 'function' && usOn() ? ' ' + pctTxt(gpPriceTarget(quoteJobType)) + ' (shared into the prices, every option)' : ''}</button>` : '')
-      + (typeof usOn === 'function' && usOn() ? `<div class="gp-row gp-pt"><span>Quote price target (🎯 prices every choice here)</span><b>${pctTxt(gpPriceTarget(quoteJobType))}</b></div>` : '')
       + (typeof usCur === 'function' && usCur() ? `<div class="eq-small us-note">Uplift $${usCur().U.toFixed(0)} (ex GST) is shared into the line prices (each option carries its own). The client sees only the line prices.</div>` : '');
   }
   const notes = [];
@@ -4272,7 +4284,7 @@ function setupQuoteSwipe() {
   list.addEventListener('touchmove', e => {
     if (!el) return;
     const mx = e.touches[0].clientX - sx, my = e.touches[0].clientY - sy;
-    if (horiz === null && (Math.abs(mx) > 8 || Math.abs(my) > 8)) horiz = Math.abs(mx) > Math.abs(my);
+    if (horiz === null && (Math.abs(mx) > 14 || Math.abs(my) > 10)) horiz = Math.abs(mx) > 14 && Math.abs(mx) > 2 * Math.abs(my);   // only a clearly sideways swipe slides the line
     if (!horiz) return;
     dx = Math.max(-160, Math.min(0, mx + (el.classList.contains('open') ? -150 : 0)));
     el.querySelector('.qline-front').style.transform = 'translateX(' + dx + 'px)';
@@ -4498,7 +4510,7 @@ function addUpliftToTarget() {
   const gp = (g.sellEx - g.cost) / g.sellEx;
   if (typeof usOn === 'function' && usOn()) {   // uplift in the prices: every option reaches the target by itself
     const u = usUnitsToTarget();
-    if (!u) { showToast('Every choice the client can make is already at or above the ' + Math.round(gpPriceTarget(quoteJobType) * 100) + '% price target, no uplift added'); return; }
+    if (!u) { showToast('Every choice the client can make is already at or above the ' + Math.round(gpPriceTarget(quoteJobType) * 100) + '% base rate, no uplift added'); return; }
     addUpliftLine(u); updateQuoteUI();
     const g3 = calcGP(); showToast('Uplift of $' + u + ' (ex GST) shared into the prices, GP now ' + ((g3.sellEx - g3.cost) / g3.sellEx * 100).toFixed(1) + '% whatever the client picks');
     goScreen('quote'); return;
@@ -4826,7 +4838,7 @@ function hdrScrollInit() {
     const y = el.scrollTop, p = last.has(el) ? last.get(el) : y; last.set(el, y);
     if (Math.abs(y - p) < 1) return;   // an element that did not move (another box on the screen settling) changes nothing
     if (y < 24) return show();
-    if (y - p > 10) document.body.classList.add('hdr-hide'); else if (p - y > 10) show();
+    // (30 Nov evening) the bar no longer hides on scroll: hiding it changed the screen height under the finger and made the page jump
   }, true);
   document.addEventListener('click', e => { if (e.target.closest && e.target.closest('.nav-btn, .sm-item, [data-qsn]')) show(); }, true);
   window.addEventListener('resize', show);
@@ -4870,6 +4882,7 @@ function enablePilotUI() {
 // session token. When logins are off (or the server can't be reached and nobody has logged in on this
 // phone yet), the shared PIN works exactly as before.
 const AUTH_TOKEN_KEY = 'ipd_auth_token', AUTH_USER_KEY = 'ipd_auth_user';
+try { if (localStorage.getItem('ipd_new_app') && !/[?&]pilot=1\b/.test(location.search)) { const a = document.getElementById('pin-newapp'); if (a) a.hidden = false; } } catch (e) {}
 const ROLE_NAMES = { owner: 'Owner', office: 'Office', tech: 'Tech' };
 let CURRENT_USER = null, loginIdValue = '';
 function authHeaders() { const t = localStorage.getItem(AUTH_TOKEN_KEY); return t ? { Authorization: 'Bearer ' + t } : {}; }
@@ -4899,14 +4912,17 @@ async function initLogin() {
 }
 function showLogin() {
   document.getElementById('login-overlay').hidden = false;
+  { const lv = document.getElementById('login-ver'); if (lv) lv.textContent = 'App version ' + APP_VERSION; }
   document.getElementById('login-step1').hidden = false;
   document.getElementById('login-step2').hidden = true;
   document.getElementById('login-msg').textContent = '';
 }
 function setUser(u) {
   CURRENT_USER = u;
+  try { localStorage.setItem('ipd_new_app', '1'); } catch (e) {}   // this device uses the new app: its Home Screen icon opens it
   enablePilotUI();
   setTimeout(() => { if (typeof nvCheck === 'function') nvCheck(); }, 1500);   // on open: is there a newer app version?
+  setTimeout(() => { if (typeof placeRestore === 'function') placeRestore(); }, 700);   // after any reload: back to where they were
   if (typeof qdRestore === 'function') qdRestore();
   try { localStorage.setItem(AUTH_USER_KEY, JSON.stringify(u)); } catch (e) {}
   document.getElementById('login-overlay').hidden = true;
@@ -6146,7 +6162,7 @@ document.addEventListener('input', e => {
 // ── REPORT A PROBLEM ─────────────────────────────────────────────────────────
 // Logged-in staff only. Their words plus what the app knows (screen, version, phone, recent errors and — if
 // ticked — the job number and quote lines). Saved on our server and emailed to Matt. Never to ServiceM8.
-const APP_VERSION = '2026-11-30e pilot';   // bump on every release: logged-in phones see the change and refresh (nvCheck)
+const APP_VERSION = '2026-11-30h pilot';   // bump on every release: logged-in phones see the change and refresh (nvCheck)
 const RP_ERRORS = [];
 window.addEventListener('error', e => { RP_ERRORS.push(new Date().toISOString().slice(11, 19) + ' ' + String(e.message || 'error').slice(0, 200) + (e.filename ? ' @' + String(e.filename).split('/').pop() + ':' + e.lineno : '')); if (RP_ERRORS.length > 20) RP_ERRORS.shift(); });
 window.addEventListener('unhandledrejection', e => { RP_ERRORS.push(new Date().toISOString().slice(11, 19) + ' ' + String((e.reason && e.reason.message) || e.reason || 'rejected').slice(0, 200)); if (RP_ERRORS.length > 20) RP_ERRORS.shift(); });
@@ -6691,6 +6707,7 @@ async function mkOpen(rec) {
   mk = { rec, img, W, H, objs: [], sel: -1, tool: 'arrow', color: MK_COLORS[0], hist: [], imgs: {}, lw: Math.max(4, Math.round(Math.max(W, H) / 180)), drag: null, pw: 'medium' };
   const c = el.querySelector('#mk-c'); c.width = W; c.height = H;
   el.hidden = false; document.body.classList.add('mk-open');
+  try { const kept = JSON.parse(localStorage.getItem(mkKeyOf(rec)) || 'null'); if (kept && Date.now() - kept.at < 24 * 3600e3 && Array.isArray(kept.objs) && kept.objs.length) { mk.objs = kept.objs; showToast('Your markings on this photo were kept and are back'); } } catch (e) {}
   mkTool('arrow'); mkFit(); mkDraw();
 }
 function mkClose() { const el = document.getElementById('mk'); if (el) el.hidden = true; document.body.classList.remove('mk-open'); mk = null; }
@@ -6882,7 +6899,7 @@ async function mkClick(e) {
   const a = b.dataset.mk;
   if (a === 'undo') { if (!mk.hist.length) return showToast('Nothing to undo'); mk.objs = JSON.parse(mk.hist.pop()); mk.sel = -1; mkSel(); mkHint(); mkDraw(); return; }
   if (a === 'del') { if (mk.sel < 0) return; mkPush(mkSnap()); mk.objs.splice(mk.sel, 1); mk.sel = -1; mkSel(); mkHint(); mkDraw(); return; }
-  if (a === 'cancel') { if (mk.objs.length && !confirm('Close without saving the markup?')) return; return mkClose(); }
+  if (a === 'cancel') { if (mk.objs.length && !confirm('Close without saving the markup?')) return; mkForget(mk.rec); return mkClose(); }
   if (a === 'save') {
     if (!mk.objs.length) return showToast('Draw something first, or tap Cancel');
     const rec = mk.rec, job = rec.jobNumber, mine = await cqForJob(job);
@@ -6893,7 +6910,7 @@ async function mkClick(e) {
     t.getContext('2d').drawImage(c, 0, 0, t.width, t.height);
     const later = mine.filter(r => r.order > rec.order).map(r => r.order), next = later.length ? Math.min(...later) : rec.order + 1;
     await cqPut({ clientId: sUuid(), jobNumber: job, kind: rec.kind, caption: ((rec.caption || '').trim() ? rec.caption.trim().slice(0, 280) + ' (marked up)' : 'Marked up'), attach: rec.attach || '', order: (rec.order + next) / 2, image, thumb: t.toDataURL('image/jpeg', 0.7), status: 'waiting', at: Date.now(), markedUp: true, ...(phOn() ? { client: false } : {}) });
-    mkClose(); cqRender(); cqUploadLoop(); if (phOn()) phDiaryLoop(); showToast('Marked-up copy added to the quote. The original is kept.');
+    mkForget(mk && mk.rec); mkClose(); cqRender(); cqUploadLoop(); if (phOn()) phDiaryLoop(); showToast('Marked-up copy added to the quote. The original is kept.');
   }
 }
 document.addEventListener('click', async e => {
@@ -7403,7 +7420,7 @@ function gpOptionsHtml() {
 // The client is sent the full price. With "Offer discounts to the client" ticked (off by default), the more options
 // they tick, the bigger the discount they see live: levels by number of options (or by the value they choose), each a
 // %, on top of any discount the technician gave (worked on what is left, so never counted twice). Each level is capped
-// so the Job GP at that level, for EVERY choice the client could make, stays at or above the client-side GP limit.
+// so the Job GP at that level, for EVERY choice the client could make, stays at or above the base rate (30 Nov: one number per job type).
 // The levels are fixed when the link is made; signing records exactly the choice and the discount.
 const LD_DEFAULT = { on: false, mode: 'count', levels: [{ min: 2, pct: 3 }, { min: 3, pct: 5 }, { min: 4, pct: 7 }] };
 function ldOn() { return !!(PILOT_UI && CURRENT_USER && typeof cqFeat !== 'undefined' && cqFeat && cqFeat.ladder && eqOn()); }
@@ -7428,6 +7445,7 @@ function ldHtml() {
   if (!ldOn()) return '';
   if (!quote.some(i => i.optional && i.id !== 'discount')) return '<div class="ld ld-wait"><label class="qs-same"><input type="checkbox" disabled> Offer discounts to the client (the more options they tick, the more they save)</label><div class="eq-small">First make at least one line optional' + (document.getElementById('q9-tabs') ? ' (the Optional tab).' : ': the “Make optional” chip on each line.') + '</div></div>';
   const { L, rows, t } = ldLevels(), pct = v => (v == null ? '—' : (v * 100).toFixed(1) + '%');
+  if (!ldRoom()) return '<div class="ld ld-wait"><label class="qs-same"><input type="checkbox" disabled> Offer discounts to the client (the more options they tick, the more they save)</label><div class="eq-small ld-none">No room to discount: the Job GP is at or below the ' + (quoteJobType ? Math.round(gpBase(quoteJobType) * 100) + '% ' : '') + 'base rate' + (quote.some(i => i.optional) ? ' for at least one choice the client can make' : '') + '. Nothing is offered to the client.</div></div>';
   const head = '<div class="ld"><label class="qs-same"><input type="checkbox" data-ld="on"' + (L.on ? ' checked' : '') + '> Offer discounts to the client (the more options they tick, the more they save)</label>';
   if (!L.on) return head + '<div class="eq-small">Off: the client sees the full price and chooses options with no discount shown anywhere.</div></div>';
   if (!rows.length) return head + '<div class="eq-small">Choose the job type and add costs to set the discounts.</div></div>';
@@ -7438,12 +7456,16 @@ function ldHtml() {
       + '<span class="ld-res">' + (r.never ? 'no choice reaches this level' : (r.capped ? '<b>capped to ' + r.eff + '%</b> · ' : '') + 'lowest Job GP ' + pct(r.low) + ' (limit ' + Math.round(t * 100) + '%)') + '</span>'
       + '<button type="button" class="ld-x" data-ldrm="' + k + '" aria-label="Remove level">✕</button></div>').join('')
     + (rows.length < 5 ? '<button type="button" class="eq-chg" data-ld="add">+ Add a level</button>' : '')
-    + '<div class="ld-send">The client will be sent: the full price' + (quoteDiscountPct ? ' after your ' + quoteDiscountPct + '% discount' : '') + ', then ' + rows.filter(r => !r.never && r.eff > 0).map(r => r.eff + '% off with ' + (L.mode === 'value' ? '$' + r.min + ' or more chosen' : r.min + '+ options')).join(', ') + ' (on top, never counted twice). GP is never shown to the client.</div></div>';
+    + '<div class="ld-send">The client will be sent: the full price' + (quoteDiscountPct ? ' after your ' + quoteDiscountPct + '% discount' : '') + ', then ' + ((ldForSend() || { levels: [] }).levels).map(r => r.pct + '% off with ' + (L.mode === 'value' ? '$' + r.min + ' or more chosen' : r.min + '+ options')).join(', ') + ' (on top, never counted twice). GP is never shown to the client.</div></div>';
 }
+// room above the base rate for EVERY choice the client could make (the same test as the technician's discount)
+function ldRoom() { const m = typeof dsMax === 'function' ? dsMax() : null; return m != null && m > 0.0005; }
 function ldForSend() {   // what the link fixes: the capped levels
-  if (!ldOn() || !quote.some(i => i.optional && i.id !== 'discount')) return null;
+  if (!ldOn() || !quote.some(i => i.optional && i.id !== 'discount') || !ldRoom()) return null;
   const { L, rows } = ldLevels(); if (!L.on) return null;
-  const levels = rows.filter(r => !r.never && r.eff > 0).map(r => ({ min: r.min, pct: r.eff }));
+  // a later level is kept only if it gives MORE than the one before (capped levels must never "tick more, save less");
+  // the earlier level's cap already covers every choice that reaches the later one
+  let best = 0; const levels = rows.filter(r => !r.never && r.eff > 0).sort((a, b) => a.min - b.min).filter(r => r.eff > best + 1e-9 && (best = r.eff, true)).map(r => ({ min: r.min, pct: r.eff }));
   return levels.length ? { mode: L.mode, levels } : null;
 }
 document.addEventListener('change', e => {
@@ -7521,7 +7543,7 @@ function cqSendSum() {
 }
 
 // ── STEP 3 JOB TYPE, STEP 8 DISCOUNT BUTTON, STEP 9 OPTIONAL / OFFER A DISCOUNT TABS (QUOTE_STEPS, logged in) ──
-// Step 3 only sets the job type (the GP targets: floor 55/45, client-side limit 60/50, owners' settings); no GP shown.
+// Step 3 only sets the job type (its GP base rate: 55% maintenance, 45% construction, 45% hot water, owners' settings); no GP shown.
 // Step 8: "Discount" straight after the Total opens the technician's discount (down to the floor; "No room to
 // discount" when the Job GP has no room). Step 9: Optional tab (Make optional on each line, live total) and Offer a
 // discount tab (the client discount ladder), with "What the client will see" above Send to client.
@@ -7583,11 +7605,53 @@ document.addEventListener('click', e => { const b = e.target.closest && e.target
 // ── NEW VERSION CHECK (logged-in app only; the shared PIN app is unchanged) ──────────────────────────
 // Every 5 minutes and when the app comes back to the screen, it reads the app's version from the server. If it is
 // newer: with no quote lines on screen it refreshes by itself; otherwise a bar offers "Refresh now".
+// ── PLACE AND AUTOSAVE (logged in) ── where the person is (screen, job, quote step, open tab, scroll) is kept on this
+// device every few seconds and when the app goes to the background; after any reload within 6 hours they are put back
+// there with their draft. The draft itself is saved every few seconds too (only when something changed).
+const placeKey = () => CURRENT_USER && CURRENT_USER.id ? 'ipd_place_' + CURRENT_USER.id : null;
+function placeNow() {
+  const scr = document.querySelector('#app .screen.active'), step = document.querySelector('#qs-steps .qs-step.open'), scroll = {};
+  if (scr) [scr, ...scr.querySelectorAll('[id]')].forEach(e => { if (e.id && e.scrollTop > 0 && e.scrollHeight > e.clientHeight) scroll[e.id] = Math.round(e.scrollTop); });
+  return { screen: scr ? scr.id.replace(/^screen-/, '') : 'home', job: (typeof qdJob !== 'undefined' && qdJob) || ((document.getElementById('job-number-input') || {}).value || '').trim(), step: step ? +String(step.id).replace(/\D/g, '') || null : null,
+    qtab: typeof qTab !== 'undefined' ? qTab : null, q9: typeof q9Tab !== 'undefined' ? q9Tab : null, scroll, at: Date.now() };
+}
+function placeSave() { const k = placeKey(); if (!k || !PILOT_UI) return; try { localStorage.setItem(k, JSON.stringify(placeNow())); } catch (e) {} }
+function placeRestore() {
+  const k = placeKey(); if (!k || /[?&](open|task|tasks)=/.test(location.search)) return;
+  let p = null; try { p = JSON.parse(localStorage.getItem(k) || 'null'); } catch (e) {}
+  if (!p || !(Date.now() - p.at < 6 * 3600e3)) return;
+  try {
+    if (p.job && typeof qdRead === 'function' && p.job !== qdJob) { const d = qdRead().drafts[p.job]; if (d && qdHas(d)) { qdApply(d); qdRenderList(); } }
+    { const jn = document.getElementById('job-number-input'); if (p.job && jn && !jn.value.trim()) { jn.value = p.job; jn.dispatchEvent(new Event('input', { bubbles: true })); jn.dispatchEvent(new Event('change', { bubbles: true })); } }   // no lines yet: the job number (and its photos) still come back
+    if (p.screen && document.getElementById('screen-' + p.screen)) goScreen(p.screen);
+    if (p.screen === 'quote') {
+      if (p.qtab && typeof setQTab === 'function' && document.querySelector('#q-tabs [data-qtab="' + p.qtab + '"]')) setQTab(p.qtab);
+      if (p.q9 && typeof q9Render === 'function') { q9Tab = p.q9; q9Render(); }
+      if (p.step && typeof qsOpen === 'function' && document.getElementById('qs-' + p.step)) qsOpen(p.step, true);
+    }
+    setTimeout(() => { for (const [id, top] of Object.entries(p.scroll || {})) { const e = document.getElementById(id); if (e) e.scrollTop = top; } }, 350);
+  } catch (e) {}
+}
+let placeLastBody = '';
+setInterval(() => {
+  if (!(PILOT_UI && CURRENT_USER)) return;
+  try { if (typeof qdOn === 'function' && qdOn() && !qdBusy) { const b = qdBody(qdSnap()); if (b !== placeLastBody) { placeLastBody = b; qdSaveNow(); } } } catch (e) {}
+  placeSave(); mkKeep();
+}, 4000);
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') { placeSave(); mkKeep(); } });
+window.addEventListener('pagehide', () => { placeSave(); mkKeep(); });
+// photo markings in progress: kept every few seconds; offered back when the same photo is opened again
+const mkKeyOf = rec => rec ? 'ipd_mk_' + String(rec.clientId || rec.serverId || rec.id || '').slice(0, 80) : null;
+function mkKeep() { try { if (typeof mk !== 'undefined' && mk && mk.rec && mk.objs) { const k = mkKeyOf(mk.rec); if (k) mk.objs.length ? localStorage.setItem(k, JSON.stringify({ at: Date.now(), objs: mk.objs.filter(o => o.t !== 'img') })) : localStorage.removeItem(k); } } catch (e) {} }
+function mkForget(rec) { try { const k = mkKeyOf(rec); if (k) localStorage.removeItem(k); } catch (e) {} }
+
 // AUTO-UPDATE (logged in): on open, when the app comes back to the front, and every 5 minutes, ask the server for its
 // APP_VERSION. If it is newer: wait until nobody is typing or drawing, save the draft, show "Updating…", and load a fresh
 // copy (a new address, so no cached copy is used). If the same old copy comes back twice, offer "Refresh now" instead.
-const NV = { want: null, timer: null, lastEdit: 0 };
-['input', 'keydown', 'pointerdown'].forEach(t => document.addEventListener(t, e => { if (e.target && e.target.closest && e.target.closest('input,textarea,select,[contenteditable],#mk')) NV.lastEdit = Date.now(); }, true));
+const NV = { want: null, timer: null, lastEdit: 0, touched: false, loadedAt: Date.now() };
+['input', 'keydown', 'pointerdown'].forEach(t => document.addEventListener(t, e => { NV.touched = true; if (e.target && e.target.closest && e.target.closest('input,textarea,select,[contenteditable],#mk')) NV.lastEdit = Date.now(); }, true));
+// "just opened": the page loaded under 30 seconds ago and nothing has been touched yet. Only then may it update by itself.
+const nvFresh = () => !NV.touched && Date.now() - NV.loadedAt < 30000;
 function nvBusy() {
   const a = document.activeElement, mk = document.getElementById('mk');
   if (a && a.matches && a.matches('input:not([type=checkbox]):not([type=radio]):not([type=button]),textarea,select,[contenteditable="true"]')) return 'typing';
@@ -7599,7 +7663,8 @@ function nvBusy() {
 function nvTried(v) { try { const t = JSON.parse(sessionStorage.getItem('ipd_nv_tried') || '{}'); return t.v === v && Date.now() - t.at < 10 * 60e3 ? t.n : 0; } catch (e) { return 0; } }
 function nvApply() {
   clearTimeout(NV.timer); if (!NV.want) return;
-  if (nvBusy() || document.visibilityState !== 'visible') { NV.timer = setTimeout(nvApply, 2000); return; }
+  // in use (anything touched since opening): never reload by itself, only offer it
+  if (!nvFresh() || nvBusy() || document.visibilityState !== 'visible') { nvOffer(); return; }
   if (nvTried(NV.want) >= 2) {   // the server keeps giving the old copy: ask instead of looping
     if (!document.getElementById('nv-bar')) { const bar = document.createElement('div'); bar.id = 'nv-bar'; bar.className = 'nv-bar';
       bar.innerHTML = 'A new version (' + escHtml(NV.want) + ') is ready. <button type="button" class="q-btn primary" onclick="nvGo(true)">Refresh now</button> <button type="button" class="q-btn" onclick="this.parentNode.remove()">Later</button>'; document.body.appendChild(bar); }
@@ -7607,7 +7672,14 @@ function nvApply() {
   }
   nvGo(false);
 }
+function nvOffer() {
+  if (document.getElementById('nv-bar')) return;
+  const bar = document.createElement('div'); bar.id = 'nv-bar'; bar.className = 'nv-bar nv-small';
+  bar.innerHTML = '<span>New version ready</span> <button type="button" class="q-btn primary" id="nv-go" onclick="nvGo(true)">Tap to update</button> <button type="button" class="q-btn" onclick="this.parentNode.remove()" aria-label="Later">Later</button>';
+  document.body.appendChild(bar);
+}
 function nvGo(force) {
+  try { if (typeof placeSave === 'function') placeSave(); } catch (e) {}   // come back to exactly this place
   try { if (typeof qdSaveNow === 'function') qdSaveNow(); } catch (e) {}   // the quote on screen is kept first
   try { const n = nvTried(NV.want); sessionStorage.setItem('ipd_nv_tried', JSON.stringify({ v: NV.want, n: force ? 0 : n + 1, at: Date.now() })); } catch (e) {}
   let m = document.getElementById('nv-upd'); if (!m) { m = document.createElement('div'); m.id = 'nv-upd'; m.className = 'nv-upd'; m.textContent = 'Updating…'; document.body.appendChild(m); }
@@ -8113,7 +8185,8 @@ function qsBuild() {
   same.addEventListener('change', () => { try { localStorage.setItem('ipd_qs_same', same.checked ? '1' : '0'); } catch (e) {} sync(); });
   jd.addEventListener('input', sync); sync();
   nav.addEventListener('click', e => { const b = e.target.closest('[data-qsgo]'); if (!b) return; qsOpen(+b.dataset.qsgo); });
-  steps.addEventListener('click', e => { const h = e.target.closest('[data-qsbar]'); if (!h) return; const n = +h.dataset.qsbar; if ($('qs-' + n).classList.contains('open')) qsClose(n); else qsOpen(n); });
+  steps.addEventListener('click', e => { const h = e.target.closest('[data-qsbar]'); if (!h) return; const n = +h.dataset.qsbar; if ($('qs-' + n).classList.contains('open')) qsClose(n); else qsOpen(n, 'anchor'); });
+  qsAnchorInit(steps);
   steps.addEventListener('keydown', e => { const h = e.target.closest && e.target.closest('[data-qsbar]'); if (h && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); h.click(); } });
   steps.addEventListener('scroll', () => { const y = steps.scrollTop + 60; let cur = 1; for (const [n] of QS_STEPS) if ($('qs-' + n).offsetTop <= y) cur = n; qsCur(cur); }, { passive: true });
   new MutationObserver(() => { cancelAnimationFrame(qsRaf); qsRaf = requestAnimationFrame(qsMarks); }).observe(steps, { childList: true, subtree: true });
@@ -8124,7 +8197,7 @@ function qsBuild() {
 }
 let qsRaf = 0;
 // The live GP chip at the top of every step (staff only): headline Job GP and the quote total. Green at or above the
-// client-side limit, amber between the technician floor and that limit, red below the floor. Tap: the GP panel (step 8).
+// job type's base rate, red below it. Tap: the GP panel (step 8).
 function qsChip() {
   const c = document.getElementById('qs-gpchip'); if (!c) return;
   const lines = quote.filter(i => i.id !== 'discount'), total = quote.reduce((t, i) => t + qp(i) * i.qty, 0);
@@ -8140,14 +8213,44 @@ document.addEventListener('click', e => { if (e.target.closest && e.target.close
 document.addEventListener('change', e => { if (e.target && e.target.id === 'job-number-input' && document.getElementById('qs-steps') && typeof qnRender === 'function') qnRender(); });
 // One step open at a time: tap a bar (or a number in the step bar) to open it, tap again to shrink it.
 function qsOpen(n, quiet) {
+  const anchorBar = quiet === 'anchor' ? (document.querySelector('#qs-' + n + ' .qs-hd') || null) : null, before = anchorBar ? anchorBar.getBoundingClientRect().top : 0;
   document.querySelectorAll('#qs-steps .qs-step').forEach(sec => { const on = sec.id === 'qs-' + n; sec.classList.toggle('open', on); const h = sec.querySelector('.qs-hd'); if (h) h.setAttribute('aria-expanded', on ? 'true' : 'false'); });
   const sec = document.getElementById('qs-' + n), steps = document.getElementById('qs-steps');
-  if (sec && steps && !quiet) steps.scrollTop = sec.offsetTop - 4;
+  if (anchorBar && steps) { steps.scrollTop += anchorBar.getBoundingClientRect().top - before; }   // the tapped bar stays under the finger
+  else if (sec && steps && !quiet) steps.scrollTop = sec.offsetTop - 4;
+  if (typeof qsAnchorGrab === 'function') qsAnchorGrab();
   qsCur(n);
   if (n === 7 && typeof qnRender === 'function') qnRender();
   if (n === 6 && typeof renderQProducts === 'function') { renderQProducts(true); renderQBundles(); }
 }
-function qsClose(n) { const sec = document.getElementById('qs-' + n); if (sec) { sec.classList.remove('open'); const h = sec.querySelector('.qs-hd'); if (h) h.setAttribute('aria-expanded', 'false'); } }
+// Scroll anchoring for the quote steps: remember the first box on screen and how far down it sits; when anything
+// changes size, put that box back where it was. Changes below it (or inside it, under the finger) never move the view.
+let qsAnc = null;
+document.addEventListener('focusin', e => {
+  const el = e.target; if (!PILOT_UI || !el || !el.matches || !el.matches('input,textarea,select') || !el.closest('#qs-steps, .screen')) return;
+  setTimeout(() => { const vv = window.visualViewport, bottom = vv ? vv.offsetTop + vv.height : innerHeight, r = el.getBoundingClientRect();
+    if (r.bottom > bottom - 12 || r.top < 0) el.scrollIntoView({ block: 'center', behavior: 'auto' }); }, 350);
+});
+function qsAnchorGrab() {
+  const sc = document.getElementById('qs-steps'); if (!sc) return;
+  const top = sc.getBoundingClientRect().top;
+  for (const el of sc.children) { const r = el.getBoundingClientRect(); if (r.height && r.bottom > top + 1) { qsAnc = { el, off: r.top - top }; return; } }
+  qsAnc = null;
+}
+function qsAnchorInit(sc) {
+  if (!sc || sc.dataset.anc || typeof ResizeObserver === 'undefined') return; sc.dataset.anc = '1';
+  sc.addEventListener('scroll', qsAnchorGrab, { passive: true });
+  const ro = new ResizeObserver(() => {
+    if (!qsAnc || !qsAnc.el.isConnected) return qsAnchorGrab();
+    const d = qsAnc.el.getBoundingClientRect().top - sc.getBoundingClientRect().top - qsAnc.off;
+    if (Math.abs(d) > 0.5 && sc.scrollTop > 0) sc.scrollTop += d;
+    qsAnchorGrab();
+  });
+  for (const el of sc.children) ro.observe(el);
+  new MutationObserver(ms => ms.forEach(m => m.addedNodes.forEach(n => { if (n.nodeType === 1) ro.observe(n); }))).observe(sc, { childList: true });
+  qsAnchorGrab();
+}
+function qsClose(n) { const sec = document.getElementById('qs-' + n); if (sec) { const h = sec.querySelector('.qs-hd'), steps = document.getElementById('qs-steps'), b = h ? h.getBoundingClientRect().top : 0; sec.classList.remove('open'); if (h) h.setAttribute('aria-expanded', 'false'); if (h && steps) steps.scrollTop += h.getBoundingClientRect().top - b; if (typeof qsAnchorGrab === 'function') qsAnchorGrab(); } }
 function qsFirstOpen() {   // the first step still to do (job number first)
   const v = id => ((document.getElementById(id) || {}).value || '').trim();
   return /^\d{1,8}$/.test(v('job-number-input')) ? (!quoteJobType ? 3 : quote.some(i => i.id !== 'discount') ? 8 : 6) : 1;
