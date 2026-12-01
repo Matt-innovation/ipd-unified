@@ -2,9 +2,9 @@
  "login": {
   "file": "training/videos/01-login.mp4",
   "poster": "training/videos/01-login.jpg",
-  "v": "202611300453",
+  "v": "202612010458",
   "voice": "en-AU-WilliamNeural",
-  "seconds": 185,
+  "seconds": 189,
   "w": 1296,
   "h": 3072
  },
@@ -29,9 +29,9 @@
  "quote": {
   "file": "training/videos/04-quote.mp4",
   "poster": "training/videos/04-quote.jpg",
-  "v": "202611300512",
+  "v": "202612010603",
   "voice": "en-AU-WilliamNeural",
-  "seconds": 284,
+  "seconds": 297,
   "w": 1296,
   "h": 3072
  },
