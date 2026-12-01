@@ -1,6 +1,6 @@
 # STATUS — ipd-app
 
-Last updated: 20 Nov 2026
+Last updated: 1 Dec 2026
 
 ## Live (main, on Netlify)
 - Shared PIN app unchanged for staff without a login.
@@ -126,3 +126,15 @@ Choices made without Matt (safe defaults — change any):
 - Recovery on live today: the practice quote is still on his phone (practice store, job 7600). Stop practice, then re-enter the lines for the real job and send (or use the PIN app). After the merge below: Course → Start practice (his lines come back) → "Make it a real quote" → type the job number → Send.
 - Fixed on preview (app 'preview-all'): "Make it a real quote" button (Quote screen strip + practice sent message), moves the lines to a real quote with no job number, practice stops, earlier real quote kept, practice copy kept; app opened with practice on for over 2 hours (or from before this change) asks "Practice mode is still on… NOT sent to ServiceM8". Checks: training 67/67, full regress EVERYTHING PASSED, PIN unchanged.
 - Needs Matt's OK: merge to main (this + the practice pop-up wording + earlier preview items).
+
+## 2026-12-01: ON THE PREVIEW, waiting for Matt to type his OK to go live (live unchanged since 30 Nov evening)
+- Preview: app 2026-11-30h (ipd-app preview-all 814d22f), server preview-all 8a2b1f0. Both are deployed to the preview.
+- One GP base rate per job type: 55% maintenance, 45% construction, 45% hot water. Owners edit it, staff see it. The separate price target and client-side limit are gone; the server keeps them equal to the base rate, so older app copies keep working. 🎯 Add uplift brings prices up to the base rate and no further. A discount (ladder or manual) is offered only above it, otherwise "No room to discount". Offer discounts is off by default. The chip is green at or above the base rate, red below.
+- No more resets: a new version never reloads mid-use; a "New version ready, Tap to update" banner shows instead (it updates by itself only in the first 30 seconds after opening). After any reload you are back where you were: job, step, tab, scroll and draft. Drafts autosave every 4 seconds, and photo markings are kept.
+- Calm scrolling: a tapped step bar stays put, content above no longer pushes the page, the top bar no longer hides, no scroll boxes inside scroll boxes, 44 px buttons, clean swipes, and the box you type in stays visible.
+- Home Screen icon: the cause was that the icon has its own storage with no login, so it opened the PIN app. Fixed: the logged-in app uses manifest-pilot.json (start ./index.html?pilot=1); the new address is /app/; the PIN screen shows "Open the new app" on devices that used a login; the version is on the login screen and in the menu. PIN app unchanged.
+- Videos 01 and 04 remade (William); both passed make-checked. Video 04's script now taps the visible Edit button (the hidden swipe one broke the recording).
+- Full regression 1 Dec, nothing else running (ipd-audit-scripts/reports/regress-2026-12-01.log): EVERYTHING PASSED (new screens 851, client quote 173, link box 137, course 67, uplift examples 63, options 26, widths 60 screens; PIN app vs live: only the known Stock fade).
+- Waiting on Matt: type his OK to merge preview-all to main in both repos (app + server). No new live switches are needed.
+- Undo after the merge: revert the merge commits on main (Netlify and Render redeploy by themselves).
+- Next, after the merge (preview only): ipd-audit-scripts/reports/queued-roles-bundles-kpis-reports.md.
