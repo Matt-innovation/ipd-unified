@@ -138,3 +138,18 @@ Choices made without Matt (safe defaults — change any):
 - Waiting on Matt: type his OK to merge preview-all to main in both repos (app + server). No new live switches are needed.
 - Undo after the merge: revert the merge commits on main (Netlify and Render redeploy by themselves).
 - Next, after the merge (preview only): ipd-audit-scripts/reports/queued-roles-bundles-kpis-reports.md.
+
+## 2026-12-01 (later): LIVE, then the client summary view on the PREVIEW
+- LIVE (Matt: "yes, push to main in both repos now, new features on for logged in users only"): server main 68bd9be (deployed, live), app main 5ed297b (Netlify serves 2026-11-30h; /app/ and manifest-pilot.json 200). These are the base rate, no resets, calm scrolling, the Home Screen icon, and videos 01/04. No new switches. Live /client-quote/status is unchanged. The PIN page still uses manifest.json. Undo: revert 68bd9be / 5ed297b on main.
+- PREVIEW ONLY: branch client-summary (merged into preview-all: server 69598e7, app 1c89ab0, APP_VERSION 2026-12-01a), switch CLIENT_SUMMARY=on on the preview server only (off on live).
+  - Quotes built from products and labour show the client the Scope of Work and the total. The products, hours and rates become one "Materials and labour, as per the Scope of Work" line.
+  - Bundles keep their own line; sections keep theirs, and their own Show breakdown tick still works. Options stay itemised. Deposit, stages and GST are exact.
+  - "Show full breakdown to the client" tick: quote-level and off by default. Owners only for now; the "Show breakdown to the client" access tick comes with the per-person access ticks (queued). The server refuses anyone else.
+  - The tick is kept with drafts and versions, and the version differences say which view was sent. Resending makes a new link and a new version; the old link is kept.
+  - The staff preview has a blue "View: Summary / Full breakdown" label. The PDF, the signed record, the accepted alert and the scheduling email follow the view.
+  - The app warns when the Scope of Work is empty. A photo on a merged line goes with the whole quote.
+  - Course: Send to client section. Video 07 remade (the only video showing the client page). The worked examples are in reports/summary-view-examples.md.
+  - Checks: summary-view-check.js 16/16 (offline worked examples), newfeat-summary 52/52 (iPhone 13, iPad, desktop, video). Full regression (reports/regress-2026-12-01b.log): EVERYTHING PASSED (new screens 902).
+  - Undo: CLIENT_SUMMARY=off on the preview server, or revert the merge on preview-all.
+- Waiting on Matt: retest the summary view on the preview, then type his OK to merge it to main (and turn CLIENT_SUMMARY on live).
+- Next (preview only): reports/queued-roles-bundles-kpis-reports.md (roles and access, including the "Show breakdown to the client" tick).
