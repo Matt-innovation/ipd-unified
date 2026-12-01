@@ -1012,6 +1012,7 @@ body.sm-on .top-logo-mark{width:26px;height:26px;font-size:14px}
 @media (min-width:1000px) and (min-height:600px){
   .home-grid{grid-template-columns:repeat(4,1fr)}
 }
+.bd-box{border:1px solid rgba(37,99,235,.35);background:rgba(37,99,235,.06);border-radius:10px;padding:8px 10px;margin:6px 0}
 </style>
 </head>
 <body>
@@ -1371,6 +1372,7 @@ body.sm-on .top-logo-mark{width:26px;height:26px;font-size:14px}
               <div class="so-sm8" id="so-sm8" hidden></div>
               <input type="hidden" id="q-ladder" data-qtext="ipd_ladder">
               <input type="hidden" id="q-sections" data-qtext="ipd_sections">
+              <input type="hidden" id="q-full-bd" data-qtext="ipd_full_bd">
               <div class="so-tools" id="so-tools" hidden>
                 <div class="so-btns"><button type="button" class="q-btn" id="so-ai">✨ Write with AI</button><button type="button" class="q-btn" id="so-inv">Use as invoice description</button></div>
                 <label class="qs-same"><input type="checkbox" id="so-diff"> Different invoice description</label>
@@ -4611,6 +4613,43 @@ function clientRows() {
   }
   return rows;
 }
+// CLIENT_SUMMARY (switch, logged in): quotes built from products and labour show the client the Scope of Work and the
+// total only. Required product, labour and materials lines become ONE line "Materials and labour, as per the Scope of
+// Work"; bundles keep their own description and price; sections keep their own line (breakdown only with their own
+// tick); options stay itemised so the client can choose them; discounts as before. "Show full breakdown to the client"
+// (quote-level, off by default, owners or the access tick) shows every line and price, and every section's breakdown.
+// The uplift is inside each line's price either way; GP is never shown. Kept with drafts and versions (#q-full-bd).
+function bdOn() { return !!(PILOT_UI && CURRENT_USER && typeof cqFeat !== 'undefined' && cqFeat && cqFeat.clientSummary); }
+function bdCan() { const u = CURRENT_USER || {}; return u.role === 'owner' || u.canManageUsers === true || !!(u.access && u.access.breakdown === true); }
+function bdFull() { return bdOn() && (document.getElementById('q-full-bd') || {}).value === '1'; }
+const BD_NAME = 'Materials and labour, as per the Scope of Work';
+function clientViewRows() {
+  const rows = clientRows(); if (!bdOn()) return rows;
+  const P = typeof usCur === 'function' ? usCur() : null, r2 = v => Math.round(v * 100) / 100;
+  if (bdFull()) return rows.map(r => r.sec ? { ...r, breakdown: r.items.map(y => ({ name: y.name, qty: Number(y.qty), priceInc: r2(qpP(P, y)) })) } : r);
+  const merge = r => !!r.item && r.item.type !== 'bundle' && r.item.id !== 'discount' && !r.optional && r.priceInc >= 0;
+  const m = rows.filter(merge); if (!m.length) return rows;
+  const row = { key: 'SUM', summary: true, items: m.flatMap(r => r.items), name: BD_NAME, desc: '', qty: 1, priceInc: r2(m.reduce((a, r) => a + r.qty * r.priceInc, 0)), optional: false, defaultOn: false };
+  const out = []; let put = false;
+  for (const r of rows) { if (merge(r)) { if (!put) { out.push(row); put = true; } } else out.push(r); }
+  return out;
+}
+function bdHtml() {
+  if (!bdOn()) return '';
+  const full = bdFull(), can = bdCan();
+  return '<div class="bd-box" id="bd-box"><div><b>View: ' + (full ? 'Full breakdown' : 'Summary') + '</b> · ' + (full ? 'every material and labour line with its price (the uplift is already inside the prices; no GP is shown)' : 'the Scope of Work and the total; products, hours and rates are not shown. Bundles, sections and options keep their own lines.') + '</div>'
+    + (!full && !((typeof scOn === 'function' && scOn() ? scFor('quote') : (document.getElementById('q-invoice-desc') || {}).value) || '').trim() ? '<div class="op-warn" id="bd-noscope">The Scope of Work is empty. In Summary view it is what the client reads, so write it first (step 4).</div>' : '')
+    + '<label class="qs-same"><input type="checkbox" data-bd="full"' + (full ? ' checked' : '') + (can ? '' : ' disabled') + '> Show full breakdown to the client</label>'
+    + (can ? '' : '<div class="eq-small">Only owners, or people given the "Show breakdown to the client" access, can turn this on.</div>')
+    + '<div class="eq-small">Already sent? Change it and tap Send to client again: a new link and a new saved version. The old one is kept.</div></div>';
+}
+document.addEventListener('change', e => {
+  if (!(e.target.matches && e.target.matches('[data-bd]'))) return;
+  if (!bdCan()) { e.target.checked = false; return showToast('Only owners can show the full breakdown'); }
+  const h = document.getElementById('q-full-bd'); if (!h) return;
+  h.value = e.target.checked ? '1' : ''; h.dispatchEvent(new Event('input', { bubbles: true }));
+  cqSendSum();
+});
 function secRender() {
   const box = document.getElementById('sec-box'); if (!box) return;
   if (!secOn()) { box.hidden = true; return; }
@@ -5814,6 +5853,7 @@ function vrDiff(a, b) {
   const ta = tot(a), tb = tot(b); if (Math.abs(ta - tb) > 0.004) out.push('total: ' + m2(ta) + ' → ' + m2(tb));
   if (((a.texts || {}).ipd_job_desc || '') !== ((b.texts || {}).ipd_job_desc || '')) out.push((typeof scOn === 'function' && scOn() ? 'Scope of Work' : 'job description') + ' changed');
   if ((a.texts || {}).ipd_invoice_desc !== (b.texts || {}).ipd_invoice_desc) out.push('invoice description changed');
+  if (((a.texts || {}).ipd_full_bd || '') !== ((b.texts || {}).ipd_full_bd || '')) out.push('client view: ' + ((a.texts || {}).ipd_full_bd ? 'Full breakdown' : 'Summary') + ' → ' + ((b.texts || {}).ipd_full_bd ? 'Full breakdown' : 'Summary'));
   if (((a.texts || {}).ipd_scope || '') !== ((b.texts || {}).ipd_scope || '') || ((a.texts || {}).ipd_scope_use || '') !== ((b.texts || {}).ipd_scope_use || '')) out.push('scope of work changed');
   return out.length ? out.join('\n') : 'No differences.';
 }
@@ -6162,7 +6202,7 @@ document.addEventListener('input', e => {
 // ── REPORT A PROBLEM ─────────────────────────────────────────────────────────
 // Logged-in staff only. Their words plus what the app knows (screen, version, phone, recent errors and — if
 // ticked — the job number and quote lines). Saved on our server and emailed to Matt. Never to ServiceM8.
-const APP_VERSION = '2026-11-30h pilot';   // bump on every release: logged-in phones see the change and refresh (nvCheck)
+const APP_VERSION = '2026-12-01a pilot';   // bump on every release: logged-in phones see the change and refresh (nvCheck)
 const RP_ERRORS = [];
 window.addEventListener('error', e => { RP_ERRORS.push(new Date().toISOString().slice(11, 19) + ' ' + String(e.message || 'error').slice(0, 200) + (e.filename ? ' @' + String(e.filename).split('/').pop() + ':' + e.lineno : '')); if (RP_ERRORS.length > 20) RP_ERRORS.shift(); });
 window.addEventListener('unhandledrejection', e => { RP_ERRORS.push(new Date().toISOString().slice(11, 19) + ' ' + String((e.reason && e.reason.message) || e.reason || 'rejected').slice(0, 200)); if (RP_ERRORS.length > 20) RP_ERRORS.shift(); });
@@ -6513,8 +6553,8 @@ async function cqSend() {
   if (bad.length) return showToast('No valid price on: ' + bad.map(i => i.name).join(', '));
   const recs = await cqForJob(job), waiting = recs.filter(r => r.status === 'waiting').length;
   if (waiting) { cqUploadLoop(); return showToast(waiting + ' photo' + (waiting === 1 ? ' is' : 's are') + ' still uploading — try again in a moment'); }
-  const lines = cqLines(), per = {};
-  const images = recs.filter(r => r.status === 'uploaded' && (!phOn() || phShown(r))).map(r => { const n = lines.findIndex(l => l.key === r.attach); return { id: r.serverId, kind: r.kind, caption: (r.caption || '').trim(), line: n >= 0 ? n : null }; });
+  const lines = clientViewRows().map(r => ({ keys: r.summary ? [] : [r.item ? cqLineKey(r.item, quote.indexOf(r.item)) : r.key] })), per = {};
+  const images = recs.filter(r => r.status === 'uploaded' && (!phOn() || phShown(r))).map(r => { const n = lines.findIndex(l => l.keys.includes(r.attach)); return { id: r.serverId, kind: r.kind, caption: (r.caption || '').trim(), line: n >= 0 ? n : null }; });
   for (const x of images) if (x.line !== null) per[x.line] = (per[x.line] || 0) + 1;
   if (Object.values(per).some(c => c > CQ_PER_LINE)) return showToast('Up to ' + CQ_PER_LINE + ' photos or mock-ups per line');
   const cd = cqClientGet(job);
@@ -6528,8 +6568,8 @@ async function cqSend() {
   try {
     const invoiceDescription = typeof scOn === 'function' && scOn() ? (scFor('quote') || '') : (document.getElementById('q-invoice-desc')?.value || '').trim();
     const ladder = typeof ldForSend === 'function' ? ldForSend() : null;
-    const j = await authFetch('/client-quote', { method: 'POST', body: JSON.stringify({ jobNumber: job, invoiceDescription, images, ...(ladder ? { ladder } : {}), ...(client ? { client } : {}), ...(stages ? { stages } : {}), ...(swOn() ? { swms: swSummary() } : {}),
-      lines: clientRows().map(r => !r.item ? { name: r.name, ...(r.desc ? { desc: r.desc } : {}), qty: 1, priceInc: r.priceInc, ...(cqFeat.options && r.optional ? { optional: true, defaultOn: !!r.defaultOn } : {}), ...(r.breakdown ? { breakdown: r.breakdown } : {}) } : (i => ({ name: (cqFeat.bundleLinks && i.type === 'bundle' && bundleCosts && bundleCosts[i.id] && bundleCosts[i.id].desc) || i.name, qty: Number(i.qty), priceInc: r.priceInc, ...(cqFeat.bundleOptions && i.id === 'discount' && quoteDiscountPct > 0 ? { discountPct: quoteDiscountPct } : {}), ...(cqFeat.options && i.optional ? { optional: true, defaultOn: !!i.defaultOn } : {}), ...(cqFeat.productLinks && (i.links || []).length ? { links: i.links.map(k => k.source === 'kc' ? { id: k.id } : { url: k.url, title: k.title, type: k.type }) } : {}) }))(r.item)) }) });
+    const j = await authFetch('/client-quote', { method: 'POST', body: JSON.stringify({ jobNumber: job, invoiceDescription, images, ...(ladder ? { ladder } : {}), ...(client ? { client } : {}), ...(stages ? { stages } : {}), ...(swOn() ? { swms: swSummary() } : {}), ...(bdOn() ? { view: bdFull() ? 'full' : 'summary' } : {}),
+      lines: clientViewRows().map(r => !r.item ? { name: r.name, ...(r.summary ? { summary: true } : {}), ...(r.desc ? { desc: r.desc } : {}), qty: 1, priceInc: r.priceInc, ...(cqFeat.options && r.optional ? { optional: true, defaultOn: !!r.defaultOn } : {}), ...(r.breakdown ? { breakdown: r.breakdown } : {}) } : (i => ({ name: (cqFeat.bundleLinks && i.type === 'bundle' && bundleCosts && bundleCosts[i.id] && bundleCosts[i.id].desc) || i.name, qty: Number(i.qty), priceInc: r.priceInc, ...(cqFeat.bundleOptions && i.id === 'discount' && quoteDiscountPct > 0 ? { discountPct: quoteDiscountPct } : {}), ...(cqFeat.options && i.optional ? { optional: true, defaultOn: !!i.defaultOn } : {}), ...(cqFeat.productLinks && (i.links || []).length ? { links: i.links.map(k => k.source === 'kc' ? { id: k.id } : { url: k.url, title: k.title, type: k.type }) } : {}) }))(r.item)) }) });
     const preview = j.link.replace('/quote.html#', '/quote.html?staff=1#');
     try { localStorage.setItem('ipd_cq_last_' + job, JSON.stringify({ link: j.link, expiresAt: j.expiresAt, at: Date.now() })); } catch (e) {}
     if (typeof sgLearn === 'function') sgLearn('link');
@@ -7522,7 +7562,7 @@ function cqSendSum() {
   if (!send || !(CURRENT_USER && PILOT_UI && typeof cqFeat !== 'undefined' && cqFeat && cqFeat.on)) return;
   let el = document.getElementById('cq-sendsum');
   if (!el) { el = document.createElement('div'); el.id = 'cq-sendsum'; el.className = 'cq-sendsum'; send.parentNode.insertBefore(el, send); }
-  const lines = clientRows().filter(r => !(r.item && r.item.id === 'discount'));
+  const lines = clientViewRows().filter(r => !(r.item && r.item.id === 'discount'));
   if (!lines.length) { el.hidden = true; return; }
   el.hidden = false;
   const opt = lines.filter(i => i.optional), ob = opt.filter(i => i.item && i.item.type === 'bundle').length, ticked = opt.filter(i => i.defaultOn).length;
@@ -7534,7 +7574,8 @@ function cqSendSum() {
     ld = '<div><b>Discount ladder:</b> ' + (!opt.length ? 'off (needs an optional line)' : !L.on ? 'off' : send2 ? 'on · ' + send2.levels.map(r => r.pct + '% off with ' + (send2.mode === 'value' ? '$' + r.min + ' or more' : r.min + '+ options')).join(', ') : 'ticked, but no level can be offered at the GP limit') + '</div>'
       + (opt.length ? '<div class="ld"><label class="qs-same"><input type="checkbox" data-ld="on"' + (L.on ? ' checked' : '') + '> Offer discounts to the client</label><div class="eq-small">' + (document.getElementById('q9-tabs') ? 'Levels and the GP at each level: the Offer a discount tab above.' : 'Levels and the GP at each level are in the GP panel.') + '</div></div>' : '');
   }
-  el.innerHTML = '<div class="cq-sendsum-h">What the client will see</div>'
+  el.innerHTML = '<div class="cq-sendsum-h">What the client will see' + (bdOn() ? ' · ' + (bdFull() ? 'Full breakdown' : 'Summary') : '') + '</div>'
+    + bdHtml()
     + '<div>' + n(lines.length - opt.length, 'required line') + (optTxt ? ' · ' + optTxt : '') + '</div>'
     + (quoteDiscountPct > 0 ? '<div>Your discount: ' + quoteDiscountPct + '%</div>' : '') + ld
     + (() => { if (!(cqFeat.bundleOptions || (typeof ldOn === 'function' && ldOn()))) return ''; const v = cqDollarView(), m = x => '$' + x.toLocaleString('en-AU', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
