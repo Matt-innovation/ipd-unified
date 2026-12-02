@@ -464,6 +464,15 @@ body.pilot .qs-step{line-height:1.45}
 body.pilot #screen-quote button,body.pilot #screen-quote [role=button],body.pilot #screen-quote select,body.pilot .qs-chip-gp{min-height:44px}
 body.pilot .qs-step .eq-small,body.pilot .qs-step .qs-note,body.pilot .qs-step small{font-size:13px}
 .nv-upd{position:fixed;left:50%;top:calc(10px + env(safe-area-inset-top));transform:translateX(-50%);z-index:10000;background:#111;color:#fff;font-weight:700;font-size:14px;padding:8px 16px;border-radius:20px;box-shadow:0 4px 14px rgba(0,0,0,.35)}
+.net-pill{display:none;align-items:center;gap:6px;min-height:32px;padding:0 10px;border-radius:16px;border:0;font:inherit;font-size:12px;font-weight:600;cursor:pointer;background:transparent;color:#cbd5e1}
+body.pilot .net-pill{display:inline-flex}
+.net-pill .net-dot{width:10px;height:10px;border-radius:50%;background:#22c55e;flex:none}
+.net-pill .net-txt{display:none}
+.net-pill.net-retry{background:#78350f;color:#fde68a}.net-pill.net-retry .net-dot{background:#f59e0b;animation:netPulse 1s infinite}
+.net-pill.net-down{background:#7f1d1d;color:#fecaca}.net-pill.net-down .net-dot{background:#ef4444}
+.net-pill.net-retry .net-txt,.net-pill.net-down .net-txt{display:inline}
+@keyframes netPulse{50%{opacity:.35}}
+.net-note{margin:8px 0;padding:10px 12px;border-radius:10px;background:#fef3c7;color:#78350f;font-size:14px;line-height:1.4}
 .sm-ver{padding:8px 16px calc(10px + env(safe-area-inset-bottom));font-size:11px;color:var(--text-mid);border-top:1px solid var(--border)}
 .me-ver{font-size:11px;color:var(--text-mid);margin-top:6px}
 .nv-bar{position:fixed;left:12px;right:12px;bottom:calc(12px + env(safe-area-inset-bottom));z-index:9999;display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding:10px 12px;border-radius:12px;background:#1e3a5f;color:#fff;font-size:14px;box-shadow:0 4px 16px rgba(0,0,0,.3)}
@@ -1076,6 +1085,7 @@ body.sm-on .top-logo-mark{width:26px;height:26px;font-size:14px}
       <div><div class="top-logo-text">IPD</div><div class="top-logo-sub">Innovation Plumbing + Design</div></div>
     </div>
     <div class="top-right" style="display:flex;align-items:center;gap:8px">
+      <button type="button" class="net-pill" id="net-pill" onclick="netExplain()" aria-live="polite" aria-label="Connection: connected"><span class="net-dot"></span><span class="net-txt" id="net-txt"></span></button>
       <button class="dm-toggle" id="dm-toggle" onclick="toggleDark()" title="Dark mode"></button>
       <div class="quote-pill" onclick="goScreen('quote')" id="quote-pill" style="display:none">📋 <span id="quote-pill-txt">0</span></div>
     </div>
@@ -2958,6 +2968,7 @@ async function loadQuoteData() {
     if (!r.ok) throw new Error('HTTP '+r.status);
     const d = await r.json();
     bundles = (d.bundles||[]).map(b=>({uuid:String(b.uuid||''),code:String(b.code||''),name:String(b.name||''),category:String(b.category||''),price:b.price!=null&&b.price!==''?String(b.price):'',notes:String(b.notes||'')}));
+    if (netOn() && bundles.length) { try { localStorage.setItem(NET_BUNDLES, JSON.stringify({ at: Date.now(), bundles })); } catch (e) {} }
     // Reece products now come from CSV via server /reece-search endpoint — not the sheet
     reece = []; // populated on-demand per search
     dataLoaded = true;
@@ -2965,6 +2976,15 @@ async function loadQuoteData() {
     document.getElementById('q-stext').textContent = bundles.length+' bundles · Reece catalogue live';
     buildQCats(); renderKB(); renderQResults();
   } catch(e) {
+    let saved = null; if (netOn()) { try { saved = JSON.parse(localStorage.getItem(NET_BUNDLES) || 'null'); } catch (e2) {} }
+    if (saved && saved.bundles && saved.bundles.length) {   // the bundles saved on this phone, until the Sheet answers again
+      bundles = saved.bundles; reece = []; dataLoaded = true;
+      document.getElementById('q-sdot').className = 's-dot warn';
+      document.getElementById('q-stext').textContent = bundles.length + ' bundles saved on this phone (' + new Date(saved.at).toLocaleDateString('en-AU') + ') · reconnecting';
+      buildQCats(); renderKB(); renderQResults();
+      setTimeout(loadQuoteData, 60000);
+      return;
+    }
     document.getElementById('q-sdot').className = 's-dot err';
     document.getElementById('q-stext').textContent = 'Could not load — check Settings';
   }
@@ -4194,13 +4214,23 @@ function renderQProducts(keep) {
   clearTimeout(qpTimer);
   qpTimer = setTimeout(async () => {
     try {
-      const d = await (await fetch(PROXY + '/reece-search?q=' + encodeURIComponent(normaliseTerm(q)))).json();
+      const rs = await fetch(PROXY + '/reece-search?q=' + encodeURIComponent(normaliseTerm(q)));
+      if (!rs.ok) throw new Error('HTTP ' + rs.status);
+      const d = await rs.json();
       (d.products || []).forEach(r => (reeceCache[r.code] = r));
+      netKeepProducts(d.products);
       qpResults = (d.products || []).slice(0, 40).map(qFromReece);
       if ((document.getElementById('qp-search').value || '').trim() !== q) return;   // a newer search is running
       box.innerHTML = qpResults.length ? qpResults.map(qRow).join('') : '<div class="qempty">No Reece products found. Try other words.</div>';
       qWatchImages(box);
-    } catch (e) { box.innerHTML = '<div class="qempty">Could not reach the server. Check your connection.</div>'; }
+    } catch (e) {
+      if (!netOn()) { box.innerHTML = '<div class="qempty">Could not reach the server. Check your connection.</div>'; return; }
+      if ((document.getElementById('qp-search').value || '').trim() !== q) return;
+      const saved = netSavedProducts(normaliseTerm(q)); saved.forEach(r => (reeceCache[r.code] = reeceCache[r.code] || r));
+      qpResults = saved.map(qFromReece);
+      box.innerHTML = '<div class="net-note">' + escHtml(netMsg) + ' ' + (qpResults.length ? 'These products are saved on this phone; prices are from when they were last searched.' : 'No saved products match. Try again in a minute, or add it as a Materials line.') + '</div>' + (qpResults.length ? '<div class="qsec">Saved on this phone</div>' + qpResults.map(qRow).join('') : '');
+      qWatchImages(box);
+    }
   }, 300);
 }
 
@@ -4899,6 +4929,7 @@ function enablePilotUI() {
   try { const mf = document.querySelector('link[rel="manifest"]'); if (mf && mf.getAttribute('href') !== 'manifest-ipd.json') mf.setAttribute('href', 'manifest-ipd.json'); } catch (e) {}   // Home Screen: opens the logged-in app (/?app=ipd), full screen
   hdrScrollInit();
   document.body.classList.add('pilot');
+  setTimeout(netWarm, 0);   // wake the server and get the product search ready
   document.documentElement.style.webkitTextSizeAdjust = '100%';     // no text enlarging when the iPhone is turned sideways
   for (const name of ['home', 'quote']) {
     const tpl = document.getElementById('tpl-' + name + '-pilot'), scr = document.getElementById('screen-' + name);
@@ -4934,6 +4965,77 @@ async function authFetch(path, opts = {}) {
   if (!r.ok) throw new Error(j.error || ('HTTP ' + r.status));
   return j;
 }
+// ── CONNECTION (logged-in app only; the shared PIN app is unchanged) ─────────────────────────────────────────
+// Reads from our server and the bundle Sheet are tried up to 3 times (waits 1.2 s, then 3 s), each with a 20 s limit (the Google Sheet can be slow).
+// Sends (anything that changes something) are never repeated automatically: they could send twice.
+// The dot in the top bar: green = connected, amber = reconnecting, red = no connection (the quote is saved on this phone).
+const NET = { state: 'ok', lastOk: 0, timer: null };
+const netOn = () => { try { return (typeof PILOT_UI !== 'undefined' && PILOT_UI) || !!localStorage.getItem('ipd_auth_token'); } catch (e) { return false; } };
+const netMsg = 'The server is not answering right now. Your quote is saved on this phone, nothing is lost.';
+(function () {
+  const rawFetch = window.fetch.bind(window);
+  const isOurs = url => url.startsWith(PROXY) || (typeof SHEET_URL === 'string' && SHEET_URL && url.startsWith(SHEET_URL.split('?')[0]));
+  window.fetch = async function (input, init) {
+    const url = typeof input === 'string' ? input : (input && input.url) || '';
+    if (!netOn() || !isOurs(url)) return rawFetch(input, init);
+    const method = String((init && init.method) || (input && input.method) || 'GET').toUpperCase(), read = method === 'GET' || method === 'HEAD';
+    const tries = read ? 3 : 1, waits = [1200, 3000]; let last;
+    for (let a = 0; a < tries; a++) {
+      if (a) { netSet('retry'); await new Promise(r => setTimeout(r, waits[a - 1])); }
+      try {
+        const opts = { ...(init || {}) }; if (read && !opts.signal) opts.signal = AbortSignal.timeout(20000);
+        const r = await rawFetch(input, opts);
+        if (read && (r.status >= 500 || r.status === 429) && a < tries - 1) { last = r; continue; }   // server restarting: try again
+        if (r.status < 500) netSet('ok'); else netSet('down');
+        return r;
+      } catch (e) {
+        last = e;
+        if (init && init.signal && init.signal.aborted) throw e;   // the caller cancelled it (a newer search)
+      }
+    }
+    netSet('down');
+    if (last instanceof Response) return last;
+    throw last;
+  };
+})();
+function netSet(st) {
+  if (st === 'ok') NET.lastOk = Date.now();
+  if (NET.state === st) return;
+  NET.state = st;
+  const b = document.getElementById('net-pill'), t = document.getElementById('net-txt');
+  if (b) { b.className = 'net-pill' + (st === 'ok' ? '' : ' net-' + st); b.setAttribute('aria-label', 'Connection: ' + (st === 'ok' ? 'connected' : st === 'retry' ? 'reconnecting' : 'no connection')); }
+  if (t) t.textContent = st === 'retry' ? 'Reconnecting…' : st === 'down' ? 'No connection' : '';
+  clearTimeout(NET.timer);
+  if (st === 'down') NET.timer = setTimeout(netPing, 10000);   // keep checking until it is back
+}
+function netPing() { if (!netOn()) return; fetch(PROXY + '/health?t=' + Date.now()).then(r => { if (!r.ok) throw 0; }).catch(() => netSet('down')); }
+function netExplain() {
+  const m = NET.state === 'ok' ? 'Connected to the IPD server.' : NET.state === 'retry' ? 'Reconnecting to the IPD server… ' + netMsg : netMsg + ' Searches use the products and bundles saved on this phone. Sends wait until the dot is green: then tap Send again.';
+  if (typeof showToast === 'function') showToast(m); else alert(m);
+}
+// Warm the server when the app opens or comes back on screen (it also gets the product search ready)
+function netWarm() { if (netOn() && Date.now() - NET.lastOk > 60000) netPing(); }
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') netWarm(); });
+window.addEventListener('online', () => netWarm());
+window.addEventListener('offline', () => { if (netOn()) netSet('down'); });
+
+// Products and bundles saved on this phone: every product search result is kept (newest 800), plus Recent and Favourites.
+const NET_PRODS = 'ipd_prod_cache', NET_BUNDLES = 'ipd_bundles_cache';
+function netKeepProducts(list) {
+  if (!netOn() || !list || !list.length) return;
+  try {
+    const m = JSON.parse(localStorage.getItem(NET_PRODS) || '{}'), now = Date.now();
+    for (const p of list) if (p && p.code) m[p.code] = { ...p, _at: now };
+    const keys = Object.keys(m).sort((a, b) => m[b]._at - m[a]._at); keys.slice(800).forEach(k => delete m[k]);
+    localStorage.setItem(NET_PRODS, JSON.stringify(m));
+  } catch (e) {}
+}
+function netSavedProducts(q) {
+  let m = {}; try { m = JSON.parse(localStorage.getItem(NET_PRODS) || '{}'); } catch (e) {}
+  const words = String(q || '').toLowerCase().split(/\s+/).filter(Boolean), hit = p => { const t = (p.code + ' ' + p.name + ' ' + (p.category || '') + ' ' + (p.subcategory || '')).toLowerCase(); return words.every(w => t.includes(w)); };
+  return Object.values(m).filter(hit).sort((a, b) => b._at - a._at).slice(0, 40);
+}
+
 async function initLogin() {
   let cfg = null;
   try { cfg = await (await fetch(PROXY + '/auth/config', { signal: AbortSignal.timeout(5000) })).json(); } catch (e) {}
@@ -6205,7 +6307,7 @@ document.addEventListener('input', e => {
 // ── REPORT A PROBLEM ─────────────────────────────────────────────────────────
 // Logged-in staff only. Their words plus what the app knows (screen, version, phone, recent errors and — if
 // ticked — the job number and quote lines). Saved on our server and emailed to Matt. Never to ServiceM8.
-const APP_VERSION = '2026-12-02b pilot';   // bump on every release: logged-in phones see the change and refresh (nvCheck)
+const APP_VERSION = '2026-12-03a pilot';   // bump on every release: logged-in phones see the change and refresh (nvCheck)
 const RP_ERRORS = [];
 window.addEventListener('error', e => { RP_ERRORS.push(new Date().toISOString().slice(11, 19) + ' ' + String(e.message || 'error').slice(0, 200) + (e.filename ? ' @' + String(e.filename).split('/').pop() + ':' + e.lineno : '')); if (RP_ERRORS.length > 20) RP_ERRORS.shift(); });
 window.addEventListener('unhandledrejection', e => { RP_ERRORS.push(new Date().toISOString().slice(11, 19) + ' ' + String((e.reason && e.reason.message) || e.reason || 'rejected').slice(0, 200)); if (RP_ERRORS.length > 20) RP_ERRORS.shift(); });
