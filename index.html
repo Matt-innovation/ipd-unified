@@ -4941,6 +4941,7 @@ async function initLogin() {
   if (!cfg) {                                                   // no signal: carry on as the last person who logged in
     let cached = null; try { cached = JSON.parse(localStorage.getItem(AUTH_USER_KEY) || 'null'); } catch (e) {}
     if (token && cached) setUser(cached);
+    else if (IPD_NEW_ADDR) showLogin();                         // the new app's own address (Home Screen icon): never fall back to the PIN app; the login retries when they tap Send
     return;
   }
   const askedForPilot = IPD_NEW_ADDR;   // /?app=ipd (the Home Screen icon) or /?pilot=1
@@ -6204,7 +6205,7 @@ document.addEventListener('input', e => {
 // ── REPORT A PROBLEM ─────────────────────────────────────────────────────────
 // Logged-in staff only. Their words plus what the app knows (screen, version, phone, recent errors and — if
 // ticked — the job number and quote lines). Saved on our server and emailed to Matt. Never to ServiceM8.
-const APP_VERSION = '2026-12-02a pilot';   // bump on every release: logged-in phones see the change and refresh (nvCheck)
+const APP_VERSION = '2026-12-02b pilot';   // bump on every release: logged-in phones see the change and refresh (nvCheck)
 const RP_ERRORS = [];
 window.addEventListener('error', e => { RP_ERRORS.push(new Date().toISOString().slice(11, 19) + ' ' + String(e.message || 'error').slice(0, 200) + (e.filename ? ' @' + String(e.filename).split('/').pop() + ':' + e.lineno : '')); if (RP_ERRORS.length > 20) RP_ERRORS.shift(); });
 window.addEventListener('unhandledrejection', e => { RP_ERRORS.push(new Date().toISOString().slice(11, 19) + ' ' + String((e.reason && e.reason.message) || e.reason || 'rejected').slice(0, 200)); if (RP_ERRORS.length > 20) RP_ERRORS.shift(); });
