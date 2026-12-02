@@ -101,6 +101,9 @@
   #viewer .prev { left: 8px; } #viewer .next { right: 8px; }
 .practice{background:#fde68a;color:#78350f;border:2px dashed #b45309;border-radius:10px;padding:10px 12px;margin:0 0 10px;font-weight:700;font-size:14px;text-align:center}
 .staffview{background:#1e3a8a;color:#fff}
+.backbar{position:sticky;top:0;z-index:20;display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:8px 10px;background:#111827;color:#fff;margin:-8px -8px 10px}
+.backbar button{min-height:48px;padding:0 18px;border-radius:12px;border:0;background:#f97316;color:#fff;font:inherit;font-size:17px;font-weight:800;cursor:pointer}
+.backbar .notsent{font-size:14px;font-weight:700;color:#fde68a}
 </style>
 </head>
 <body>
@@ -123,7 +126,8 @@
 // sent to this page. Nothing here writes to ServiceM8.
 const API = /^ipd-app-preview/.test(location.hostname) ? 'https://ipd-proxy-auth-test.onrender.com' : (window.__PROXY || 'https://ipd-proxy-server.onrender.com');
 const id = (location.hash || '').replace(/^#/, '').trim();
-const staffPreview = /[?&]staff=1\b/.test(location.search);
+const draftMode = /[?&]draft=1\b/.test(location.search) && window.parent !== window;   // the app's Preview page (not sent yet)
+const staffPreview = draftMode || /[?&]staff=1\b/.test(location.search);
 const $ = s => document.querySelector(s);
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const aud = n => (n < 0 ? '−' : '') + '$' + Math.abs(n).toLocaleString('en-AU', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
@@ -199,7 +203,7 @@ const totalsHtml = () => { const t = totalsNow(), lm = ladderMsg(t);
   return `${!t.chosenAny && !Q.signed ? `<div class="ladder none" id="none-msg">${NONE_MSG}</div>` : ''}${t.savings ? `<div class="tot sav"><span>Option savings (${t.ladder.pct}%)</span><span>−${aud(t.savings)}</span></div>` : ''}${lm ? `<div class="ladder" id="ladder-msg">${esc(lm)}</div>` : ''}<div class="tot big"><span>Total (inc GST)</span><span id="tot-total">${aud(t.totalInc)}</span></div>
       <div class="tot note"><span>Includes GST of</span><span>${aud(t.gstInc)}</span></div>
       ${t.deposit ? `<div class="tot dep"><span>Deposit due on acceptance (20%)</span><span>${aud(t.deposit)}</span></div>` : ''}`; };
-const imgUrl = (x, size) => API + '/client-quote/' + id + '/image/' + x.id + '?size=' + size;
+const imgUrl = (x, size) => (x.thumbUrl ? API + (size === 'full' ? x.fullUrl : x.thumbUrl) : API + '/client-quote/' + id + '/image/' + x.id + '?size=' + size);
 const orderImages = q => { const im = Array.isArray(q.images) ? q.images : []; return [...im.filter(x => x.line === null || x.line === undefined), ...q.lines.flatMap((l, i) => im.filter(x => x.line === i))]; };
 const thumbBtn = (x, cls = '') => `<button type="button" class="img ${x.kind === 'mockup' ? 'mock' : ''} ${cls}" data-img="${ALL.indexOf(x)}" aria-label="Enlarge${x.caption ? ': ' + esc(x.caption) : ''}"><img src="${imgUrl(x, 'thumb')}" alt="${esc(x.caption || (x.kind === 'mockup' ? 'Mock-up' : 'Photo'))}" loading="lazy">${x.kind === 'mockup' ? '<span class="badge">Mock-up</span>' : ''}</button>`;
 
@@ -236,7 +240,7 @@ function render() {
   const lines = q.lines.map((l, i) => { const lk = linkList(i); const cls = [lk ? 'haslinks' : '', l.optional ? 'opt' : '', l.optional && !CHOICE.has(i) ? 'off' : '', q.dollarView && isDiscLine(l) ? 'dline' : ''].filter(Boolean).join(' ');
     return `<tr data-line="${i}"${cls ? ` class="${cls}"` : ''}><td class="ln">${l.optional ? `<label class="optl"><input type="checkbox" data-opt="${i}"${CHOICE.has(i) ? ' checked' : ''}${lockOpt ? ' disabled' : ''}><span>Optional</span></label>` : ''}${esc(l.name)}${l.desc ? `<div class="ldesc">${esc(l.desc)}</div>` : ''}${Array.isArray(l.breakdown) && l.breakdown.length ? `<div class="lbd">${l.breakdown.map(b => `<div><span>${esc(b.name)}${b.qty !== 1 ? ' ×' + esc(b.qty) : ''}</span><span>${aud(b.qty * b.priceInc)}</span></div>`).join('')}</div>` : ''}${lineImgs(i).length ? `<div class="lthumbs">${lineImgs(i).map(x => thumbBtn(x)).join('')}</div>` : ''}</td><td class="q">${l.qty === 1 ? '' : esc(l.qty)}</td><td class="a" data-amt="${i}">${aud(lineAmt(l, i))}</td></tr>` + (lk ? `<tr class="plrow" data-linkrow="${i}"><td colspan="3">${lk}</td></tr>` : ''); }).join('');
   const s = q.signed;
-  $('#app').innerHTML = `${q.practice ? '<div class="practice">🎓 PRACTICE QUOTE: for staff training only. This is not a real quote.</div>' : ''}${staffPreview && q.view ? `<div class="practice staffview" id="staffview">👁 Staff preview: exactly what the client sees. View: <b>${q.view === 'full' ? 'Full breakdown' : 'Summary'}</b> (${q.view === 'full' ? 'every material and labour line with its price' : 'Scope of Work and the total; no products, hours or rates'}).</div>` : ''}
+  $('#app').innerHTML = `${staffPreview ? `<div class="backbar"><button type="button" id="back-edit">‹ ${draftMode ? 'Back to edit' : 'Back to the quote'}</button>${draftMode ? '<span class="notsent">🔒 Not sent yet: staff preview. Tap any part to change it.</span>' : ''}</div>` : ''}${q.practice ? '<div class="practice">🎓 PRACTICE QUOTE: for staff training only. This is not a real quote.</div>' : ''}${staffPreview && q.view ? `<div class="practice staffview" id="staffview">👁 Staff preview: exactly what the client sees. View: <b>${q.view === 'full' ? 'Full breakdown' : 'Summary'}</b> (${q.view === 'full' ? 'every material and labour line with its price' : 'Scope of Work and the total; no products, hours or rates'}).</div>` : ''}
     <header class="card">
       <img src="${esc(co.logo)}" alt="IPD logo">
       <div class="co"><b>${esc(name)}</b>ABN ${esc(abn)} · QBCC Licence ${esc(co.qbcc)}<br>${esc(co.address)}<br>${esc(co.phone)} · ${esc(co.email)}</div>
@@ -284,6 +288,12 @@ function render() {
     </section>
     <div class="row"><button type="button" id="pdf">Download PDF</button></div>`;
   $('#open-terms').onclick = openTerms;
+  const be = $('#back-edit'); if (be) be.onclick = () => { if (draftMode) parent.postMessage({ type: 'ipd-preview-back' }, location.origin); else if (history.length > 1) history.back(); else location.href = './?app=ipd'; };
+  if (draftMode) {   // nothing can be signed in a preview
+    ['#sig-name', '#sig-agree', '#sig-photo', '#sign'].forEach(k => { const e = $(k); if (e) e.disabled = true; });
+    const m = $('#sig-msg'); if (m) m.textContent = 'Not sent yet: the client signs here once you tap Send.';
+    setTimeout(() => parent.postMessage({ type: 'ipd-preview-h', h: document.documentElement.scrollHeight }, location.origin), 50);
+  }
   const t2 = $('#open-terms-2'); if (t2) t2.onclick = e => { e.preventDefault(); openTerms(); };
   const sg = $('#sign'); if (sg) sg.onclick = sign;
   signState();
@@ -360,7 +370,7 @@ function openTerms() {
 $('#terms-close').onclick = () => { $('#terms').classList.remove('open'); document.body.style.overflow = ''; };
 
 // nothing chosen: Accept is greyed out and says why (a signed quote is never for nothing)
-function signState() {
+function signState() { if (draftMode) { ['#sig-name', '#sig-agree', '#sig-photo', '#sign'].forEach(k => { const e = $(k); if (e) e.disabled = true; }); return; }   // a preview can never be signed
   const btn = $('#sign'), msg = $('#sig-msg'); if (!btn) return;
   const none = !totalsNow().chosenAny; btn.disabled = none;
   if (none) { msg.className = 'msg err'; msg.textContent = NONE_MSG; msg.dataset.none = '1'; }
@@ -536,7 +546,18 @@ async function buildPdf(doc, logo) {
   return doc;
 }
 
+if (draftMode) document.addEventListener('click', e => {
+  const t = e.target; if (!t.closest || t.closest('button,a,input,label,[data-img],#accept')) return;
+  const tr = t.closest('tr[data-line]'), to = tr ? { to: 'line', line: +tr.dataset.line } : t.closest('.meta') ? { to: 'job' } : t.closest('#gallery') ? { to: 'photos' } : t.closest('#totals,#schedule') ? { to: 'price' } : t.closest('.desc') ? { to: 'scopes' } : null;
+  if (to) parent.postMessage({ type: 'ipd-preview-jump', ...to }, location.origin);
+});
 (async () => {
+  if (draftMode) {   // the app passes the preview; nothing is fetched by id, nothing is recorded
+    try { const [t, txt] = await Promise.all([fetch('terms/ipd-terms.json', { cache: 'no-store' }).then(r => r.json()), fetch('terms/ipd-terms.txt', { cache: 'no-store' }).then(r => r.text())]); TERMS = t; TERMS_TEXT = txt; TERMS_SHA = await sha256(txt); } catch (e) { $('#app').innerHTML = '<div class="center">The preview could not load the terms. Check your connection.</div>'; return; }
+    window.addEventListener('message', async e => { if (e.origin !== location.origin || !e.data || e.data.type !== 'ipd-preview-data') return; Q = e.data.view; CHOICE = null; SHOWN = await shownTerms(); showTermsPanel(); render(); });
+    parent.postMessage({ type: 'ipd-preview-ready' }, location.origin);
+    return;
+  }
   if (!/^[0-9a-f-]{36}$/.test(id)) { $('#app').innerHTML = '<div class="center">This quote link is not complete. Please open the link from your message again.</div>'; return; }
   try {
     const [t, txt] = await Promise.all([fetch('terms/ipd-terms.json', { cache: 'no-store' }).then(r => r.json()), fetch('terms/ipd-terms.txt', { cache: 'no-store' }).then(r => r.text())]);
