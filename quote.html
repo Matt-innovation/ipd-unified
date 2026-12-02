@@ -292,7 +292,8 @@ function render() {
   if (draftMode) {   // nothing can be signed in a preview
     ['#sig-name', '#sig-agree', '#sig-photo', '#sign'].forEach(k => { const e = $(k); if (e) e.disabled = true; });
     const m = $('#sig-msg'); if (m) m.textContent = 'Not sent yet: the client signs here once you tap Send.';
-    setTimeout(() => parent.postMessage({ type: 'ipd-preview-h', h: document.documentElement.scrollHeight }, location.origin), 50);
+    const ph = () => parent.postMessage({ type: 'ipd-preview-h', h: document.documentElement.scrollHeight }, location.origin); setTimeout(ph, 50); setTimeout(ph, 800);
+    if (!window.__pvRO && window.ResizeObserver) { window.__pvRO = new ResizeObserver(() => ph()); window.__pvRO.observe(document.body); }   // images and fonts change the height
   }
   const t2 = $('#open-terms-2'); if (t2) t2.onclick = e => { e.preventDefault(); openTerms(); };
   const sg = $('#sign'); if (sg) sg.onclick = sign;

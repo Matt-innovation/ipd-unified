@@ -5101,7 +5101,7 @@ function gqHint() {
     case 'price': return 'Check the total. Discount is only offered when the job is above the base rate.';
     case 'review': return 'Check everything. Tap Edit beside anything to fix it.' + (gqHasPreview() ? ' Then Next: the Preview.' : '');
     case 'preview': return 'Not sent yet: this is exactly what the client will see. Tap any part to change it, or Next to send.';
-    case 'send': return 'Tap Send to client to make the link, then Preview it before you share it.';
+    case 'send': return gqHasPreview() ? 'Tap Send to client to make the client’s link (you checked it on the Preview page). Then Copy or Share it.' : 'Tap Send to client to make the link, then Preview it before you share it.';
   }
   return '';
 }
@@ -6927,7 +6927,7 @@ document.addEventListener('input', e => {
 // ── REPORT A PROBLEM ─────────────────────────────────────────────────────────
 // Logged-in staff only. Their words plus what the app knows (screen, version, phone, recent errors and — if
 // ticked — the job number and quote lines). Saved on our server and emailed to Matt. Never to ServiceM8.
-const APP_VERSION = '2026-12-04b pilot';   // bump on every release: logged-in phones see the change and refresh (nvCheck)
+const APP_VERSION = '2026-12-04c pilot';   // bump on every release: logged-in phones see the change and refresh (nvCheck)
 const RP_ERRORS = [];
 window.addEventListener('error', e => { RP_ERRORS.push(new Date().toISOString().slice(11, 19) + ' ' + String(e.message || 'error').slice(0, 200) + (e.filename ? ' @' + String(e.filename).split('/').pop() + ':' + e.lineno : '')); if (RP_ERRORS.length > 20) RP_ERRORS.shift(); });
 window.addEventListener('unhandledrejection', e => { RP_ERRORS.push(new Date().toISOString().slice(11, 19) + ' ' + String((e.reason && e.reason.message) || e.reason || 'rejected').slice(0, 200)); if (RP_ERRORS.length > 20) RP_ERRORS.shift(); });
