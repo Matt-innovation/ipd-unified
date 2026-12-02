@@ -531,6 +531,55 @@ body.dark .sco-add{background:#431407;color:#fed7aa}
 .sco-sheet.k-labour #mat-box{display:none}
 .sco-sh-body #sec-box{display:none}
 body.sco-sheet-open{overflow:hidden}
+/* GUIDED quote: page by page */
+.gq-bar{display:flex;gap:4px;padding:6px 8px;background:var(--surface);border-bottom:1px solid var(--border);flex:none;position:relative;z-index:5}
+.gq-step{flex:1;min-width:0;min-height:52px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;border:0;border-radius:10px;background:transparent;color:var(--text-mid);font-family:inherit;padding:4px 2px;cursor:pointer}
+.gq-step .gq-n{width:26px;height:26px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:14px;font-weight:800;border:2px solid var(--border);background:var(--surface)}
+.gq-step .gq-t{font-size:12px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
+.gq-step.done .gq-n{background:#16a34a;border-color:#16a34a;color:#fff}
+.gq-step.on{background:#fff7ed;color:#9a3412}.gq-step.on .gq-n{background:#f97316;border-color:#f97316;color:#fff}
+body.dark .gq-step.on{background:#431407;color:#fed7aa}
+@media (max-width:420px){.gq-step:not(.on) .gq-t{display:none}.gq-step.on{flex:2.2}}
+.gq-hint{flex:none;padding:8px 14px;background:#ecfdf5;color:#065f46;font-size:16px;line-height:1.35;font-weight:600}
+body.dark .gq-hint{background:#064e3b;color:#d1fae5}
+.gq-nav{flex:none;display:flex;gap:10px;padding:8px 10px calc(8px + env(safe-area-inset-bottom));background:var(--surface);border-top:1px solid var(--border)}
+.gq-nav button{flex:1;min-height:56px;border-radius:14px;font-family:inherit;font-size:18px;font-weight:800;border:0;cursor:pointer}
+.gq-back{background:var(--surface);color:var(--text);border:1.5px solid var(--border)!important}.gq-back:disabled{opacity:.4}
+.gq-next{background:#f97316;color:#fff;flex:1.6!important}.gq-next[hidden]{display:none}
+.gq-on .quote-bar,.gq-on #qs-top,.gq-on .sco-next,.gq-on .sco-emptymsg,.gq-on .sco-big,.gq-on .sco-foot,.gq-on .sco-show,.gq-on .sco-opt,.gq-on #gq-try,.gq-on .sco-chev{display:none!important}
+.gq-on #qs-steps > [hidden]{display:none!important}
+.gq-on #qs-steps{padding-bottom:24px}
+.gq-on .sco-hd{display:none!important}
+.gq-scohead{font-size:15px;color:var(--text-mid);font-weight:700;margin:0 0 4px}.gq-scohead[hidden]{display:none}
+.gq-on:not(.gq-lines) .sco-lines .qline button{display:none!important}
+.gq-on .sco-chips .sco-chip:nth-child(n+5){display:none}
+.gq-on:not(.gq-lines) .sco-lines .qline-actions,.gq-on:not(.gq-lines) .sco-lines .qi-btns,.gq-on:not(.gq-lines) .sco-lines [data-qty],.gq-on:not(.gq-lines) .sco-lines .pl-btn,.gq-on:not(.gq-lines) .sco-lines .op-btn,.gq-on:not(.gq-lines) .sco-lines .qi-qty,.gq-on:not(.gq-lines) .sco-lines .qi-each{display:none!important}
+.gq-on .cq-item [data-cqcap],.gq-on .cq-item [data-cqkind],.gq-on .cq-item [data-cqattach],.gq-on .cq-item [data-cqmove]{display:none!important}
+.gq-on #sco-box > .sco-h{display:none!important}
+.gq-opt{font-size:17px;font-weight:700;min-height:48px;display:flex;align-items:center;gap:10px;margin:10px 0}
+.gq-opt input,.gq-more input[type=checkbox]{width:24px;height:24px}
+.gq-scotabs{display:flex;gap:6px;overflow-x:auto;padding:2px 0 10px;-webkit-overflow-scrolling:touch}
+.gq-scotabs[hidden]{display:none}
+.gq-stab{flex:none;min-height:44px;max-width:200px;padding:0 14px;border-radius:22px;border:1.5px solid var(--border);background:var(--surface);color:var(--text);font-family:inherit;font-size:15px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.gq-stab.on{background:#f97316;border-color:#f97316;color:#fff}.gq-stab.add{min-width:48px;font-size:20px}
+.gq-ask{display:flex;flex-direction:column;gap:10px}.gq-ask[hidden]{display:none}
+.gq-ask-t{font-size:20px;font-weight:800;margin:6px 0}
+.gq-big{min-height:60px;border-radius:14px;border:0;background:#f97316;color:#fff;font-family:inherit;font-size:18px;font-weight:800}
+.gq-big.alt{background:#1e293b}.gq-big.ghost{background:transparent;color:var(--text);border:1.5px solid var(--border)}.gq-big[hidden]{display:none}
+.gq-more{margin:10px 0 4px;border:1.5px dashed var(--border);border-radius:12px;padding:0 12px;background:var(--surface);order:20}
+.gq-on #gq-client{order:2}.gq-on #gq-review{order:9}.gq-on #sw-card{order:10}
+.gq-more > summary{min-height:48px;display:flex;align-items:center;font-size:16px;font-weight:700;color:var(--text-mid);cursor:pointer;font-family:inherit}
+.gq-more-b{padding-bottom:12px}
+.gq-client .gq-cl-v{font-size:17px;padding:4px 0}
+.gq-rv{display:flex;align-items:center;gap:10px;padding:12px 0;border-bottom:1px solid var(--border)}
+.gq-rv-t{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}
+.gq-rv-k{font-size:13px;color:var(--text-mid);font-weight:700;text-transform:uppercase;letter-spacing:.03em}
+.gq-rv-v{font-size:17px;color:var(--text)}
+.gq-warn{font-size:13px;color:#b45309;font-weight:700}
+.gq-edit{flex:none;min-height:44px;min-width:72px;border-radius:10px;border:1.5px solid #f97316;background:#fff7ed;color:#9a3412;font-family:inherit;font-size:15px;font-weight:800}
+.gq-sm8{display:block;width:100%;min-height:52px;margin-top:12px}
+body.pilot .gq-on #qs-steps{flex:1 1 0;min-height:0;padding-bottom:24px!important}
+@media (max-height:500px){.gq-bar{padding:2px 8px}.gq-step{min-height:44px;flex-direction:row;gap:6px}.gq-step:not(.on) .gq-t{display:none}.gq-step .gq-n{width:24px;height:24px}.gq-hint{padding:4px 14px;font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.gq-nav{padding:4px 10px calc(4px + env(safe-area-inset-bottom))}.gq-nav button{min-height:46px;font-size:17px}}
 .net-pill{display:none;align-items:center;gap:6px;min-height:32px;padding:0 10px;border-radius:16px;border:0;font:inherit;font-size:12px;font-weight:600;cursor:pointer;background:transparent;color:#cbd5e1}
 body.pilot .net-pill{display:inline-flex}
 .net-pill .net-dot{width:10px;height:10px;border-radius:50%;background:#22c55e;flex:none}
@@ -4782,7 +4831,7 @@ function scoAssign() {
     if (i.type === 'bundle') {
       const b = scoBundleOf(i), id = scoNewId();
       S.push({ id, name: i.name, desc: b && b.notes ? String(b.notes).trim() : '', fromBundle: String(i.id) }); i.sec = id;
-      if (scoT === 'new') { scoOpen.clear(); scoOpen.add(id); }
+      if (scoT === 'new') { scoOpen.clear(); scoOpen.add(id); if (typeof gqSub !== 'undefined' && document.getElementById('gq-bar')) { gqSub = id; gqPage = 'scopes'; } }
       continue;
     }
     if (!conv) {
@@ -4850,12 +4899,14 @@ function scoCardBody(x) {
     + '<div class="sco-lines" data-scolines></div>'
     + '<div class="sco-adds"><button type="button" class="sco-add" data-scoadd="labour">＋ Labour</button><button type="button" class="sco-add" data-scoadd="mats">＋ Materials</button><button type="button" class="sco-add" data-scoadd="bundles">＋ Bundle</button></div>'
     + (mem.length ? '<button type="button" class="op-btn sco-opt' + (opt ? ' on' : '') + '" data-opt="' + escHtml(key) + '">' + optLab + '</button>' : '')
+    + (mem.length && document.getElementById('gq-bar') ? '<label class="qs-same gq-opt"><input type="checkbox" data-gqopt' + (opt ? ' checked' : '') + '> Optional for the client (they can tick it or leave it)</label>' : '')
     + '<label class="qs-same sco-show"><input type="checkbox" data-scof="show"' + (x.show ? ' checked' : '') + '> Show this scope\'s materials and labour to the client</label>'
     + '<div class="sco-foot"><button type="button" class="sco-rm" data-scorm>🗑 Remove this scope</button><button type="button" class="sco-done" data-scoclose>Done ▴</button></div>';
 }
 function scoRender() {
   const box = document.getElementById('sco-list'); if (!box || !scoMode()) return;
-  if (scoAssign()) return renderQuote();          // lines just placed: draw again (this runs at the end of that)
+  if (scoAssign()) return renderQuote();
+  if (document.getElementById('gq-bar')) gqPickSub();   // GUIDED: the scope on this page is the open one          // lines just placed: draw again (this runs at the end of that)
   const S = secGet(), have = new Map([...box.querySelectorAll(':scope > .sco-card')].map(c => [c.dataset.sco, c]));
   for (const [id, c] of have) if (!S.some(x => x.id === id)) c.remove();
   S.forEach((x, n) => {
@@ -4875,8 +4926,9 @@ function scoRender() {
   const h = document.getElementById('sco-hint'); if (h) h.textContent = scoHint();
   const e = document.getElementById('sco-empty'); if (e) e.hidden = S.length > 0;
   scoSyncDesc();
+  if (document.getElementById('gq-bar')) gqRefresh();
 }
-function scoBodyKey(x) { const m = scoMem(x.id); return [m.length, m[0] && m[0].optional, m[0] && m[0].defaultOn, !!String(x.name || '').trim(), scoPlainBundle(x)].join('|'); }
+function scoBodyKey(x) { const m = scoMem(x.id); return [!!document.getElementById('gq-bar'), m.length, m[0] && m[0].optional, m[0] && m[0].defaultOn, !!String(x.name || '').trim(), scoPlainBundle(x)].join('|'); }
 function scoSetField(id, f, v) {
   const S = secGet().slice(), x = S.find(y => y.id === id); if (!x) return;
   if (f === 'show') x.show = !!v; else { x[f] = v; if (x.fromBundle) x.edited = true; }
@@ -4956,6 +5008,7 @@ function scoBuild() {
   b9.insertAdjacentHTML('beforeend', '<button type="button" class="sco-switch" data-scoold>Use the old 9-step screen on this phone</button>');
   renderQuote(); scoRender();
   steps.scrollTop = 0;
+  if (typeof gqMode === 'function' && gqMode()) gqBuild(); else if (typeof gqAllBtn === 'function') gqAllBtn();   // GUIDED: page by page
 }
 function scoOldBtn() {   // on the old screen, when scopes are available: a way back
   const top = document.getElementById('qs-top'); if (!top || !scoAvail() || document.getElementById('sco-try')) return;
@@ -4975,6 +5028,7 @@ document.addEventListener('click', e => {
   if (t.closest('[data-scoaddscope]')) { const S = secGet().slice(), id = scoNewId(); S.push({ id, name: '', desc: '' }); secSet(S); scoOpen.clear(); scoOpen.add(id); renderQuote(); const c = document.querySelector('.sco-card[data-sco="' + id + '"]'); if (c) c.scrollIntoView({ block: 'start' }); return; }
   if (t.closest('[data-scoaddbundle]')) return scoSheet('bundles', 'new');
   const card = t.closest('.sco-card'); if (!card) return; const id = card.dataset.sco;
+  if (t.closest('[data-scotog]') && document.getElementById('gq-bar')) return;   // GUIDED: one scope per page, it never folds
   if (t.closest('[data-scotog]')) { if (scoOpen.has(id)) scoOpen.delete(id); else { scoOpen.clear(); scoOpen.add(id); } renderQuote(); const c = document.querySelector('.sco-card[data-sco="' + CSS.escape(id) + '"]'); if (c && scoOpen.has(id)) c.scrollIntoView({ block: 'nearest' }); return; }
   if (t.closest('[data-scoclose]')) { scoOpen.delete(id); renderQuote(); const c = document.querySelector('.sco-card[data-sco="' + CSS.escape(id) + '"]'); if (c) c.scrollIntoView({ block: 'nearest' }); return; }
   const add = t.closest('[data-scoadd]'); if (add) return scoSheet(add.dataset.scoadd, id);
@@ -4991,6 +5045,196 @@ document.addEventListener('click', e => {
 document.addEventListener('click', e => { if (e.target.closest && e.target.closest('#qs-gpchip')) { const d = document.getElementById('sco-gpd'); if (d) { d.open = true; setTimeout(() => d.scrollIntoView({ block: 'start' }), 50); } } });
 document.addEventListener('input', e => { const f = e.target.dataset && e.target.dataset.scof; if (!f || f === 'show') return; const c = e.target.closest('.sco-card'); if (c) scoSetField(c.dataset.sco, f, e.target.value); });
 document.addEventListener('change', e => { if (!(e.target.dataset && e.target.dataset.scof === 'show')) return; const c = e.target.closest('.sco-card'); if (c) scoSetField(c.dataset.sco, 'show', e.target.checked); });
+// ── GUIDED QUOTE: page by page (GUIDED_QUOTE=on with SCOPES=on, logged in; the default) ─────────────────────────────
+// The scopes screen, one page at a time: Job · Photos · Scopes · Price · Review · Send. A sticky step bar at the top (tap a
+// page to jump, nothing lost), big Back and Next at the bottom, a one-line hint, and "More options" on each page for the
+// extras. Every part is the same element as on the scopes screen (moved, not copied), so drafts, versions, sends, GP and
+// the reliability dot all keep working. "Show everything" (this phone) = the scopes screen; the old screen is its switch.
+const GQ_KEY = 'ipd_quote_view';   // 'all' = the scopes screen (everything on one page) on this phone
+const GQ_PAGES = [['job', 'Job'], ['photos', 'Photos'], ['scopes', 'Scopes'], ['price', 'Price'], ['review', 'Review'], ['send', 'Send']];
+function gqMode() { if (!scoMode() || !(cqFeat && cqFeat.guided)) return false; try { return localStorage.getItem(GQ_KEY) !== 'all'; } catch (e) { return true; } }
+let gqPage = 'job', gqSub = null;   // gqSub on the Scopes page: a scope id, or 'ask' (Add another scope?)
+const gqSeen = new Set();
+function gqDone(p) {
+  const S = secGet(), job = ((document.getElementById('job-number-input') || {}).value || '').trim();
+  if (p === 'job') return !!(job && quoteJobType);
+  if (p === 'photos') return gqSeen.has('photos') || !!document.querySelector('#cq-list .cq-item');
+  if (p === 'scopes') return S.length > 0 && S.every(x => scoMem(x.id).length > 0);
+  if (p === 'send') { try { return !!localStorage.getItem('ipd_cq_last_' + job) && gqSeen.has('send'); } catch (e) { return false; } }
+  return gqSeen.has(p);
+}
+function gqHint() {
+  const S = secGet(), x = S.find(y => y.id === gqSub);
+  switch (gqPage) {
+    case 'job': return !((document.getElementById('job-number-input') || {}).value || '').trim() ? 'Type the job number, then pick the job type.' : !quoteJobType ? 'Pick the job type, then tap Next.' : 'All set: tap Next.';
+    case 'photos': return 'Take or import photos (optional). Tick Show to client on the ones the client sees. Or tap Next to skip.';
+    case 'scopes':
+      if (gqSub === 'ask' || !x) return S.length ? 'Add another scope, or tap No to go to the price.' : 'Start your first scope: a part of the job the client reads as one line.';
+      if (!String(x.name || '').trim()) return 'Name this scope (tap a suggestion), then add labour, materials or a bundle.';
+      if (!scoMem(x.id).length) return 'Add labour, materials or a bundle to this scope.';
+      if (!scoPlainBundle(x) && !String(x.desc || '').trim()) return 'Tap ✨ Write with AI for the wording the client reads, then Done.';
+      return 'Check it, then tap Done.';
+    case 'price': return 'Check the total. Discount is only offered when the job is above the base rate.';
+    case 'review': return 'Check everything. Tap Edit beside anything to fix it.';
+    case 'send': return 'Tap Send to client to make the link, then Preview it before you share it.';
+  }
+  return '';
+}
+// what shows on each page (the same elements as the scopes screen)
+function gqShow() {
+  const $ = id => document.getElementById(id), steps = $('qs-steps'); if (!steps) return;
+  const on = new Set({ job: ['qs-1', 'qs-3', 'gq-client', 'gq-more-job'], photos: ['qs-5', 'gq-more-photos'], scopes: ['sco-box', 'gq-more-scopes'], price: ['qs-8', 'gq-more-price'], review: ['gq-review', 'sw-card', 'gq-more-review'], send: ['qs-9', 'gq-more-send'] }[gqPage]);
+  [...steps.children].forEach(n => { n.hidden = !on.has(n.id) || (n.id === 'sw-card' && !n.querySelector('.sw-risk')); });   // the safety card only when it has something to ask
+  const scr = $('screen-quote'); scr.dataset.gqpage = gqPage; scr.dataset.gqsub = gqPage === 'scopes' ? (gqSub === 'ask' || !gqSub ? 'ask' : 'scope') : '';
+}
+function gqRenderBar() {
+  const bar = document.getElementById('gq-bar'); if (!bar) return;
+  bar.innerHTML = GQ_PAGES.map(([p, t], i) => '<button type="button" class="gq-step' + (p === gqPage ? ' on' : '') + (gqDone(p) && p !== gqPage ? ' done' : '') + '" data-gqgo="' + p + '" aria-current="' + (p === gqPage ? 'step' : 'false') + '"><span class="gq-n">' + (gqDone(p) && p !== gqPage ? '✓' : i + 1) + '</span><span class="gq-t">' + t + '</span></button>').join('');
+  const h = document.getElementById('gq-hint'); if (h) h.textContent = gqHint();
+  const i = GQ_PAGES.findIndex(([p]) => p === gqPage), back = document.getElementById('gq-back'), next = document.getElementById('gq-next');
+  if (back) back.disabled = i === 0 && gqPage === 'job';
+  if (next) { next.hidden = gqPage === 'send'; next.textContent = gqPage === 'scopes' && gqSub && gqSub !== 'ask' ? 'Done ›' : gqPage === 'scopes' && gqSub === 'ask' ? 'No, go to Price ›' : 'Next ›'; }
+}
+function gqScopeTabs() {
+  const t = document.getElementById('gq-scotabs'); if (!t) return;
+  const S = secGet();
+  t.innerHTML = S.map((x, i) => '<button type="button" class="gq-stab' + (x.id === gqSub ? ' on' : '') + '" data-gqscope="' + escHtml(x.id) + '">' + escHtml(String(x.name || '').trim() || 'Scope ' + (i + 1)) + '</button>').join('') + '<button type="button" class="gq-stab add" data-gqscope="ask">＋</button>';
+  t.hidden = !S.length;
+}
+function gqPickSub() {   // the scope on screen (runs before the scope cards are drawn)
+  const S = secGet();
+  if (gqSub && gqSub !== 'ask' && !S.some(x => x.id === gqSub)) gqSub = null;
+  if (!gqSub) gqSub = S.length ? S[0].id : 'ask';
+  if (gqPage === 'scopes') { scoOpen.clear(); if (gqSub !== 'ask') scoOpen.add(gqSub); }
+}
+function gqRenderScopes() {
+  if (gqPage !== 'scopes') return;
+  const S = secGet(); gqPickSub();
+  document.querySelectorAll('#sco-list > .sco-card').forEach(c => { c.hidden = c.dataset.sco !== gqSub; });
+  const hd = document.getElementById('gq-scohead'), k = S.findIndex(x => x.id === gqSub);
+  if (hd) { hd.hidden = k < 0; if (k >= 0) { const mem = scoMem(gqSub), P = typeof usCur === 'function' ? usCur() : null, tot = mem.reduce((a, i) => a + qpP(P, i) * i.qty, 0), g = scoGp(mem); hd.textContent = 'Scope ' + (k + 1) + ' of ' + S.length + ' · ' + scoMoney(tot) + (g ? ' · GP ' + Math.round(g.gp * 100) + '% (staff only)' : ''); } }
+  const ask = document.getElementById('gq-ask'); if (ask) { ask.hidden = gqSub !== 'ask'; ask.querySelector('.gq-ask-t').textContent = S.length ? 'Add another scope?' : 'Start your first scope'; ask.querySelector('[data-gqaskno]').hidden = !S.length; }
+  gqScopeTabs();
+}
+function gqReview() {
+  const box = document.getElementById('gq-review'); if (!box) return;
+  const S = secGet(), P = typeof usCur === 'function' ? usCur() : null, money = v => '$' + (Math.round(v * 100) / 100).toLocaleString('en-AU', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  const job = ((document.getElementById('job-number-input') || {}).value || '').trim(), client = gqClientLine(), photos = document.querySelectorAll('#cq-list .cq-item').length, shown = document.querySelectorAll('#cq-list [data-cqclient]:checked').length;
+  const total = quote.reduce((t, i) => t + qp(i) * i.qty, 0), dep = (document.getElementById('qs-dep') || {}).textContent || '';
+  const row = (k, v, go, extra = '') => '<div class="gq-rv"><div class="gq-rv-t"><span class="gq-rv-k">' + k + '</span><span class="gq-rv-v">' + v + '</span>' + extra + '</div><button type="button" class="gq-edit" data-gqedit="' + go + '">Edit</button></div>';
+  box.innerHTML = '<div class="sco-h">Review</div>'
+    + row('Job', escHtml(job || '—') + (client ? ' · ' + escHtml(client) : ''), 'job')
+    + row('Job type', escHtml(quoteJobType ? quoteJobType.replace('hotwater', 'Hot water').replace(/^\w/, c => c.toUpperCase()) : 'not picked'), 'job')
+    + S.map((x, i) => { const mem = scoMem(x.id), p = mem.reduce((a, it) => a + qpP(P, it) * it.qty, 0); return row('Scope ' + (i + 1), escHtml(String(x.name || '').trim() || '(no name)') + ' · ' + money(p) + (mem[0] && mem[0].optional ? ' · <b class="sco-optb">optional</b>' : ''), 'scope:' + x.id, !String(x.desc || '').trim() && !scoPlainBundle(x) ? '<span class="gq-warn">No wording yet</span>' : ''); }).join('')
+    + row('Photos', photos ? photos + ' (' + shown + ' shown to the client)' : 'none', 'photos')
+    + row('Total', '<b>' + money(total) + '</b> inc GST' + (dep ? '<br><small>' + escHtml(dep) + '</small>' : ''), 'price');
+}
+function gqClientLine() { const n = document.querySelector('#cq-client [data-cqc="name"]'); return n && n.value ? n.value.trim() : ''; }
+function gqGo(p, sub) {
+  if (p === gqPage && sub === undefined) return;
+  if (typeof scoSheetClose === 'function') scoSheetClose();
+  gqSeen.add(gqPage); gqPage = p; if (sub !== undefined) gqSub = sub; else if (p !== 'scopes') gqSub = null;
+  try { localStorage.setItem('ipd_gq_page', gqPage); } catch (e) {}
+  if (p === 'scopes') { gqPickSub(); renderQuote(); } else gqRefresh();
+  const st = document.getElementById('qs-steps'); if (st) st.scrollTop = 0;   // a new page starts at its top
+  if (p === 'review') gqReview();
+  if (p === 'job' && typeof qnRender === 'function') qnRender();
+}
+function gqRefresh() { if (!document.getElementById('gq-bar')) return; gqRenderScopes(); gqShow(); gqRenderBar(); const c = document.getElementById('gq-client'); if (c) c.querySelector('.gq-cl-v').textContent = gqClientLine() || 'Comes from the ServiceM8 job when the job number is typed.'; if (gqPage === 'review') gqReview(); }
+function gqNext() {
+  const i = GQ_PAGES.findIndex(([p]) => p === gqPage);
+  if (gqPage === 'scopes' && gqSub && gqSub !== 'ask') return gqGo('scopes', 'ask');
+  if (i < GQ_PAGES.length - 1) gqGo(GQ_PAGES[i + 1][0]);
+}
+function gqBack() {
+  const i = GQ_PAGES.findIndex(([p]) => p === gqPage), S = secGet();
+  if (gqPage === 'scopes') {
+    if (gqSub === 'ask' && S.length) return gqGo('scopes', S[S.length - 1].id);
+    const k = S.findIndex(x => x.id === gqSub); if (k > 0) return gqGo('scopes', S[k - 1].id);
+  }
+  if (gqPage === 'price' && S.length) return gqGo('scopes', 'ask');
+  if (i > 0) gqGo(GQ_PAGES[i - 1][0]);
+}
+function gqNewScope() { const S = secGet().slice(), id = scoNewId(); S.push({ id, name: '', desc: '' }); secSet(S); scoOpen.clear(); scoOpen.add(id); gqSub = id; renderQuote(); gqGo('scopes', id); }
+// "More options" on each page: the extras, never in the way
+function gqMorePanel(page, nodes) {
+  const steps = document.getElementById('qs-steps'), d = document.createElement('details'); d.id = 'gq-more-' + page; d.className = 'gq-more';
+  d.innerHTML = '<summary>More options</summary><div class="gq-more-b"></div>'; steps.appendChild(d);
+  const b = d.querySelector('.gq-more-b'); nodes.filter(Boolean).forEach(n => b.appendChild(n)); return d;
+}
+function gqBuild() {
+  const $ = id => document.getElementById(id), scr = $('screen-quote'), steps = $('qs-steps'), wrap = steps && steps.parentNode;
+  if (!scr || !steps || $('gq-bar')) return;
+  scr.classList.add('gq-on');
+  const bar = document.createElement('nav'); bar.id = 'gq-bar'; bar.className = 'gq-bar'; bar.setAttribute('aria-label', 'Quote pages'); wrap.insertBefore(bar, steps);
+  const hint = document.createElement('div'); hint.id = 'gq-hint'; hint.className = 'gq-hint'; hint.setAttribute('role', 'status'); wrap.insertBefore(hint, steps);
+  // Job page: job number, client (one line), job type; More: client details, saved drafts and versions, clear quote, diary notes
+  const cl = document.createElement('section'); cl.id = 'gq-client'; cl.className = 'qs-step open gq-client'; cl.innerHTML = '<div class="sco-h">Client</div><div class="gq-cl-v"></div>';
+  steps.insertBefore(cl, $('qs-3'));
+  const b4 = steps.querySelector('#qs-4 .qs-body');
+  gqMorePanel('job', [$('qs-2'), $('qd-drafts'), $('vr-bar'), $('qs-clear'), $('qt-notes'), b4 && b4.querySelector('label > #q-diary-note') ? b4.querySelector('label > #q-diary-note').closest('label') : null]);
+  // Photos page
+  gqMorePanel('photos', []).hidden = true;
+  // Scopes page: one scope per page, the scope bar, "Add another scope?"
+  const sb = $('sco-box'); const tabs = document.createElement('div'); tabs.id = 'gq-scotabs'; tabs.className = 'gq-scotabs'; sb.insertBefore(tabs, sb.firstChild);
+  const shd = document.createElement('div'); shd.id = 'gq-scohead'; shd.className = 'gq-scohead'; tabs.after(shd);
+  const ask = document.createElement('div'); ask.id = 'gq-ask'; ask.className = 'gq-ask';
+  ask.innerHTML = '<div class="gq-ask-t">Add another scope?</div><button type="button" class="gq-big" data-gqnewscope>＋ Yes, a new scope</button><button type="button" class="gq-big alt" data-gqbundle>＋ Yes, from a bundle</button><button type="button" class="gq-big ghost" data-gqaskno>No, go to Price ›</button>';
+  sb.appendChild(ask);
+  gqMorePanel('scopes', []).querySelector('.gq-more-b').innerHTML = '<label class="qs-same"><input type="checkbox" id="gq-editlines"> Show quantity, Edit and Delete on each line</label><button type="button" class="sco-rm" data-gqrm>🗑 Remove this scope</button><label class="qs-same"><input type="checkbox" id="gq-showbd"> Show this scope\'s materials and labour to the client</label>';
+  // Price page: total, GP chip, Discount, deposit; More: stages, GP details
+  const b8 = steps.querySelector('#qs-8 .qs-body'); if ($('qs-gpchip')) b8.insertBefore($('qs-gpchip'), b8.querySelector('#quote-totals') || b8.firstChild);
+  gqMorePanel('price', [$('cq-stages'), $('sco-gpd')]);
+  // Review page (built each time it opens); the safety card prompts here when it is needed
+  const rv = document.createElement('section'); rv.id = 'gq-review'; rv.className = 'qs-step open'; steps.appendChild(rv);
+  const swc = $('sw-card'); gqMorePanel('review', []).hidden = true; if (swc) steps.insertBefore(swc, rv.nextSibling);
+  // Send page: Send to client (summary view), Send to SM8; More: optional lines, offer a discount, full breakdown, invoice description, download
+  const b9 = steps.querySelector('#qs-9 .qs-body'), qbs = document.querySelector('.qbar-send');
+  if (qbs) { qbs.classList.add('gq-sm8'); b9.appendChild(qbs); }
+  gqMorePanel('send', [b9.querySelector('#q9-tabs'), $('q9-opt'), $('q9-ld'), b9.querySelector('.qs-note'), b9.querySelector('.quote-actions'), $('qs-4')]);
+  const sw = b9.querySelector('[data-scoold]'); if (sw) $('gq-more-send').querySelector('.gq-more-b').appendChild(sw);
+  $('gq-more-send').querySelector('.gq-more-b').insertAdjacentHTML('beforeend', '<button type="button" class="sco-switch" data-gqall>Show everything on one page (this phone)</button>');
+  // the safety card shows on Review when it has something to ask (it also asks once before sending, as always)
+  if (swc) swc.dataset.gqpage = 'review';
+  // bottom: Back and Next
+  const nav = document.createElement('div'); nav.id = 'gq-nav'; nav.className = 'gq-nav';
+  nav.innerHTML = '<button type="button" class="gq-back" id="gq-back">‹ Back</button><button type="button" class="gq-next" id="gq-next">Next ›</button>';
+  wrap.appendChild(nav);
+  let start = 'job'; try { start = localStorage.getItem('ipd_gq_page') || 'job'; } catch (e) {}
+  gqPage = GQ_PAGES.some(([p]) => p === start) ? start : 'job';
+  gqRefresh(); steps.scrollTop = 0;
+}
+function gqAllBtn() {   // on the scopes screen, when guided is available: back to page by page
+  const box = document.getElementById('sco-box'); if (!box || document.getElementById('gq-try') || !(cqFeat && cqFeat.guided)) return;
+  box.insertAdjacentHTML('afterbegin', '<button type="button" class="sco-switch" id="gq-try" data-gqguided>Page by page (guided)</button>');
+}
+function gqSetView(v) { try { localStorage.setItem(GQ_KEY, v); } catch (e) {} try { if (typeof qdSaveNow === 'function') qdSaveNow(); if (typeof placeSave === 'function') placeSave(); } catch (e) {} location.reload(); }
+document.addEventListener('click', e => {
+  const t = e.target; if (!t.closest) return;
+  if (t.closest('[data-gqguided]')) return gqSetView('guided');
+  if (!document.getElementById('gq-bar')) return;
+  if (t.closest('[data-gqall]')) return gqSetView('all');
+  const go = t.closest('[data-gqgo]'); if (go) return gqGo(go.dataset.gqgo, go.dataset.gqgo === 'scopes' ? (gqSub || undefined) : undefined);
+  if (t.closest('#gq-next')) return gqNext();
+  if (t.closest('#gq-back')) return gqBack();
+  const sc = t.closest('[data-gqscope]'); if (sc) return gqGo('scopes', sc.dataset.gqscope);
+  if (t.closest('[data-gqnewscope]')) return gqNewScope();
+  if (t.closest('[data-gqbundle]')) return scoSheet('bundles', 'new');
+  if (t.closest('[data-gqaskno]')) return gqGo('price');
+  const ed = t.closest('[data-gqedit]'); if (ed) { const v = ed.dataset.gqedit; return v.startsWith('scope:') ? gqGo('scopes', v.slice(6)) : gqGo(v); }
+  if (t.closest('[data-gqrm]')) { const b = document.querySelector('.sco-card[data-sco="' + CSS.escape(gqSub || '') + '"] [data-scorm]'); if (b) b.click(); gqSub = null; return gqRefresh(); }
+});
+document.addEventListener('change', e => {
+  if (!document.getElementById('gq-bar')) return;
+  if (e.target.id === 'gq-editlines') document.getElementById('screen-quote').classList.toggle('gq-lines', e.target.checked);
+  if (e.target.id === 'gq-showbd') { const c = document.querySelector('.sco-card[data-sco="' + CSS.escape(gqSub || '') + '"] [data-scof="show"]'); if (c) { c.checked = e.target.checked; c.dispatchEvent(new Event('change', { bubbles: true })); } }
+  if (e.target.dataset && e.target.dataset.gqopt !== undefined) {   // the scope's "Optional for the client" tick
+    const mem = scoMem(gqSub); if (!mem.length) return;
+    mem.forEach(x => { if (e.target.checked) { x.optional = true; delete x.defaultOn; } else { delete x.optional; delete x.defaultOn; } });
+    if (!(cqFeat && cqFeat.bundleOptions) && quote.filter(i => i.id !== 'discount' && !(i.id === 'uplift' && typeof usCur === 'function' && usCur())).every(i => i.optional)) { mem.forEach(x => { delete x.optional; }); e.target.checked = false; showToast('At least one scope must be required'); }
+    updateQuoteUI(); renderQuote(); if (typeof qdSave === 'function') qdSave();
+  }
+});
 function secRender() {
   const box = document.getElementById('sec-box'); if (!box) return;
   if (!secOn() || (typeof scoMode === 'function' && scoMode())) { box.hidden = true; return; }
@@ -6616,7 +6860,7 @@ document.addEventListener('input', e => {
 // ── REPORT A PROBLEM ─────────────────────────────────────────────────────────
 // Logged-in staff only. Their words plus what the app knows (screen, version, phone, recent errors and — if
 // ticked — the job number and quote lines). Saved on our server and emailed to Matt. Never to ServiceM8.
-const APP_VERSION = '2026-12-03b pilot';   // bump on every release: logged-in phones see the change and refresh (nvCheck)
+const APP_VERSION = '2026-12-04a pilot';   // bump on every release: logged-in phones see the change and refresh (nvCheck)
 const RP_ERRORS = [];
 window.addEventListener('error', e => { RP_ERRORS.push(new Date().toISOString().slice(11, 19) + ' ' + String(e.message || 'error').slice(0, 200) + (e.filename ? ' @' + String(e.filename).split('/').pop() + ':' + e.lineno : '')); if (RP_ERRORS.length > 20) RP_ERRORS.shift(); });
 window.addEventListener('unhandledrejection', e => { RP_ERRORS.push(new Date().toISOString().slice(11, 19) + ' ' + String((e.reason && e.reason.message) || e.reason || 'rejected').slice(0, 200)); if (RP_ERRORS.length > 20) RP_ERRORS.shift(); });
