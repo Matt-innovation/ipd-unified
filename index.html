@@ -7,9 +7,11 @@
 <meta name="apple-mobile-web-app-title" content="IPD">
 <meta name="apple-mobile-web-app-status-bar-style" content="black">
 <meta name="theme-color" content="#111111">
-<link rel="manifest" href="manifest.json">
-<script>/* Home Screen icon: the logged-in app's own manifest (start_url ?pilot=1) for anyone on the new app; the PIN app keeps manifest.json */
-(function () { try { if (/[?&]pilot=1\b/.test(location.search) || localStorage.getItem('ipd_auth_token') || localStorage.getItem('ipd_new_app')) document.querySelector('link[rel="manifest"]').setAttribute('href', 'manifest-pilot.json'); } catch (e) {} })();</script>
+<script>/* Home Screen icon: ONE manifest link, chosen before anything can read it and never swapped later (so iOS can't save the wrong one).
+   Anyone on the new app gets its own address /?app=ipd (manifest-ipd.json: id and start_url /?app=ipd, never used before);
+   the shared PIN app keeps manifest.json exactly as before. ?pilot=1 still works. */
+var IPD_NEW_ADDR = /[?&](pilot=1|app=ipd)\b/.test(location.search);
+(function () { var ml = document.createElement('link'); ml.rel = 'manifest'; var n = IPD_NEW_ADDR; try { n = n || !!localStorage.getItem('ipd_auth_token') || !!localStorage.getItem('ipd_new_app'); } catch (e) {} ml.href = n ? 'manifest-ipd.json' : 'manifest.json'; document.head.appendChild(ml); })();</script>
 <link rel="icon" type="image/png" href="icon-400.png">
 <link rel="apple-touch-icon" href="icon-400.png">
 <title>IPD · Innovation Plumbing + Design</title>
@@ -4894,7 +4896,7 @@ function stopAccidentalZoom() {
 function enablePilotUI() {
   if (PILOT_UI) return;
   PILOT_UI = true;
-  try { const mf = document.querySelector('link[rel="manifest"]'); if (mf) mf.setAttribute('href', 'manifest-pilot.json'); } catch (e) {}   // Home Screen: opens the logged-in app, full screen
+  try { const mf = document.querySelector('link[rel="manifest"]'); if (mf && mf.getAttribute('href') !== 'manifest-ipd.json') mf.setAttribute('href', 'manifest-ipd.json'); } catch (e) {}   // Home Screen: opens the logged-in app (/?app=ipd), full screen
   hdrScrollInit();
   document.body.classList.add('pilot');
   document.documentElement.style.webkitTextSizeAdjust = '100%';     // no text enlarging when the iPhone is turned sideways
@@ -4921,7 +4923,7 @@ function enablePilotUI() {
 // session token. When logins are off (or the server can't be reached and nobody has logged in on this
 // phone yet), the shared PIN works exactly as before.
 const AUTH_TOKEN_KEY = 'ipd_auth_token', AUTH_USER_KEY = 'ipd_auth_user';
-try { if (localStorage.getItem('ipd_new_app') && !/[?&]pilot=1\b/.test(location.search)) { const a = document.getElementById('pin-newapp'); if (a) a.hidden = false; } } catch (e) {}
+try { if (localStorage.getItem('ipd_new_app') && !IPD_NEW_ADDR) { const a = document.getElementById('pin-newapp'); if (a) a.hidden = false; } } catch (e) {}
 const ROLE_NAMES = { owner: 'Owner', office: 'Office', tech: 'Tech' };
 let CURRENT_USER = null, loginIdValue = '';
 function authHeaders() { const t = localStorage.getItem(AUTH_TOKEN_KEY); return t ? { Authorization: 'Bearer ' + t } : {}; }
@@ -4941,7 +4943,7 @@ async function initLogin() {
     if (token && cached) setUser(cached);
     return;
   }
-  const askedForPilot = /[?&]pilot=1\b/.test(location.search);
+  const askedForPilot = IPD_NEW_ADDR;   // /?app=ipd (the Home Screen icon) or /?pilot=1
   if (!cfg.enabled && !cfg.pilot) return;                      // logins off: PIN as before
   if (cfg.pilot && !token && !askedForPilot) return;           // pilot: everyone else keeps the PIN and today's app
   if (token) {
@@ -4983,7 +4985,7 @@ function setUser(u) {
 function signedOut() {
   const wasPilot = PILOT_UI;
   localStorage.removeItem(AUTH_TOKEN_KEY); localStorage.removeItem(AUTH_USER_KEY);
-  if (wasPilot) { location.replace(location.pathname + (/[?&]pilot=1\b/.test(location.search) ? '?pilot=1' : '')); return; }   // back to today's app
+  if (wasPilot) { location.replace(location.pathname + (/[?&]app=ipd\b/.test(location.search) ? '?app=ipd' : IPD_NEW_ADDR ? '?pilot=1' : '')); return; }   // back to today's app
   CURRENT_USER = null;
   document.getElementById('me-card').hidden = true;
   if (activeScreen === 'users') goScreen('home');
@@ -6202,7 +6204,7 @@ document.addEventListener('input', e => {
 // ── REPORT A PROBLEM ─────────────────────────────────────────────────────────
 // Logged-in staff only. Their words plus what the app knows (screen, version, phone, recent errors and — if
 // ticked — the job number and quote lines). Saved on our server and emailed to Matt. Never to ServiceM8.
-const APP_VERSION = '2026-12-01a pilot';   // bump on every release: logged-in phones see the change and refresh (nvCheck)
+const APP_VERSION = '2026-12-02a pilot';   // bump on every release: logged-in phones see the change and refresh (nvCheck)
 const RP_ERRORS = [];
 window.addEventListener('error', e => { RP_ERRORS.push(new Date().toISOString().slice(11, 19) + ' ' + String(e.message || 'error').slice(0, 200) + (e.filename ? ' @' + String(e.filename).split('/').pop() + ':' + e.lineno : '')); if (RP_ERRORS.length > 20) RP_ERRORS.shift(); });
 window.addEventListener('unhandledrejection', e => { RP_ERRORS.push(new Date().toISOString().slice(11, 19) + ' ' + String((e.reason && e.reason.message) || e.reason || 'rejected').slice(0, 200)); if (RP_ERRORS.length > 20) RP_ERRORS.shift(); });
