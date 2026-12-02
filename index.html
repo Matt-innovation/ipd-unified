@@ -1056,6 +1056,7 @@ body.dark input,body.dark textarea{color:var(--text);background:var(--surface2)}
 .login-msg{font-size:14px;color:var(--on-bg);min-height:18px;text-align:center;line-height:1.4;overflow-wrap:anywhere}
 .login-box .pin-sub{text-align:center;line-height:1.4}
 .users-list{display:flex;flex-direction:column;gap:8px}
+.login-cut{margin:10px 0 4px;padding:10px 12px;border-radius:12px;background:rgba(127,127,127,.14);border:1px solid rgba(127,127,127,.35);font-size:15px;line-height:1.4;text-align:left}.login-cut b{display:block;font-size:17px;margin-bottom:4px}
 html.acc-nogp #gp-panel,html.acc-nogp .gp-panel,html.acc-nogp #qs-gpchip,html.acc-nogp .qs-chip-gp,html.acc-nogp #qbar-gp,html.acc-nogp .qbar-gp,html.acc-nogp .sco-gp,html.acc-nogp #sco-gpd,html.acc-nogp .gp-bar,html.acc-nogp .gp-note,html.acc-nogp .gpo,html.acc-nogp .eq-list,html.acc-nogp #bb-gp,html.acc-nogp .qs-gpsub{display:none!important}
 html.acc-nodisc .gp-max-btn{display:none!important}
 .acc-box{margin-top:6px;border:1px solid var(--border,#ddd);border-radius:10px;padding:6px 10px}.acc-box summary{cursor:pointer;font-weight:600}
@@ -1194,6 +1195,7 @@ body.sm-on .top-logo-mark{width:26px;height:26px;font-size:14px}
     <div class="pin-title">IPD</div>
     <div class="pin-sub">Log in with your work email</div>
     <div class="login-ver" id="login-ver"></div>
+    <div class="login-cut" id="login-cut" hidden><b>Open the new app</b>The shared PIN has been replaced by your own login. Type your work email below, then the 6-digit code we send you. You only do this once on this phone.</div>
     <div id="login-step1">
       <input class="login-input" id="login-id" type="email" inputmode="email" autocomplete="username" autocapitalize="off" spellcheck="false" placeholder="Your email">
       <div style="height:10px"></div>
@@ -5717,6 +5719,8 @@ async function initLogin() {
   }
   const askedForPilot = IPD_NEW_ADDR;   // /?app=ipd (the Home Screen icon) or /?pilot=1
   if (!cfg.enabled && !cfg.pilot) return;                      // logins off: PIN as before
+  // the cutover (AUTH_MODE=on): everyone logs in; an old PIN Home Screen icon gets the 'Open the new app' message
+  if (cfg.enabled && !IPD_NEW_ADDR) { const lc = document.getElementById('login-cut'); if (lc) lc.hidden = false; }
   if (cfg.pilot && !token && !askedForPilot) return;           // pilot: everyone else keeps the PIN and today's app
   if (token) {
     try { const j = await authFetch('/auth/me'); setUser(j.user); return; } catch (e) { /* expired or removed */ }
