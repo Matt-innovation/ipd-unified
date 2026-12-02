@@ -153,6 +153,11 @@ Choices made without Matt (safe defaults — change any):
   - Undo: CLIENT_SUMMARY=off on the preview server, or revert the merge on preview-all.
 - Next (preview only): reports/queued-roles-bundles-kpis-reports.md (roles and access, including the "Show breakdown to the client" tick).
 
+## 2026-12-02: Home Screen icon fix ON PREVIEW (waiting for Matt's OK to go live)
+- Cause: the icon starts with empty storage; if iOS saved the PIN app's manifest (it was swapped by script after load) or the login check was slow, it opened the PIN app ("old version").
+- Fix (app 2026-12-02b, preview-all e2770c6): new address /?app=ipd with its own manifest (manifest-ipd.json, id/start_url /?app=ipd), one manifest link set before anything reads it; on the new address the login always shows, never the PIN app. /app/ and ?pilot=1 lead there. PIN app unchanged.
+- Checks: ipd-audit-scripts/home-icon-check.js (local 18/18, preview 14/14). Undo: revert the merge on main.
+
 ## 2026-12-02: LIVE demo test passed (iPhone 26/26, iPad 26/26)
 - Logged in as Matt on live, job 7600, practice off; whole demo path incl. client sign. Recordings and list: ipd-audit-scripts/reports/live-demo-02dec/ and demo-ready-02dec.md.
 - Left on live: 2 Accepted emails to info@, 5 test photos in job 7600 diary, 6 job 7600 client links, 3 Done "Demo test" tasks. Nothing sent to ServiceM8 as a quote.
