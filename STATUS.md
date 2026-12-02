@@ -153,6 +153,11 @@ Choices made without Matt (safe defaults — change any):
   - Undo: CLIENT_SUMMARY=off on the preview server, or revert the merge on preview-all.
 - Next (preview only): reports/queued-roles-bundles-kpis-reports.md (roles and access, including the "Show breakdown to the client" tick).
 
+## 2026-12-04: GUIDED quote READY on the preview (branch guided in both repos; waiting for Matt's OK)
+- Page by page: Job, Photos, Scopes, Price, Review, Send; sticky step bar, Back/Next, hint, More options; Show everything = scopes screen. Server d889cf1, app 8b0b236 (2026-12-04a). GUIDED_QUOTE=on on the preview server only.
+- Tests: guided-quote-test.js iPhone 21/21, iPad 21/21 (28 taps, <=8 controls per page); screenshots reports/guided-quote-2026-12-02/.
+- Videos 03-09 for guided: scripts ready, recording STOPPED (low memory) at 04; training/videos/04-quote.mp4 in the app working copy is a broken partial file (not committed). Restart only when Matt says.
+
 ## 2026-12-03: SCOPES quote screen LIVE (Matt's OK; server main c90b787, app main 6240bb6, 2026-12-03b; SCOPES=on live, logged-in only)
 - A quote is a list of scope cards (a scope = a labour and materials section). Old 9-step screen one tap away per phone. Server ffb2b00+7bf64bb, app 02fa0ff+b85ee88 (2026-12-03b). Videos 03-09 remade (old scripts kept as *-9steps.js).
 - Tests: scopes-app-test.js iPhone 12/12, iPad 12/12 (21 taps for two scopes); scopes-server-test.js 6/6. Preview: SCOPES=on on the preview server.
