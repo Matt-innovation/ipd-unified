@@ -1,6 +1,6 @@
 # STATUS — ipd-app
 
-Last updated: 1 Dec 2026
+Last updated: 2 Dec 2026
 
 ## Live (main, on Netlify)
 - Shared PIN app unchanged for staff without a login.
@@ -151,5 +151,10 @@ Choices made without Matt (safe defaults — change any):
   - Course: Send to client section. Video 07 remade (the only video showing the client page). The worked examples are in reports/summary-view-examples.md.
   - Checks: summary-view-check.js 16/16 (offline worked examples), newfeat-summary 52/52 (iPhone 13, iPad, desktop, video). Full regression (reports/regress-2026-12-01b.log): EVERYTHING PASSED (new screens 902).
   - Undo: CLIENT_SUMMARY=off on the preview server, or revert the merge on preview-all.
-- Waiting on Matt: retest the summary view on the preview, then type his OK to merge it to main (and turn CLIENT_SUMMARY on live).
 - Next (preview only): reports/queued-roles-bundles-kpis-reports.md (roles and access, including the "Show breakdown to the client" tick).
+
+## 2026-12-02: client summary view LIVE (Matt's OK 2 Dec)
+- Merged preview-all into main (server 029b608, app efa3db0, APP_VERSION 2026-12-01a). CLIENT_SUMMARY=on on the live server (added to tools/set-live-switches.js). Logged-in users only; shared PIN app unchanged.
+- Full breakdown tick: owners only until the per-person access ticks (queued roles build).
+- Undo: CLIENT_SUMMARY=off on live (quotes go back to every line), or revert 029b608 / efa3db0 on main.
+- Next: queued build (reports/queued-roles-bundles-kpis-reports.md), preview only.
