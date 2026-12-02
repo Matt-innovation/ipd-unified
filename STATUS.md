@@ -153,6 +153,11 @@ Choices made without Matt (safe defaults — change any):
   - Undo: CLIENT_SUMMARY=off on the preview server, or revert the merge on preview-all.
 - Next (preview only): reports/queued-roles-bundles-kpis-reports.md (roles and access, including the "Show breakdown to the client" tick).
 
+## 2026-12-03: SCOPES quote screen READY (branch scopes in both repos; on the preview; waiting for Matt's OK)
+- A quote is a list of scope cards (a scope = a labour and materials section). Old 9-step screen one tap away per phone. Server ffb2b00+7bf64bb, app 02fa0ff+b85ee88 (2026-12-03b). Videos 03-09 remade (old scripts kept as *-9steps.js).
+- Tests: scopes-app-test.js iPhone 12/12, iPad 12/12 (21 taps for two scopes); scopes-server-test.js 6/6. Preview: SCOPES=on on the preview server.
+- Go live: merge scopes into main in both repos + SCOPES=on on live. Undo: SCOPES off (instant) or revert the merges.
+
 ## 2026-12-03: RELIABILITY fix LIVE (Matt's OK; server main e6d73e4, app main cc12d91, 2026-12-03a; live: one materials load, 170 MB, search <1.2 s)
 - Cause of "couldn't contact the server" 2 Dec 4:01 pm: live server out of memory (512 MB, Render oomKilled). Hourly product-search refresh downloads the whole ServiceM8 materials list with no guard; overlapping searches each started their own download.
 - Fix: server srv 6911031 (one shared download, search never waits, slim suggestions, /health warms). App f939a98 (2026-12-03a, logged-in only): retries for reads, connection dot, products/bundles saved on the phone, warm on open.
