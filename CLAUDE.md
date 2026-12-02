@@ -6,18 +6,24 @@ The IPD app (Innovation Plumbing + Design, Brisbane): a single `index.html` web 
 
 1. Matt is a plumber with limited computer skills. Use plain words, no jargon, and short numbered steps. When Matt has to do something, give him one step at a time.
 2. Tell Matt exactly what to click or type. Put anything he needs to copy in a code block.
-3. Do the work yourself. Only stop and ask before:
-   - pushing or merging to `main`
-   - anything that writes to ServiceM8
-   - deleting anything
+3. Do the work yourself. Matt's standing OK (4 Dec 2026): you may merge and push to `main` in both repos on your own, but ONLY when all of these are true:
+   - every check passes: the full regression (the offline tests, the WebKit checks on iPhone and iPad, the recorded test for the change) and the PIN comparison (`pin-compare.js` against `main`, no differences except known noise checked by eye);
+   - the change is for logged-in users only, behind its own switch, and the shared PIN app is unchanged;
+   - the undo steps are written down and ready.
+   Still stop and ask Matt before:
+   - anything that touches the shared PIN app
+   - writing to ServiceM8 outside test job 7600
+   - deleting anything (including your own test files, unless you list them first)
+   - changing prices or GP on existing quotes
    - anything outside the project folders
+   After every go-live, tell Matt: what went live, the app version, and the undo.
 4. Never put API keys or passwords in notes, chat or the repo.
 5. Staff on the shared PIN must never see a change until Matt says so. Always give Matt the undo.
 6. Test on previews first, and give Matt exact things to check on his iPhone or iPad.
 7. Keep `STATUS.md` short and current: what's live, what's on previews, what you're waiting on, what Matt needs to test. Update it after each job. Never include keys or customer data.
 8. Easiest, simplest, quickest way for every step, with the least involvement from Matt. He has put months into this and wants to see the end of the project soon.
    - Prefer solutions that need no accounts, keys, sign-ins or clicks from Matt. Do the work yourself.
-   - Only ask him for the approvals the rules require: anything to `main`, anything written to ServiceM8, anything deleted, anything outside the project folders.
+   - Only ask him for the approvals the rules require (rule 3).
 
 ## How things fit together
 
@@ -39,6 +45,7 @@ The IPD app (Innovation Plumbing + Design, Brisbane): a single `index.html` web 
 
 ## Working habits
 
-- Branch for every change; never commit on `main`.
+- Branch for every change; never commit on `main` directly (merge the branch when rule 3 allows it).
+- Heavy recordings (videos, long WebKit runs) one at a time. If the PC runs low on memory and a job is stopped, say so and wait for Matt before starting it again.
 - Edit large files with small scripts that use function replacements, not string ones. The file uses Windows line endings.
 - Show evidence (screenshots, read-backs) rather than claims.
