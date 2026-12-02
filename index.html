@@ -1056,6 +1056,10 @@ body.dark input,body.dark textarea{color:var(--text);background:var(--surface2)}
 .login-msg{font-size:14px;color:var(--on-bg);min-height:18px;text-align:center;line-height:1.4;overflow-wrap:anywhere}
 .login-box .pin-sub{text-align:center;line-height:1.4}
 .users-list{display:flex;flex-direction:column;gap:8px}
+html.acc-nogp #gp-panel,html.acc-nogp .gp-panel,html.acc-nogp #qs-gpchip,html.acc-nogp .qs-chip-gp,html.acc-nogp #qbar-gp,html.acc-nogp .qbar-gp,html.acc-nogp .sco-gp,html.acc-nogp #sco-gpd,html.acc-nogp .gp-bar,html.acc-nogp .gp-note,html.acc-nogp .gpo,html.acc-nogp .eq-list,html.acc-nogp #bb-gp,html.acc-nogp .qs-gpsub{display:none!important}
+html.acc-nodisc .gp-max-btn{display:none!important}
+.acc-box{margin-top:6px;border:1px solid var(--border,#ddd);border-radius:10px;padding:6px 10px}.acc-box summary{cursor:pointer;font-weight:600}
+.acc-row{display:flex;align-items:center;gap:10px;padding:6px 0;font-size:16px}.acc-row input{width:22px;height:22px;flex:0 0 auto}.acc-row small{color:var(--text-dim,#777)}
 .user-row{border:1px solid var(--border2);border-radius:10px;padding:10px 12px;display:flex;flex-direction:column;gap:6px}
 .user-row.removed{opacity:.6}
 .user-top{display:flex;justify-content:space-between;gap:4px 8px;flex-wrap:wrap;font-weight:700;line-height:1.35}
@@ -3558,7 +3562,7 @@ function dsGate() {
   const cu = document.getElementById('qd-custom'); if (cu) { cu.max = m != null ? String(Math.floor(m * 1000) / 10) : '50'; cu.closest('span').hidden = !room; }
   const mx = row.querySelector('.gp-max-btn'); if (mx) mx.hidden = !room;
   if (!note) { note = document.createElement('div'); note.id = 'ds-none'; note.className = 'ds-none'; row.appendChild(note); }
-  note.hidden = room || m == null; note.textContent = 'No room to discount: the Job GP is at or below the ' + (quoteJobType ? Math.round(GP_SETTINGS.targets[quoteJobType] * 100) : '') + '% target.';
+  note.hidden = room || m == null; note.textContent = !acc('gp') || !acc('discounts') ? 'No discount can be given on this job.' : 'No room to discount: the Job GP is at or below the ' + (quoteJobType ? Math.round(GP_SETTINGS.targets[quoteJobType] * 100) : '') + '% target.';
 }
 // ── QUOTE DISCOUNT (whole quote, %) ──────────────────────────────────────────
 function discountFraction() { return Math.min(50, Math.max(0, quoteDiscountPct || 0)) / 100; }
@@ -5170,7 +5174,7 @@ function gqRenderScopes() {
   const S = secGet(); gqPickSub();
   document.querySelectorAll('#sco-list > .sco-card').forEach(c => { c.hidden = c.dataset.sco !== gqSub; });
   const hd = document.getElementById('gq-scohead'), k = S.findIndex(x => x.id === gqSub);
-  if (hd) { hd.hidden = k < 0; if (k >= 0) { const mem = scoMem(gqSub), P = typeof usCur === 'function' ? usCur() : null, tot = mem.reduce((a, i) => a + qpP(P, i) * i.qty, 0), g = scoGp(mem); hd.textContent = 'Scope ' + (k + 1) + ' of ' + S.length + ' · ' + scoMoney(tot) + (g ? ' · GP ' + Math.round(g.gp * 100) + '% (staff only)' : ''); } }
+  if (hd) { hd.hidden = k < 0; if (k >= 0) { const mem = scoMem(gqSub), P = typeof usCur === 'function' ? usCur() : null, tot = mem.reduce((a, i) => a + qpP(P, i) * i.qty, 0), g = scoGp(mem); hd.textContent = 'Scope ' + (k + 1) + ' of ' + S.length + ' · ' + scoMoney(tot) + (g && acc('gp') ? ' · GP ' + Math.round(g.gp * 100) + '% (staff only)' : ''); } }
   const ask = document.getElementById('gq-ask'); if (ask) { ask.hidden = gqSub !== 'ask'; ask.querySelector('.gq-ask-t').textContent = S.length ? 'Add another scope?' : 'Start your first scope'; ask.querySelector('[data-gqaskno]').hidden = !S.length; }
   gqScopeTabs();
 }
@@ -5608,7 +5612,19 @@ function enablePilotUI() {
 // phone yet), the shared PIN works exactly as before.
 const AUTH_TOKEN_KEY = 'ipd_auth_token', AUTH_USER_KEY = 'ipd_auth_user';
 try { if (localStorage.getItem('ipd_new_app') && !IPD_NEW_ADDR) { const a = document.getElementById('pin-newapp'); if (a) a.hidden = false; } } catch (e) {}
-const ROLE_NAMES = { owner: 'Owner', office: 'Office', tech: 'Tech' };
+const ROLE_NAMES = { owner: 'Owner', admin: 'Admin', office: 'Office', tech: 'Tech' };
+// ROLE_ACCESS (logged in, behind its switch): the person's access ticks come with their login (/auth/me). Not logged in
+// (shared PIN) or switch off: everything as before.
+function accOn() { return !!(CURRENT_USER && CURRENT_USER.access && typeof cqFeat !== 'undefined' && cqFeat && cqFeat.roleAccess); }
+function acc(k) { return !accOn() || !!CURRENT_USER.access[k]; }
+function canManage() { return !!(CURRENT_USER && (CURRENT_USER.canManageUsers || (accOn() && CURRENT_USER.access.manageUsers))); }
+function accApply() {
+  const h = document.documentElement; h.classList.toggle('acc-nogp', !acc('gp')); h.classList.toggle('acc-nodisc', !acc('discounts'));
+  const ub = document.getElementById('me-users-btn'); if (ub && CURRENT_USER) ub.hidden = !canManage();
+  const nr = document.getElementById('nu-role'); if (nr) { const has = !!nr.querySelector('option[value="admin"]'); if (accOn() && !has) nr.querySelector('option[value="owner"]').insertAdjacentHTML('beforebegin', '<option value="admin">Admin (everything except Manage users)</option>'); if (!accOn() && has) nr.querySelector('option[value="admin"]').remove(); }
+  if (typeof renderHome === 'function' && CURRENT_USER) try { renderHome(); } catch (e) {}
+  if (typeof qsDiscRender === 'function') try { qsDiscRender(); } catch (e) {}
+}
 let CURRENT_USER = null, loginIdValue = '';
 function authHeaders() { const t = localStorage.getItem(AUTH_TOKEN_KEY); return t ? { Authorization: 'Bearer ' + t } : {}; }
 async function authFetch(path, opts = {}) {
@@ -5728,6 +5744,7 @@ function setUser(u) {
   document.getElementById('me-line').textContent = 'Logged in as ' + u.name + ' — ' + (ROLE_NAMES[u.role] || u.role) + (u.title ? ' (' + u.title + ')' : '');
   { const ml = document.getElementById('me-line'); let mv = document.getElementById('me-ver'); if (ml && !mv) { mv = document.createElement('div'); mv.id = 'me-ver'; mv.className = 'me-ver'; ml.after(mv); } if (mv) mv.textContent = 'App version ' + APP_VERSION; }
   document.getElementById('me-users-btn').hidden = !u.canManageUsers;
+  accApply();
   document.getElementById('me-sched-btn').hidden = !u.canManageUsers;
   if (typeof renderHome === 'function') renderHome();
   if (typeof kioskRefreshSummary === 'function') kioskRefreshSummary();
@@ -5786,13 +5803,13 @@ async function logOut() {
 // ── USER MANAGEMENT (only shown to the person who can manage users: Matt) ─────
 function escHtml(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])); }
 async function openUsers() {
-  if (!CURRENT_USER || !CURRENT_USER.canManageUsers) return;
+  if (!canManage()) return;
   goScreen('users');
   await loadUsers();
 }
 function userRowHtml(x) {
   const self = x.id === CURRENT_USER.id;
-  const roleSel = '<select data-role="' + x.id + '">' + ['tech', 'office', 'owner'].map(r => '<option value="' + r + '"' + (r === x.role ? ' selected' : '') + '>' + ROLE_NAMES[r] + '</option>').join('') + '</select>';
+  const roleSel = '<select data-role="' + x.id + '">' + (accOn() ? ['tech', 'office', 'admin', 'owner'] : ['tech', 'office', 'owner']).map(r => '<option value="' + r + '"' + (r === x.role ? ' selected' : '') + '>' + ROLE_NAMES[r] + '</option>').join('') + '</select>';
   let actions;
   if (x.canManageUsers) actions = '<span class="user-note">Manages users — can only be changed on the server</span>';
   else if (x.status === 'active') actions = roleSel + '<input data-title="' + x.id + '" value="' + escHtml(x.title) + '" placeholder="Title (optional)">' +
@@ -5801,14 +5818,29 @@ function userRowHtml(x) {
   return '<div class="user-row' + (x.status === 'removed' ? ' removed' : '') + '"><div class="user-top"><span>' + escHtml(x.name) + (self ? ' (you)' : '') + '</span><span>' +
     (ROLE_NAMES[x.role] || escHtml(x.role)) + (x.title ? ' · ' + escHtml(x.title) : '') + (x.status === 'removed' ? ' · REMOVED' : '') + '</span></div>' +
     '<div class="user-sub">' + escHtml(x.login) + (x.status === 'removed' && x.removedAt ? ' · removed ' + new Date(x.removedAt).toLocaleDateString('en-AU') + ' (records kept)' : '') + '</div>' +
-    '<div class="user-actions">' + actions + '</div></div>';
+    '<div class="user-actions">' + actions + '</div>' + accTicksHtml(x) + '</div>';
 }
+let accList = null;
+function accTicksHtml(x) {
+  if (!accOn() || !accList || !x.access || x.status !== 'active') return '';
+  if (x.canManageUsers || x.role === 'owner') return '<div class="user-note">Access: everything (owners always have everything)</div>';
+  const own = x.accessSet || {};
+  return '<details class="acc-box"><summary>Access (' + accList.filter(a => x.access[a.key]).length + ' of ' + accList.length + ' ticked)</summary>'
+    + accList.map(a => '<label class="acc-row"><input type="checkbox" data-acc="' + a.key + '" data-accid="' + x.id + '"' + (x.access[a.key] ? ' checked' : '') + '><span>' + escHtml(a.label) + (typeof own[a.key] === 'boolean' ? '' : ' <small>(' + (ROLE_NAMES[x.role] || x.role) + ' default)</small>') + '</span></label>').join('')
+    + '<button type="button" data-act="accreset" data-id="' + x.id + '">Back to the ' + escHtml(ROLE_NAMES[x.role] || x.role) + ' defaults</button></details>';
+}
+document.addEventListener('change', async ev => {
+  const c = ev.target.closest && ev.target.closest('#users-list input[data-acc]'); if (!c) return;
+  c.disabled = true;
+  try { await authFetch('/admin/users/' + c.dataset.accid + '/access', { method: 'POST', body: JSON.stringify({ access: { [c.dataset.acc]: c.checked } }) }); showToast('Saved: takes effect next time they open the app'); loadUsers(); }
+  catch (e) { alert(e.message); c.checked = !c.checked; c.disabled = false; }
+});
 let usersCache = [];
 async function loadUsers() {
   const list = document.getElementById('users-list'), audit = document.getElementById('audit-list');
   try {
     const [u, a] = await Promise.all([authFetch('/admin/users'), authFetch('/admin/audit')]);
-    usersCache = u.users;
+    usersCache = u.users; accList = u.access || null;
     const names = new Map(u.users.map(x => [x.id, x.name]));
     list.innerHTML = u.users.map(userRowHtml).join('');
     audit.innerHTML = a.audit.slice(0, 20).map(e => '<div class="audit-line">' + new Date(e.at).toLocaleString('en-AU') + ' — ' + escHtml(names.get(e.actor) || 'system') + ': ' + escHtml(e.action) +
@@ -5825,6 +5857,9 @@ document.addEventListener('click', async ev => {
     } else if (b.dataset.act === 'remove') {
       if (!confirm('Remove ' + who + '? Their login stops working on every phone straight away. Everything they made is kept, and you can restore them later.')) return;
       await authFetch('/admin/users/' + id + '/remove', { method: 'POST' });
+    } else if (b.dataset.act === 'accreset') {
+      const reset = {}; for (const a of accList || []) reset[a.key] = null;
+      await authFetch('/admin/users/' + id + '/access', { method: 'POST', body: JSON.stringify({ access: reset }) });
     } else if (b.dataset.act === 'restore') {
       await authFetch('/admin/users/' + id + '/restore', { method: 'POST' });
     }
@@ -5875,6 +5910,7 @@ const HOME_CHIPS = {
   office: ['Do I need a Form 4 for a hot water replacement?', "What's in our Thermann 160 bundle?", 'Sell price of a 100mm 45° DWV bend?', 'Does a QBCC plumbing licence cover gas fitting?'],
   owner: ['Do I need a Form 4 for a hot water replacement?', 'Minimum fall for a 100mm sewer drain?', "What's in our Thermann 160 bundle?", 'Closest plumbing supplies open now?'],
 };
+HOME_CHIPS.admin = HOME_CHIPS.owner;
 let homeViewAs = null, homeHealthAt = 0, homeMicRec = null;
 
 function realRole() { return CURRENT_USER ? CURRENT_USER.role : null; }
@@ -5882,8 +5918,8 @@ function homeRole() { return (realRole() === 'owner' && homeViewAs) || realRole(
 function homeStarKey() { return 'ipd_home_stars_' + (CURRENT_USER ? CURRENT_USER.id : 'device'); }
 function homeStars() { try { return JSON.parse(localStorage.getItem(homeStarKey()) || '[]'); } catch (e) { return []; } }
 function homeAllowed(a) {
-  if (!a.roles.includes(homeRole())) return false;
-  if (a.needsManage) return !!(CURRENT_USER && CURRENT_USER.canManageUsers && !homeViewAs);
+  if (!a.roles.includes(homeRole() === 'admin' ? 'owner' : homeRole())) return false;
+  if (a.needsManage) return canManage() && !homeViewAs;
   if (a.needsTasks) return typeof tkOn === 'function' && tkOn();
   if (a.needsBB) return !homeViewAs && typeof bbOn === 'function' && bbOn();
   if (a.needsKiosk) return !!(CURRENT_USER && kSummary && kSummary.enabled);
@@ -6960,7 +6996,7 @@ document.addEventListener('input', e => {
 // ── REPORT A PROBLEM ─────────────────────────────────────────────────────────
 // Logged-in staff only. Their words plus what the app knows (screen, version, phone, recent errors and — if
 // ticked — the job number and quote lines). Saved on our server and emailed to Matt. Never to ServiceM8.
-const APP_VERSION = '2026-12-04d pilot';   // bump on every release: logged-in phones see the change and refresh (nvCheck)
+const APP_VERSION = '2026-12-04e pilot';   // bump on every release: logged-in phones see the change and refresh (nvCheck)
 const RP_ERRORS = [];
 window.addEventListener('error', e => { RP_ERRORS.push(new Date().toISOString().slice(11, 19) + ' ' + String(e.message || 'error').slice(0, 200) + (e.filename ? ' @' + String(e.filename).split('/').pop() + ':' + e.lineno : '')); if (RP_ERRORS.length > 20) RP_ERRORS.shift(); });
 window.addEventListener('unhandledrejection', e => { RP_ERRORS.push(new Date().toISOString().slice(11, 19) + ' ' + String((e.reason && e.reason.message) || e.reason || 'rejected').slice(0, 200)); if (RP_ERRORS.length > 20) RP_ERRORS.shift(); });
@@ -7211,6 +7247,7 @@ async function cqRefresh() {
   if (typeof tkStart === 'function') tkStart();
   if (typeof sgSchedule === 'function') sgSchedule();
   if (typeof bsApply === 'function') bsApply();
+  if (typeof accApply === 'function') accApply();
   if (cqFeat && cqFeat.bundleSm8 && !bsLive && typeof dataLoaded !== 'undefined' && dataLoaded && typeof loadQuoteData === 'function') loadQuoteData();   // switch seen after the Sheet loaded
 }
 // shrink onto a white background (a see-through PNG mock-up would otherwise turn black), JPEG
@@ -7768,7 +7805,7 @@ document.addEventListener('click', e => {
 // change first (old against new), need a confirm tap, and for now change a TEST COPY only: nothing is written to
 // ServiceM8 or the bundle Sheet until Matt approves live updates. Every change keeps a backup and an Undo.
 let bbData = null, bbIdeas = null, bbTab = 'list', bbCat = '', bbQ = '', bbForm = null, bbSearchT = null, bbLast = null;
-function bbOn() { return !!(CURRENT_USER && PILOT_UI && typeof cqFeat !== 'undefined' && cqFeat && cqFeat.bundleBuilder && (CURRENT_USER.role === 'owner' || CURRENT_USER.canManageUsers)); }
+function bbOn() { return !!(CURRENT_USER && PILOT_UI && typeof cqFeat !== 'undefined' && cqFeat && cqFeat.bundleBuilder && (accOn() ? acc('bundleBuilder') : (CURRENT_USER.role === 'owner' || CURRENT_USER.canManageUsers))); }
 const BB_RATE = { standard: { name: 'Tradesman', sell: () => parseFloat((document.getElementById('rate-standard') || {}).value) || 229, cost: () => GP_SETTINGS.labourCostPerHour.standard },
   apprentice: { name: 'Apprentice', sell: () => parseFloat((document.getElementById('rate-apprentice') || {}).value) || 100, cost: () => GP_SETTINGS.labourCostPerHour.apprentice } };
 const BB_45 = ['Hot water', 'Bathroom', 'Kitchen', 'Removals and cap-off'];   // construction / reno / hot water target; the rest maintenance
@@ -8360,7 +8397,7 @@ function qsJtRender() {
   const box = document.getElementById('qs-jt'); if (!box) return;
   const b = (k, t, sub) => '<button type="button" class="qs-jtbtn' + (quoteJobType === k ? ' on' : '') + '" data-qsjt="' + k + '" aria-pressed="' + (quoteJobType === k) + '">' + t + '<small>' + sub + '</small></button>';
   const hint = quoteJobType === 'construction' && jtHasHotWater() ? '<div class="qs-jthint" id="qs-jthint">This quote has hot water on it and was saved as Construction. Hot water is now its own job type. <button type="button" class="q-btn" data-qsjt="hotwater">Switch to Hot water</button></div>' : '';
-  const h = '<div class="qs-jtrow jt3">' + b('maintenance', 'Maintenance', 'repairs, leaks, blockages, service calls') + b('construction', 'Construction', 'building, renovation') + b('hotwater', 'Hot water', 'hot water units, replacements') + '</div>' + hint + '<div class="qs-note">This sets the GP targets in the background.</div>';
+  const h = '<div class="qs-jtrow jt3">' + b('maintenance', 'Maintenance', 'repairs, leaks, blockages, service calls') + b('construction', 'Construction', 'building, renovation') + b('hotwater', 'Hot water', 'hot water units, replacements') + '</div>' + hint + (acc('gp') ? '<div class="qs-note">This sets the GP targets in the background.</div>' : '');
   if (box.innerHTML !== h) box.innerHTML = h;
 }
 document.addEventListener('click', e => { const b = e.target.closest && e.target.closest('[data-qsjt]'); if (!b) return; setQuoteJobType(b.dataset.qsjt); qsJtRender(); if (typeof qsRender === 'function') qsRender(); });
@@ -8947,7 +8984,7 @@ function qsBuild() {
   const nav = document.createElement('nav'); nav.id = 'qs-nav'; nav.setAttribute('aria-label', 'Quote steps');
   nav.innerHTML = QS_STEPS.map(([n, , s]) => '<button type="button" class="qs-chip" data-qsgo="' + n + '"><b>' + n + '</b><span>' + s + '</span></button>').join('');
   const steps = document.createElement('div'); steps.id = 'qs-steps';
-  steps.innerHTML = QS_STEPS.map(([n, t]) => '<section class="qs-step" id="qs-' + n + '"><div class="qs-hd" role="button" tabindex="0" aria-expanded="false" data-qsbar="' + n + '"><span class="qs-n">' + n + '</span><span class="qs-tt"><span class="qs-t">' + t + '</span><span class="qs-sum"></span></span><span class="qs-st"></span><span class="qs-chev" aria-hidden="true">▾</span></div><div class="qs-body"></div></section>').join('');
+  steps.innerHTML = QS_STEPS.map(([n, t]) => (t = acc('gp') ? t : t.replace(' and GP (staff only)', ''), 0) || '<section class="qs-step" id="qs-' + n + '"><div class="qs-hd" role="button" tabindex="0" aria-expanded="false" data-qsbar="' + n + '"><span class="qs-n">' + n + '</span><span class="qs-tt"><span class="qs-t">' + t + '</span><span class="qs-sum"></span></span><span class="qs-st"></span><span class="qs-chev" aria-hidden="true">▾</span></div><div class="qs-body"></div></section>').join('');
   wrap.insertBefore(steps, wrap.firstChild); wrap.insertBefore(nav, steps);
   const top = document.createElement('div'); top.id = 'qs-top'; top.innerHTML = '<button type="button" class="qs-chip-gp" id="qs-gpchip" aria-label="Job GP and total: tap for the GP panel" hidden></button><button type="button" class="qs-clear" id="qs-clear">🗑 Clear quote</button>'; wrap.insertBefore(top, nav);
   const body = n => steps.querySelector('#qs-' + n + ' .qs-body');
@@ -8978,7 +9015,7 @@ function qsBuild() {
   add(8, '<div class="qs-discrow"><button type="button" class="qs-discbtn" id="qs-discbtn" aria-expanded="false">🏷 Discount</button><span class="qs-discnow" id="qs-discnow"></span></div><div class="qs-discbox" id="qs-discbox" hidden></div>');
   $('qs-discbox').appendChild($('gp-discount')); $('qs-discbox').insertAdjacentHTML('beforeend', '<div id="qs-disc"></div>');
   add(8, '<div class="qs-dep" id="qs-dep"></div>'); mv(8, $('cq-stages'), true);
-  add(8, '<div class="qs-sub">GP (staff only, the client never sees this)</div>'); mv(8, $('gp-panel'));
+  add(8, '<div class="qs-sub qs-gpsub">GP (staff only, the client never sees this)</div>'); mv(8, $('gp-panel'));
   // 3 job type only (sets the GP targets in the background; no GP or discounts shown here)
   add(3, '<div id="qs-jt" class="qs-jt"></div>');
   // 9 client quote page
@@ -9113,7 +9150,7 @@ function qsMarks() {
     9: /Link ready/.test((document.getElementById('cq-result') || {}).textContent || ''),
   };
   for (const [n] of QS_STEPS) {
-    const st = done[n] ? '✓' : (n === 8 && gpLow ? '⚠ GP low' : '');
+    const st = done[n] ? '✓' : (n === 8 && gpLow ? (acc('gp') ? '⚠ GP low' : '⚠ Price low: check with the office') : '');
     const h = document.querySelector('#qs-' + n + ' .qs-st'); if (h && h.textContent !== st) h.textContent = st;
     const sec = document.getElementById('qs-' + n); if (sec) { sec.classList.toggle('done', !!done[n]); sec.classList.toggle('warn', n === 8 && gpLow); const sm = sec.querySelector('.qs-sum'), tx = qsSummary(n); if (sm && sm.textContent !== tx) sm.textContent = tx; }
     const c = document.querySelector('#qs-nav [data-qsgo="' + n + '"]'); if (c) { c.classList.toggle('done', !!done[n]); c.classList.toggle('warn', n === 8 && gpLow); }
@@ -9128,16 +9165,29 @@ function qsRender() {
 }
 // Step 8 helper: GP now, and GP after a 5%, 10%, 15% or set-dollar discount; warns when it would go below the minimum.
 let qsDollar = '';
+function qsDiscStaff(base, target, gate, mx) {   // ROLE_ACCESS, no GP / discount-limit tick: the same limits, no numbers behind them
+  const cur = discountFraction(), allowed = d => { const v = qsGp(d); return v != null && v >= target - 1e-9 && !(gate && mx != null && d > mx + 1e-9); };
+  const row = (label, d, key) => (!d || allowed(d) ? '<div class="qs-drow' + (Math.abs(cur - d) < 1e-9 ? ' cur' : '') + '"><span class="qs-dl">' + label + (d > 0 ? ' <small>−$' + (base * d).toFixed(2) + '</small>' : '') + '</span><span class="qs-dg"></span><button type="button" class="qs-dbtn" data-qsdisc="' + key + '">' + (Math.abs(cur - d) < 1e-9 ? 'Applied' : 'Apply') + '</button></div>' : '');
+  const any = gate ? mx != null && mx > 1e-9 : allowed(0.01);
+  const dol = parseFloat(qsDollar), dFromDol = dol > 0 && base > 0 ? Math.min(0.5, dol / base) : 0;
+  return row('No discount', 0, 'p0') + (!any ? '<div class="qs-drow low ds-none">No discount can be given on this job. If the client asks, check with the office.</div>'
+    : row('5% off', 0.05, 'p5') + row('10% off', 0.10, 'p10') + row('15% off', 0.15, 'p15')
+      + '<div class="qs-drow qs-dset"><label class="qs-dl">Set amount $<input type="number" id="qs-dollar" inputmode="decimal" min="0" step="1" placeholder="e.g. 100" value="' + escHtml(qsDollar) + '"></label>'
+      + (dFromDol > 0 && !allowed(dFromDol) ? '<span class="qs-dg"><b>That is more than can be given on this job. Check with the office.</b></span>' : dFromDol > 0 ? '<span class="qs-dg">= ' + (dFromDol * 100).toFixed(1) + '% off</span><button type="button" class="qs-dbtn" data-qsdisc="dol">Apply</button>' : '<span class="qs-dg">Type an amount (inc GST)</span>') + '</div>')
+    + '<div class="qs-note">One "Discount" line goes on the quote.</div>';
+}
 function qsDiscRender() {
   const box = document.getElementById('qs-disc'); if (!box) return;
   const lines = quote.filter(i => i.id !== 'discount');
-  if (!lines.length) { box.innerHTML = '<div class="qs-note">Add lines to the quote to see the GP and what discount you can give.</div>'; return; }
-  if (!quoteJobType) { box.innerHTML = '<div class="qs-note">Choose the job type above to see the GP minimum and the discount you can give.</div>'; return; }
+  const priv = !acc('gp') || !acc('discounts');
+  if (!lines.length) { box.innerHTML = '<div class="qs-note">' + (priv ? 'Add lines to the quote to see what discount you can give.' : 'Add lines to the quote to see the GP and what discount you can give.') + '</div>'; return; }
+  if (!quoteJobType) { box.innerHTML = '<div class="qs-note">' + (priv ? 'Choose the job type above to see the discount you can give.' : 'Choose the job type above to see the GP minimum and the discount you can give.') + '</div>'; return; }
   const target = GP_SETTINGS.targets[quoteJobType], g = calcGP(), pct = v => (v * 100).toFixed(1) + '%';
   const base = lines.reduce((s, i) => s + qp(i) * i.qty, 0);
   if (!(g.sellExFull > 0)) { box.innerHTML = '<div class="qs-note">No costs known for these lines yet, so GP can\'t be worked out.</div>'; return; }
   const now = qsGp(discountFraction()), full = qsGp(0);
   const gate = typeof eqOn === 'function' && eqOn(), mx = gate ? dsMax() : null;   // GP_EQUIP: offer only what keeps the target
+  if (priv) { box.innerHTML = qsDiscStaff(base, target, gate, mx); return; }
   const row = (label, d, key) => {
     const v = qsGp(d), ok = v != null && v >= target - 1e-9, amt = base * d;
     if (gate && d > 0 && (!ok || (mx != null && d > mx + 1e-9))) return '';   // with options: not past what every choice can hold
