@@ -153,6 +153,12 @@ Choices made without Matt (safe defaults — change any):
   - Undo: CLIENT_SUMMARY=off on the preview server, or revert the merge on preview-all.
 - Next (preview only): reports/queued-roles-bundles-kpis-reports.md (roles and access, including the "Show breakdown to the client" tick).
 
+## 2026-12-03: RELIABILITY fix READY (branch reliability in both repos; waiting for Matt's OK)
+- Cause of "couldn't contact the server" 2 Dec 4:01 pm: live server out of memory (512 MB, Render oomKilled). Hourly product-search refresh downloads the whole ServiceM8 materials list with no guard; overlapping searches each started their own download.
+- Fix: server srv 6911031 (one shared download, search never waits, slim suggestions, /health warms). App f939a98 (2026-12-03a, logged-in only): retries for reads, connection dot, products/bundles saved on the phone, warm on open.
+- Tests: ipd-audit-scripts/reliability-server-test.js (old 12 downloads / new 1), reliability-app-test.js (iPhone 11/11, iPad 11/11). Undo: revert the merge on main in each repo.
+- Next: scopes rebuild (branch scopes), behind a switch.
+
 ## 2026-12-02: Home Screen icon fix LIVE (Matt's OK 2 Dec; app main b542280, 2026-12-02b; live check 14/14)
 - Cause: the icon starts with empty storage; if iOS saved the PIN app's manifest (it was swapped by script after load) or the login check was slow, it opened the PIN app ("old version").
 - Fix (app 2026-12-02b, preview-all e2770c6): new address /?app=ipd with its own manifest (manifest-ipd.json, id/start_url /?app=ipd), one manifest link set before anything reads it; on the new address the login always shows, never the PIN app. /app/ and ?pilot=1 lead there. PIN app unchanged.
