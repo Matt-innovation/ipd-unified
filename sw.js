@@ -2,7 +2,7 @@
 // It does not cache or change how the app loads.
 // SW_VERSION matches APP_VERSION in index.html and is bumped with it on every release (deploy-preview checks), so phones
 // fetch the new worker; a new worker takes over at once.
-const SW_VERSION = '2026-12-04a pilot';
+const SW_VERSION = '2026-12-04e pilot';
 self.addEventListener('install', () => self.skipWaiting());
 self.addEventListener('activate', event => event.waitUntil(self.clients.claim()));
 self.addEventListener('push', event => {
