@@ -3090,7 +3090,7 @@ async function loadBundleCosts() {
 // characters, so the full ServiceM8 description is shown instead (only when the Sheet's text is the start of it), and a
 // bundle switched off in ServiceM8 is hidden. Data: the server's /bundle-costs (it re-reads ServiceM8 every hour).
 // Switch off: everything as the Sheet has it again (the Sheet's own text is kept on each bundle as sheetName).
-let bsHidden = [];
+let bsHidden = [], bsLive = false;
 function bsApply() {
   if (!Array.isArray(bundles) || !bundles.length) return;
   const was = bundles.map(b => b.uuid + '|' + b.name).join('\n') + '#' + bsHidden.length;
@@ -3117,9 +3117,16 @@ async function loadQuoteData() {
   document.getElementById('q-sdot').className = 's-dot warn';
   document.getElementById('q-stext').textContent = 'Connecting...';
   try {
-    const r = await fetch(SHEET_URL+(SHEET_URL.includes('?')?'&':'?')+'action=all&t='+Date.now());
-    if (!r.ok) throw new Error('HTTP '+r.status);
-    const d = await r.json();
+    let d = null;
+    if (typeof CURRENT_USER !== 'undefined' && CURRENT_USER && typeof cqFeat !== 'undefined' && cqFeat && cqFeat.bundleSm8) {   // BUNDLE_SM8: straight from ServiceM8
+      try { const rl = await fetch(PROXY + '/bundles-live', { headers: authHeaders() }); if (rl.ok) { const j = await rl.json(); if (j && Array.isArray(j.bundles) && j.bundles.length) { d = j; bsLive = true; } } } catch (e) {}
+    }
+    if (!d) {
+      bsLive = false;
+      const r = await fetch(SHEET_URL+(SHEET_URL.includes('?')?'&':'?')+'action=all&t='+Date.now());
+      if (!r.ok) throw new Error('HTTP '+r.status);
+      d = await r.json();
+    }
     bundles = (d.bundles||[]).map(b=>({uuid:String(b.uuid||''),code:String(b.code||''),name:String(b.name||''),category:String(b.category||''),price:b.price!=null&&b.price!==''?String(b.price):'',notes:String(b.notes||'')}));
     if (netOn() && bundles.length) { try { localStorage.setItem(NET_BUNDLES, JSON.stringify({ at: Date.now(), bundles })); } catch (e) {} }
     // Reece products now come from CSV via server /reece-search endpoint — not the sheet
@@ -7204,6 +7211,7 @@ async function cqRefresh() {
   if (typeof tkStart === 'function') tkStart();
   if (typeof sgSchedule === 'function') sgSchedule();
   if (typeof bsApply === 'function') bsApply();
+  if (cqFeat && cqFeat.bundleSm8 && !bsLive && typeof dataLoaded !== 'undefined' && dataLoaded && typeof loadQuoteData === 'function') loadQuoteData();   // switch seen after the Sheet loaded
 }
 // shrink onto a white background (a see-through PNG mock-up would otherwise turn black), JPEG
 async function cqShrink(file, max, quality) {
@@ -7789,7 +7797,7 @@ function bbGp(f) {   // price and GP of the form, with major equipment set aside
 function bbRender() {
   const back = document.getElementById('bb-back'); if (!back || back.hidden) return;
   const tabs = [['list', 'Bundles'], ['build', bbForm && bbForm.editOf ? 'Edit' : 'Build'], ['ideas', 'Suggested']];
-  let h = '<div class="bb-top"><button type="button" class="bb-x" data-bb="close" aria-label="Close">✕</button><b>🧰 Bundle builder</b><span class="bb-tc">Test copy: nothing goes to ServiceM8</span></div>'
+  let h = '<div class="bb-top"><button type="button" class="bb-x" data-bb="close" aria-label="Close">✕</button><b>🧰 Bundle builder</b><span class="bb-tc">' + ((bbData && bbData.live) ? 'Live: a change goes to ServiceM8 when you tap Confirm' : 'Test copy: nothing goes to ServiceM8') + '</span></div>'
     + '<div class="bb-tabs">' + tabs.map(([k, t]) => '<button type="button" data-bbtab="' + k + '" class="' + (bbTab === k ? 'on' : '') + '">' + t + '</button>').join('') + '</div><div class="bb-body" id="bb-body">';
   if (bbTab === 'list') h += bbListHtml(); else if (bbTab === 'build') h += bbBuildHtml(); else h += bbIdeasHtml();
   back.innerHTML = h + '</div>';
@@ -7887,23 +7895,23 @@ async function bbPublish() {
     + (w.kind === 'update' ? '<table class="bb-tbl"><tr><th></th><th>Now</th><th>New</th></tr>' + (w.changes.length ? w.changes.map(c => '<tr><td>' + escHtml(c.what) + '</td><td>' + escHtml(c.old == null ? '—' : String(c.old)) + '</td><td>' + escHtml(c.new == null ? '— (removed)' : String(c.new)) + '</td></tr>').join('') : '<tr><td colspan="3">No changes.</td></tr>') + '</table>'
       : '<div class="rp-small">New ServiceM8 bundle ' + escHtml(f.code) + ' “' + escHtml(f.name) + '” with:</div><ul>' + sm.partsReadable.map(x => '<li>' + escHtml(x) + '</li>').join('') + '</ul>')
     + (sm.missing.length ? '<div class="cq-warn">Not added as a ServiceM8 part: ' + sm.missing.map(m => escHtml((m.code ? m.code + ' ' : '') + m.name + ' (' + m.why + ')')).join('; ') + '</div>' : '')
-    + '<div class="rp-small">Bundle Sheet row: ' + escHtml(w.sheetRow.code + ' · ' + w.sheetRow.name + ' · ' + bbMoney(w.sheetRow.price) + ' · ' + w.sheetRow.category) + '</div>'
+    + (j.live ? '<div class="rp-small">Price in the app: ' + escHtml(bbMoney(w.sheetRow.price)) + ' · ' + escHtml(w.sheetRow.category) + '</div>' : '<div class="rp-small">Bundle Sheet row: ' + escHtml(w.sheetRow.code + ' · ' + w.sheetRow.name + ' · ' + bbMoney(w.sheetRow.price) + ' · ' + w.sheetRow.category) + '</div>')
     + '<div class="rp-small">A backup of ' + (w.kind === 'update' ? 'this bundle' : 'the bundles') + ' is taken first, and Undo puts it back. Only future quotes are affected.</div>'
-    + '<button type="button" class="bb-b bb-go" data-bb="confirm">Confirm (test copy only)</button></div>';
+    + '<button type="button" class="bb-b bb-go" data-bb="confirm">' + (j.live ? 'Confirm: ' + (w.kind === 'update' ? 'update' : 'publish') + ' in ServiceM8' : 'Confirm (test copy only)') + '</button></div>';
 }
 async function bbConfirm() {
   const f = bbForm, out = document.getElementById('bb-would');
   try { const j = await authFetch('/bundle-builder/drafts/' + f.id + '/publish', { method: 'POST', body: JSON.stringify({ confirm: true }) }); bbLast = j;
-    out.innerHTML = '<div class="bb-would ok"><b>✓ ' + (j.would.kind === 'update' ? 'Updated' : 'Published') + ' on the test copy.</b><div class="rp-small">' + escHtml(j.note) + ' Backup kept (' + j.backup.count + ' bundles).</div><button type="button" class="bb-b2" data-bbundo="' + j.eventId + '">Undo</button></div>';
+    out.innerHTML = '<div class="bb-would ok"><b>✓ ' + (j.would.kind === 'update' ? 'Updated' : 'Published') + (j.live ? ' in ServiceM8.' : ' on the test copy.') + '</b><div class="rp-small">' + escHtml(j.note) + ' Backup kept (' + j.backup.count + ' bundles).</div><button type="button" class="bb-b2" data-bbundo="' + j.eventId + '">Undo</button></div>';
     bbLoad(); } catch (e) { out.innerHTML = '<div class="cq-warn">' + escHtml(e.message) + '</div>'; }
 }
 async function bbState(key, on) {
   const b = bbData.bundles.find(x => x.key === key) || {};
-  if (!confirm((on ? 'Switch off ' : 'Switch on ') + (b.name || 'this bundle') + '?\n\nTest copy only: nothing is written to ServiceM8. A switched-off bundle is never deleted, and Undo puts it back.')) return;
-  try { const j = await authFetch('/bundle-builder/state', { method: 'POST', body: JSON.stringify({ key, active: !on, confirm: true }) }); showToast((on ? 'Switched off' : 'Switched on') + ' on the test copy (backup kept)'); bbLast = j; bbLoad(); } catch (e) { showToast(e.message); }
+  if (!confirm((on ? 'Switch off ' : 'Switch on ') + (b.name || 'this bundle') + '?\n\n' + ((bbData && bbData.live) ? 'This changes it in ServiceM8 (a backup is kept first). ' : 'Test copy only: nothing is written to ServiceM8. ') + 'A switched-off bundle is never deleted, and Undo puts it back.')) return;
+  try { const j = await authFetch('/bundle-builder/state', { method: 'POST', body: JSON.stringify({ key, active: !on, confirm: true }) }); showToast((on ? 'Switched off' : 'Switched on') + (j.live ? ' in ServiceM8 (backup kept)' : ' on the test copy (backup kept)')); bbLast = j; bbLoad(); } catch (e) { showToast(e.message); }
 }
 async function bbUndo(id) {
-  try { await authFetch('/bundle-builder/undo', { method: 'POST', body: JSON.stringify({ eventId: id }) }); showToast('Undone: the test copy is back as it was'); bbLoad(); const o = document.getElementById('bb-would'); if (o) o.innerHTML = '<div class="rp-small">Undone.</div>'; } catch (e) { showToast(e.message); }
+  try { await authFetch('/bundle-builder/undo', { method: 'POST', body: JSON.stringify({ eventId: id }) }); showToast((bbData && bbData.live) ? 'Undone: put back in ServiceM8' : 'Undone: the test copy is back as it was'); bbLoad(); const o = document.getElementById('bb-would'); if (o) o.innerHTML = '<div class="rp-small">Undone.</div>'; } catch (e) { showToast(e.message); }
 }
 function bbIdeasHtml() {
   if (!bbIdeas) { authFetch('/bundle-builder/ideas').then(j => { bbIdeas = j; bbRender(); }).catch(e => { bbIdeas = { error: e.message }; bbRender(); }); return '<div class="rp-small">Looking through past jobs…</div>'; }
