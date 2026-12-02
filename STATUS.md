@@ -153,7 +153,7 @@ Choices made without Matt (safe defaults — change any):
   - Undo: CLIENT_SUMMARY=off on the preview server, or revert the merge on preview-all.
 - Next (preview only): reports/queued-roles-bundles-kpis-reports.md (roles and access, including the "Show breakdown to the client" tick).
 
-## 2026-12-03: RELIABILITY fix READY (branch reliability in both repos; waiting for Matt's OK)
+## 2026-12-03: RELIABILITY fix LIVE (Matt's OK; server main e6d73e4, app main cc12d91, 2026-12-03a; live: one materials load, 170 MB, search <1.2 s)
 - Cause of "couldn't contact the server" 2 Dec 4:01 pm: live server out of memory (512 MB, Render oomKilled). Hourly product-search refresh downloads the whole ServiceM8 materials list with no guard; overlapping searches each started their own download.
 - Fix: server srv 6911031 (one shared download, search never waits, slim suggestions, /health warms). App f939a98 (2026-12-03a, logged-in only): retries for reads, connection dot, products/bundles saved on the phone, warm on open.
 - Tests: ipd-audit-scripts/reliability-server-test.js (old 12 downloads / new 1), reliability-app-test.js (iPhone 11/11, iPad 11/11). Undo: revert the merge on main in each repo.
