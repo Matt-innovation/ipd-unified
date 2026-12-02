@@ -578,6 +578,18 @@ body.dark .gq-hint{background:#064e3b;color:#d1fae5}
 .gq-warn{font-size:13px;color:#b45309;font-weight:700}
 .gq-edit{flex:none;min-height:44px;min-width:72px;border-radius:10px;border:1.5px solid #f97316;background:#fff7ed;color:#9a3412;font-family:inherit;font-size:15px;font-weight:800}
 .gq-sm8{display:block;width:100%;min-height:52px;margin-top:12px}
+.gq-pv-top{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-bottom:8px}
+.gq-pv-tag{display:inline-flex;align-items:center;min-height:36px;padding:0 12px;border-radius:18px;background:#111827;color:#fde68a;font-weight:800;font-size:15px}
+.gq-pv-seg{display:inline-flex;border:1.5px solid var(--border);border-radius:12px;overflow:hidden}
+.gq-pv-seg button{min-height:44px;padding:0 14px;border:0;background:var(--surface);color:var(--text);font-family:inherit;font-size:15px;font-weight:700}
+.gq-pv-seg button.on{background:#f97316;color:#fff}
+.gq-pv-msg{font-size:15px;color:var(--text-mid);margin:4px 0}
+.gq-pv-frame{display:block;width:100%;min-height:400px;border:2px dashed #f97316;border-radius:12px;background:#fff;margin-bottom:10px}
+.gq-sent{margin-top:12px;padding:12px;border-radius:12px;background:#ecfdf5;color:#065f46;font-size:15px;line-height:1.4}
+.gq-sent .gq-big{display:block;width:100%;margin:10px 0 6px}
+.sco-bown{display:flex;flex-direction:column;gap:4px;padding:6px 0 2px}
+.sco-bown label{display:flex;align-items:center;gap:10px;min-height:44px;font-size:16px;font-weight:700}
+.sco-bown input{width:24px;height:24px}
 body.pilot .gq-on #qs-steps{flex:1 1 0;min-height:0;padding-bottom:24px!important}
 @media (max-height:500px){.gq-bar{padding:2px 8px}.gq-step{min-height:44px;flex-direction:row;gap:6px}.gq-step:not(.on) .gq-t{display:none}.gq-step .gq-n{width:24px;height:24px}.gq-hint{padding:4px 14px;font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.gq-nav{padding:4px 10px calc(4px + env(safe-area-inset-bottom))}.gq-nav button{min-height:46px;font-size:17px}}
 .net-pill{display:none;align-items:center;gap:6px;min-height:32px;padding:0 10px;border-radius:16px;border:0;font:inherit;font-size:12px;font-weight:600;cursor:pointer;background:transparent;color:#cbd5e1}
@@ -4753,10 +4765,12 @@ function clientRows() {
   const P = typeof usCur === 'function' ? usCur() : null, rows = [], seen = new Set(), r2 = v => Math.round(v * 100) / 100;
   for (const i of quote) {
     if (P && i.id === 'uplift') continue;
-    const x0 = secOf(i), x = x0 && !(typeof scoPlainBundle === 'function' && scoPlainBundle(x0)) ? x0 : null;
+    const absorb = !!(typeof cqFeat !== 'undefined' && cqFeat && cqFeat.bundleAbsorb);   // BUNDLE_ABSORB
+    const own = absorb && i.type === 'bundle' && !!i.ownLine, x0 = own ? null : secOf(i);   // a bundle shown on its own is its own client line
+    const x = x0 && !(!absorb && typeof scoPlainBundle === 'function' && scoPlainBundle(x0)) ? x0 : null;   // switch off: as before
     if (x) {
       if (seen.has(x.id)) continue; seen.add(x.id);
-      const mem = quote.filter(y => y.sec === x.id);
+      const mem = quote.filter(y => y.sec === x.id && !(absorb && y.type === 'bundle' && y.ownLine));
       rows.push({ key: 'S:' + x.id, sec: x, items: mem, name: x.name || 'Labour and materials', desc: x.desc || '', qty: 1, priceInc: r2(mem.reduce((a, y) => a + qpP(P, y) * y.qty, 0)), optional: !!mem[0].optional, defaultOn: !!mem[0].defaultOn, breakdown: x.show ? mem.map(y => ({ name: y.name, qty: Number(y.qty), priceInc: r2(qpP(P, y)) })) : null });
     } else rows.push({ key: String(i.id), item: i, items: [i], name: i.name, qty: Number(i.qty), priceInc: P ? r2(qpP(P, i)) : Number(i.price), optional: !!i.optional, defaultOn: !!i.defaultOn });
   }
@@ -4919,7 +4933,8 @@ function scoRender() {
       if (body.hidden || body.dataset.v !== scoBodyKey(x)) { const a = document.activeElement, keep = a && body.contains(a) && a.dataset.scof ? a.dataset.scof : null; body.innerHTML = scoCardBody(x); body.dataset.v = scoBodyKey(x); body.hidden = false; if (keep) { const e = body.querySelector('[data-scof="' + keep + '"]'); if (e) e.focus(); } }
       const lines = body.querySelector('[data-scolines]'), mem = scoMem(x.id);
       lines.innerHTML = mem.length ? '' : '<div class="sco-empty">Nothing in this scope yet: tap ＋ Labour, ＋ Materials or ＋ Bundle.</div>';
-      for (const i of mem) { const row = document.querySelector('#quote-list .qline[data-id="' + CSS.escape(String(i.id)) + '"]'); if (row) lines.appendChild(row); }
+      for (const i of mem) { const row = document.querySelector('#quote-list .qline[data-id="' + CSS.escape(String(i.id)) + '"]'); if (!row) continue; lines.appendChild(row);
+        if (i.type === 'bundle' && cqFeat && cqFeat.bundleAbsorb) row.insertAdjacentHTML('beforeend', '<div class="sco-bown"><label><input type="checkbox" data-scoown="' + escHtml(String(i.id)) + '"' + (i.ownLine ? ' checked' : '') + '> Show this bundle on its own</label>' + (i.ownLine ? '<label><input type="checkbox" data-scoownopt="' + escHtml(String(i.id)) + '"' + (i.optional ? ' checked' : '') + '> Optional for the client</label>' : '<span class="eq-small">Its price is in this scope\'s price.</span>') + '</div>'); }
     } else { body.hidden = true; body.innerHTML = ''; delete body.dataset.v; }
   });
   document.querySelectorAll('#quote-list .qline').forEach(r => { const it = quote.find(i => String(i.id) === r.dataset.id); r.hidden = !!(it && it.sec && S.some(x => x.id === it.sec)); });
@@ -5044,6 +5059,13 @@ document.addEventListener('click', e => {
 });
 document.addEventListener('click', e => { if (e.target.closest && e.target.closest('#qs-gpchip')) { const d = document.getElementById('sco-gpd'); if (d) { d.open = true; setTimeout(() => d.scrollIntoView({ block: 'start' }), 50); } } });
 document.addEventListener('input', e => { const f = e.target.dataset && e.target.dataset.scof; if (!f || f === 'show') return; const c = e.target.closest('.sco-card'); if (c) scoSetField(c.dataset.sco, f, e.target.value); });
+document.addEventListener('change', e => {   // a bundle inside a scope: on its own for the client, and optional on its own
+  const d = e.target.dataset || {}; if (d.scoown === undefined && d.scoownopt === undefined) return;
+  const it = quote.find(i => String(i.id) === (d.scoown !== undefined ? d.scoown : d.scoownopt)); if (!it) return;
+  if (d.scoown !== undefined) { if (e.target.checked) { it.ownLine = true; } else { delete it.ownLine; const other = quote.find(y => y.sec === it.sec && y !== it); if (other && other.optional) { it.optional = true; if (other.defaultOn) it.defaultOn = true; else delete it.defaultOn; } else { delete it.optional; delete it.defaultOn; } } }
+  else { if (e.target.checked) { it.optional = true; delete it.defaultOn; } else { delete it.optional; delete it.defaultOn; } }
+  updateQuoteUI(); renderQuote(); if (typeof qdSave === 'function') qdSave();
+});
 document.addEventListener('change', e => { if (!(e.target.dataset && e.target.dataset.scof === 'show')) return; const c = e.target.closest('.sco-card'); if (c) scoSetField(c.dataset.sco, 'show', e.target.checked); });
 // ── GUIDED QUOTE: page by page (GUIDED_QUOTE=on with SCOPES=on, logged in; the default) ─────────────────────────────
 // The scopes screen, one page at a time: Job · Photos · Scopes · Price · Review · Send. A sticky step bar at the top (tap a
@@ -5051,7 +5073,8 @@ document.addEventListener('change', e => { if (!(e.target.dataset && e.target.da
 // extras. Every part is the same element as on the scopes screen (moved, not copied), so drafts, versions, sends, GP and
 // the reliability dot all keep working. "Show everything" (this phone) = the scopes screen; the old screen is its switch.
 const GQ_KEY = 'ipd_quote_view';   // 'all' = the scopes screen (everything on one page) on this phone
-const GQ_PAGES = [['job', 'Job'], ['photos', 'Photos'], ['scopes', 'Scopes'], ['price', 'Price'], ['review', 'Review'], ['send', 'Send']];
+let GQ_PAGES = [['job', 'Job'], ['photos', 'Photos'], ['scopes', 'Scopes'], ['price', 'Price'], ['review', 'Review'], ['send', 'Send']];
+let gqReturn = null;   // after jumping from the Preview to change something: back to the Preview
 function gqMode() { if (!scoMode() || !(cqFeat && cqFeat.guided)) return false; try { return localStorage.getItem(GQ_KEY) !== 'all'; } catch (e) { return true; } }
 let gqPage = 'job', gqSub = null;   // gqSub on the Scopes page: a scope id, or 'ask' (Add another scope?)
 const gqSeen = new Set();
@@ -5061,6 +5084,7 @@ function gqDone(p) {
   if (p === 'photos') return gqSeen.has('photos') || !!document.querySelector('#cq-list .cq-item');
   if (p === 'scopes') return S.length > 0 && S.every(x => scoMem(x.id).length > 0);
   if (p === 'send') { try { return !!localStorage.getItem('ipd_cq_last_' + job) && gqSeen.has('send'); } catch (e) { return false; } }
+  if (p === 'preview') return gqSeen.has('preview');
   return gqSeen.has(p);
 }
 function gqHint() {
@@ -5075,7 +5099,8 @@ function gqHint() {
       if (!scoPlainBundle(x) && !String(x.desc || '').trim()) return 'Tap ✨ Write with AI for the wording the client reads, then Done.';
       return 'Check it, then tap Done.';
     case 'price': return 'Check the total. Discount is only offered when the job is above the base rate.';
-    case 'review': return 'Check everything. Tap Edit beside anything to fix it.';
+    case 'review': return 'Check everything. Tap Edit beside anything to fix it.' + (gqHasPreview() ? ' Then Next: the Preview.' : '');
+    case 'preview': return 'Not sent yet: this is exactly what the client will see. Tap any part to change it, or Next to send.';
     case 'send': return 'Tap Send to client to make the link, then Preview it before you share it.';
   }
   return '';
@@ -5083,7 +5108,7 @@ function gqHint() {
 // what shows on each page (the same elements as the scopes screen)
 function gqShow() {
   const $ = id => document.getElementById(id), steps = $('qs-steps'); if (!steps) return;
-  const on = new Set({ job: ['qs-1', 'qs-3', 'gq-client', 'gq-more-job'], photos: ['qs-5', 'gq-more-photos'], scopes: ['sco-box', 'gq-more-scopes'], price: ['qs-8', 'gq-more-price'], review: ['gq-review', 'sw-card', 'gq-more-review'], send: ['qs-9', 'gq-more-send'] }[gqPage]);
+  const on = new Set({ preview: ['gq-preview'], job: ['qs-1', 'qs-3', 'gq-client', 'gq-more-job'], photos: ['qs-5', 'gq-more-photos'], scopes: ['sco-box', 'gq-more-scopes'], price: ['qs-8', 'gq-more-price'], review: ['gq-review', 'sw-card', 'gq-more-review'], send: ['qs-9', 'gq-more-send'] }[gqPage]);
   [...steps.children].forEach(n => { n.hidden = !on.has(n.id) || (n.id === 'sw-card' && !n.querySelector('.sw-risk')); });   // the safety card only when it has something to ask
   const scr = $('screen-quote'); scr.dataset.gqpage = gqPage; scr.dataset.gqsub = gqPage === 'scopes' ? (gqSub === 'ask' || !gqSub ? 'ask' : 'scope') : '';
 }
@@ -5093,7 +5118,7 @@ function gqRenderBar() {
   const h = document.getElementById('gq-hint'); if (h) h.textContent = gqHint();
   const i = GQ_PAGES.findIndex(([p]) => p === gqPage), back = document.getElementById('gq-back'), next = document.getElementById('gq-next');
   if (back) back.disabled = i === 0 && gqPage === 'job';
-  if (next) { next.hidden = gqPage === 'send'; next.textContent = gqPage === 'scopes' && gqSub && gqSub !== 'ask' ? 'Done ›' : gqPage === 'scopes' && gqSub === 'ask' ? 'No, go to Price ›' : 'Next ›'; }
+  if (next && gqReturn && gqPage !== gqReturn) { next.hidden = false; next.textContent = 'Back to Preview ›'; } else if (next) { next.hidden = gqPage === 'send'; next.textContent = gqPage === 'scopes' && gqSub && gqSub !== 'ask' ? 'Done ›' : gqPage === 'scopes' && gqSub === 'ask' ? 'No, go to Price ›' : 'Next ›'; }
 }
 function gqScopeTabs() {
   const t = document.getElementById('gq-scotabs'); if (!t) return;
@@ -5138,10 +5163,12 @@ function gqGo(p, sub) {
   if (p === 'scopes') { gqPickSub(); renderQuote(); } else gqRefresh();
   const st = document.getElementById('qs-steps'); if (st) st.scrollTop = 0;   // a new page starts at its top
   if (p === 'review') gqReview();
+  if (p === 'preview') { gqReturn = null; gqPreviewLoad(); }
   if (p === 'job' && typeof qnRender === 'function') qnRender();
 }
 function gqRefresh() { if (!document.getElementById('gq-bar')) return; gqRenderScopes(); gqShow(); gqRenderBar(); const c = document.getElementById('gq-client'); if (c) c.querySelector('.gq-cl-v').textContent = gqClientLine() || 'Comes from the ServiceM8 job when the job number is typed.'; if (gqPage === 'review') gqReview(); }
 function gqNext() {
+  if (gqReturn && gqPage !== gqReturn) { const r = gqReturn; gqReturn = null; return gqGo(r); }
   const i = GQ_PAGES.findIndex(([p]) => p === gqPage);
   if (gqPage === 'scopes' && gqSub && gqSub !== 'ask') return gqGo('scopes', 'ask');
   if (i < GQ_PAGES.length - 1) gqGo(GQ_PAGES[i + 1][0]);
@@ -5185,6 +5212,13 @@ function gqBuild() {
   // Price page: total, GP chip, Discount, deposit; More: stages, GP details
   const b8 = steps.querySelector('#qs-8 .qs-body'); if ($('qs-gpchip')) b8.insertBefore($('qs-gpchip'), b8.querySelector('#quote-totals') || b8.firstChild);
   gqMorePanel('price', [$('cq-stages'), $('sco-gpd')]);
+  // Preview page (QUOTE_PREVIEW): what the client will see, before anything is sent
+  if (gqHasPreview()) {
+    GQ_PAGES.splice(5, 0, ['preview', 'Preview']);
+    const pv = document.createElement('section'); pv.id = 'gq-preview'; pv.className = 'qs-step open gq-preview';
+    pv.innerHTML = '<div class="gq-pv-top"><span class="gq-pv-tag">🔒 Not sent yet</span><span id="gq-pv-view"></span></div><div class="gq-pv-msg" id="gq-pv-msg"></div><iframe id="gq-pv-frame" class="gq-pv-frame" title="What the client will see" src="quote.html?draft=1"></iframe><button type="button" class="gq-big ghost" data-gqgo="review">‹ Back to edit</button>';
+    steps.appendChild(pv);
+  }
   // Review page (built each time it opens); the safety card prompts here when it is needed
   const rv = document.createElement('section'); rv.id = 'gq-review'; rv.className = 'qs-step open'; steps.appendChild(rv);
   const swc = $('sw-card'); gqMorePanel('review', []).hidden = true; if (swc) steps.insertBefore(swc, rv.nextSibling);
@@ -5204,6 +5238,39 @@ function gqBuild() {
   gqPage = GQ_PAGES.some(([p]) => p === start) ? start : 'job';
   gqRefresh(); steps.scrollTop = 0;
 }
+function gqHasPreview() { return !!(cqFeat && cqFeat.preview && cqOn); }
+let gqPvData = null, gqPvReady = false, gqPvSeq = 0;
+function gqPvPost() { const f = document.getElementById('gq-pv-frame'); if (f && gqPvReady && gqPvData && f.contentWindow) f.contentWindow.postMessage({ type: 'ipd-preview-data', view: gqPvData }, location.origin); }
+async function gqPreviewLoad() {   // build the client quote exactly as Send would, on the server, without saving anything
+  const msg = document.getElementById('gq-pv-msg'), vw = document.getElementById('gq-pv-view'), seq = ++gqPvSeq;
+  if (vw) vw.innerHTML = bdOn() ? (bdCan() ? '<span class="gq-pv-seg"><button type="button" data-gqview="summary" class="' + (bdFull() ? '' : 'on') + '">Summary</button><button type="button" data-gqview="full" class="' + (bdFull() ? 'on' : '') + '">Full breakdown</button></span>' : '<span class="eq-small">View: Summary</span>') : '';
+  if (msg) msg.textContent = 'Making the preview…';
+  const built = await cqBody(); if (seq !== gqPvSeq) return;
+  if (!built) { if (msg) msg.textContent = 'Fix the message above, then the preview shows here.'; return; }
+  try {
+    const j = await authFetch('/client-quote/preview', { method: 'POST', body: JSON.stringify(built.body) }); if (seq !== gqPvSeq) return;
+    gqPvData = j.view; if (msg) msg.textContent = ''; gqPvPost(); gqRenderBar();
+  } catch (e) { if (msg) msg.textContent = 'The preview could not be made: ' + e.message; }
+}
+window.addEventListener('message', e => {
+  if (e.origin !== location.origin || !e.data || !document.getElementById('gq-bar')) return;
+  const d = e.data, f = document.getElementById('gq-pv-frame');
+  if (d.type === 'ipd-preview-ready') { gqPvReady = true; gqPvPost(); }
+  if (d.type === 'ipd-preview-h' && f) f.style.height = Math.max(400, Math.min(20000, Number(d.h) || 0)) + 'px';
+  if (d.type === 'ipd-preview-back') gqGo('review');
+  if (d.type === 'ipd-preview-jump') {   // tap a part of the preview: the page where it is changed, then Back to Preview
+    let to = d.to, sub;
+    if (to === 'line') { const r = clientViewRows()[d.line]; const sec = r && (r.sec ? r.sec.id : r.item && r.item.sec); if (sec) { to = 'scopes'; sub = sec; } else to = r && r.item && r.item.id === 'discount' ? 'price' : 'scopes'; }
+    gqGo(to, sub); gqReturn = 'preview'; gqRenderBar();
+  }
+});
+document.addEventListener('click', e => {
+  const v = e.target.closest && e.target.closest('[data-gqview]'); if (!v || !document.getElementById('gq-bar')) return;
+  if (!bdCan()) return; const h = document.getElementById('q-full-bd'); if (!h) return;
+  h.value = v.dataset.gqview === 'full' ? '1' : ''; h.dispatchEvent(new Event('input', { bubbles: true })); if (typeof cqSendSum === 'function') cqSendSum(); gqPreviewLoad();
+  const r = e.target.closest('[data-gqresend]'); if (r) gqGo('review');
+});
+document.addEventListener('click', e => { if (e.target.closest && e.target.closest('[data-gqresend]') && document.getElementById('gq-bar')) gqGo('review'); });
 function gqAllBtn() {   // on the scopes screen, when guided is available: back to page by page
   const box = document.getElementById('sco-box'); if (!box || document.getElementById('gq-try') || !(cqFeat && cqFeat.guided)) return;
   box.insertAdjacentHTML('afterbegin', '<button type="button" class="sco-switch" id="gq-try" data-gqguided>Page by page (guided)</button>');
@@ -5229,7 +5296,7 @@ document.addEventListener('change', e => {
   if (e.target.id === 'gq-editlines') document.getElementById('screen-quote').classList.toggle('gq-lines', e.target.checked);
   if (e.target.id === 'gq-showbd') { const c = document.querySelector('.sco-card[data-sco="' + CSS.escape(gqSub || '') + '"] [data-scof="show"]'); if (c) { c.checked = e.target.checked; c.dispatchEvent(new Event('change', { bubbles: true })); } }
   if (e.target.dataset && e.target.dataset.gqopt !== undefined) {   // the scope's "Optional for the client" tick
-    const mem = scoMem(gqSub); if (!mem.length) return;
+    const mem = scoMem(gqSub).filter(x => !(cqFeat && cqFeat.bundleAbsorb && x.type === 'bundle' && x.ownLine)); if (!mem.length) return;
     mem.forEach(x => { if (e.target.checked) { x.optional = true; delete x.defaultOn; } else { delete x.optional; delete x.defaultOn; } });
     if (!(cqFeat && cqFeat.bundleOptions) && quote.filter(i => i.id !== 'discount' && !(i.id === 'uplift' && typeof usCur === 'function' && usCur())).every(i => i.optional)) { mem.forEach(x => { delete x.optional; }); e.target.checked = false; showToast('At least one scope must be required'); }
     updateQuoteUI(); renderQuote(); if (typeof qdSave === 'function') qdSave();
@@ -6781,7 +6848,7 @@ function opDecorate(list) {
   if (!(CURRENT_USER && PILOT_UI && cqFeat && cqFeat.options)) return;
   list.querySelectorAll('.qline[data-id]').forEach(row => {
     const it = quote.find(i => String(i.id) === row.dataset.id); if (!it || it.id === 'discount') return;
-    if ((it.id === 'uplift' && typeof usCur === 'function' && usCur()) || (typeof secOf === 'function' && secOf(it))) return;
+    if ((it.id === 'uplift' && typeof usCur === 'function' && usCur()) || (typeof secOf === 'function' && secOf(it) && !(cqFeat && cqFeat.bundleAbsorb && it.type === 'bundle' && it.ownLine))) return;
     const front = row.querySelector('.quote-item'); if (!front || front.querySelector('.op-btn')) return;
     const b = document.createElement('button'); b.type = 'button'; b.className = 'op-btn' + (it.optional ? ' on' : ''); b.dataset.opt = it.id; b.textContent = OP_LABEL(it);
     front.appendChild(b);
@@ -6860,7 +6927,7 @@ document.addEventListener('input', e => {
 // ── REPORT A PROBLEM ─────────────────────────────────────────────────────────
 // Logged-in staff only. Their words plus what the app knows (screen, version, phone, recent errors and — if
 // ticked — the job number and quote lines). Saved on our server and emailed to Matt. Never to ServiceM8.
-const APP_VERSION = '2026-12-04a pilot';   // bump on every release: logged-in phones see the change and refresh (nvCheck)
+const APP_VERSION = '2026-12-04b pilot';   // bump on every release: logged-in phones see the change and refresh (nvCheck)
 const RP_ERRORS = [];
 window.addEventListener('error', e => { RP_ERRORS.push(new Date().toISOString().slice(11, 19) + ' ' + String(e.message || 'error').slice(0, 200) + (e.filename ? ' @' + String(e.filename).split('/').pop() + ':' + e.lineno : '')); if (RP_ERRORS.length > 20) RP_ERRORS.shift(); });
 window.addEventListener('unhandledrejection', e => { RP_ERRORS.push(new Date().toISOString().slice(11, 19) + ' ' + String((e.reason && e.reason.message) || e.reason || 'rejected').slice(0, 200)); if (RP_ERRORS.length > 20) RP_ERRORS.shift(); });
@@ -7203,8 +7270,10 @@ async function cqFromJob() {
     : '<div class="qt-inv-hint" style="grid-column:1/-1">No photos on this job yet (Notes &amp; photos tab).</div>';
 }
 
-async function cqSend() {
-  const job = cqJob(), out = document.getElementById('cq-result');
+// What Send to client sends, built in ONE place: the Preview (QUOTE_PREVIEW) shows exactly this, and saves nothing.
+// Answers null (after a message) when something must be fixed first.
+async function cqBody() {
+  const job = cqJob();
   if (!/^\d{1,8}$/.test(job)) return showToast('Enter the job number first');
   if (!quote.length) return showToast('The quote has no lines yet');
   const bad = quote.filter(i => !Number.isFinite(Number(i.price)) || !Number.isFinite(Number(i.qty)));
@@ -7222,12 +7291,17 @@ async function cqSend() {
   const st = stGet(job);
   let stages;
   if (cqFeat.stages && st.on) { const chk = stCheck(st); if (chk.problem) { stRender(); return showToast(chk.problem); } stages = st.stages.map(x => ({ name: x.name.trim(), amountInc: Math.round(Number(x.amount) * 100) / 100 })); }
+  const invoiceDescription = typeof scoMode === 'function' && scoMode() && secGet().length ? '' : typeof scOn === 'function' && scOn() ? (scFor('quote') || '') : (document.getElementById('q-invoice-desc')?.value || '').trim();
+  const ladder = typeof ldForSend === 'function' ? ldForSend() : null;
+  return { job, client, body: { jobNumber: job, invoiceDescription, images, ...(ladder ? { ladder } : {}), ...(client ? { client } : {}), ...(stages ? { stages } : {}), ...(swOn() ? { swms: swSummary() } : {}), ...(bdOn() ? { view: bdFull() ? 'full' : 'summary' } : {}),
+      lines: clientViewRows().map(r => !r.item ? { name: r.name, ...(r.summary ? { summary: true } : {}), ...(r.desc ? { desc: r.desc } : {}), qty: 1, priceInc: r.priceInc, ...(cqFeat.options && r.optional ? { optional: true, defaultOn: !!r.defaultOn } : {}), ...(r.breakdown ? { breakdown: r.breakdown } : {}) } : (i => ({ name: (cqFeat.bundleLinks && i.type === 'bundle' && bundleCosts && bundleCosts[i.id] && bundleCosts[i.id].desc) || i.name, qty: Number(i.qty), priceInc: r.priceInc, ...(cqFeat.bundleOptions && i.id === 'discount' && quoteDiscountPct > 0 ? { discountPct: quoteDiscountPct } : {}), ...(cqFeat.options && i.optional ? { optional: true, defaultOn: !!i.defaultOn } : {}), ...(cqFeat.productLinks && (i.links || []).length ? { links: i.links.map(k => k.source === 'kc' ? { id: k.id } : { url: k.url, title: k.title, type: k.type }) } : {}) }))(r.item)) } };
+}
+async function cqSend() {
+  const out = document.getElementById('cq-result'), built = await cqBody(); if (!built) return;
+  const { job, client } = built;
   const btn = document.getElementById('cq-send'); btn.disabled = true; btn.textContent = 'Making the link…';
   try {
-    const invoiceDescription = typeof scoMode === 'function' && scoMode() && secGet().length ? '' : typeof scOn === 'function' && scOn() ? (scFor('quote') || '') : (document.getElementById('q-invoice-desc')?.value || '').trim();
-    const ladder = typeof ldForSend === 'function' ? ldForSend() : null;
-    const j = await authFetch('/client-quote', { method: 'POST', body: JSON.stringify({ jobNumber: job, invoiceDescription, images, ...(ladder ? { ladder } : {}), ...(client ? { client } : {}), ...(stages ? { stages } : {}), ...(swOn() ? { swms: swSummary() } : {}), ...(bdOn() ? { view: bdFull() ? 'full' : 'summary' } : {}),
-      lines: clientViewRows().map(r => !r.item ? { name: r.name, ...(r.summary ? { summary: true } : {}), ...(r.desc ? { desc: r.desc } : {}), qty: 1, priceInc: r.priceInc, ...(cqFeat.options && r.optional ? { optional: true, defaultOn: !!r.defaultOn } : {}), ...(r.breakdown ? { breakdown: r.breakdown } : {}) } : (i => ({ name: (cqFeat.bundleLinks && i.type === 'bundle' && bundleCosts && bundleCosts[i.id] && bundleCosts[i.id].desc) || i.name, qty: Number(i.qty), priceInc: r.priceInc, ...(cqFeat.bundleOptions && i.id === 'discount' && quoteDiscountPct > 0 ? { discountPct: quoteDiscountPct } : {}), ...(cqFeat.options && i.optional ? { optional: true, defaultOn: !!i.defaultOn } : {}), ...(cqFeat.productLinks && (i.links || []).length ? { links: i.links.map(k => k.source === 'kc' ? { id: k.id } : { url: k.url, title: k.title, type: k.type }) } : {}) }))(r.item)) }) });
+    const j = await authFetch('/client-quote', { method: 'POST', body: JSON.stringify(built.body) });
     const preview = j.link.replace('/quote.html#', '/quote.html?staff=1#');
     try { localStorage.setItem('ipd_cq_last_' + job, JSON.stringify({ link: j.link, expiresAt: j.expiresAt, at: Date.now() })); } catch (e) {}
     if (typeof sgLearn === 'function') sgLearn('link');
@@ -7241,6 +7315,7 @@ async function cqSend() {
     showToast('✅ Client quote link made');
     if (typeof qdMark === 'function') qdMark('linkAt');
     if (typeof vrAfterSend === 'function') vrAfterSend('link', j.id);
+    if (document.getElementById('gq-bar')) out.insertAdjacentHTML('beforeend', '<div class="gq-sent"><b>Sent.</b> The client\'s link shows this version of the quote. Need a change? <button type="button" class="gq-big alt" data-gqresend>✏️ Edit and resend</button><div class="eq-small">Edit and resend makes a NEW link and a new saved version. The old link keeps showing this version, so send the client the new link.</div></div>');
   } catch (e) { out.innerHTML = '<div class="cq-result" style="background:rgba(220,38,38,.08);border-color:rgba(220,38,38,.3)">❌ ' + escHtml(e.message) + '</div>'; }
   btn.disabled = false; btn.textContent = '🔗 Send to client';
 }
@@ -9405,6 +9480,7 @@ function trPracticeOn() { const k = trPracticeKey(); if (!k || !PILOT_UI) return
       if (path === '/invoice-text') return reply({ ok: true, practice: true, message: 'Practice only, nothing was written. On a real job this replaces the invoice description in ServiceM8 (the old text is archived).' });
       if (path === '/send-order') { setTimeout(() => trAuto('order'), 0); return reply({ success: true, practice: true, message: 'PRACTICE: nothing was sent. On a real day the order goes to ServiceM8 for the office.' }); }
       if (path && (/^\/quote-versions\//.test(path) || path === '/ai-feedback')) return reply({ ok: true, practice: true });
+      if (path === '/client-quote/preview') { try { const b = JSON.parse(init.body); b.practice = true; b.jobNumber = '7600'; init = { ...init, body: JSON.stringify(b) }; } catch (e) {} return realFetch(input, init); }
       if (path === '/client-quote') { try { const b = JSON.parse(init.body); b.practice = true; b.jobNumber = '7600'; init = { ...init, body: JSON.stringify(b) }; } catch (e) {}
         return realFetch(input, init).then(r => { if (r.ok) setTimeout(() => trAuto('link'), 0); return r; }); }
       if ((path !== null && !ALLOW.some(rx => rx.test(path))) || (path === null && /script\.google\.com/.test(url)))
