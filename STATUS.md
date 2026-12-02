@@ -153,6 +153,11 @@ Choices made without Matt (safe defaults — change any):
   - Undo: CLIENT_SUMMARY=off on the preview server, or revert the merge on preview-all.
 - Next (preview only): reports/queued-roles-bundles-kpis-reports.md (roles and access, including the "Show breakdown to the client" tick).
 
+## 2026-12-02: LIVE demo test passed (iPhone 26/26, iPad 26/26)
+- Logged in as Matt on live, job 7600, practice off; whole demo path incl. client sign. Recordings and list: ipd-audit-scripts/reports/live-demo-02dec/ and demo-ready-02dec.md.
+- Left on live: 2 Accepted emails to info@, 5 test photos in job 7600 diary, 6 job 7600 client links, 3 Done "Demo test" tasks. Nothing sent to ServiceM8 as a quote.
+- Still to check on a real device: Home Screen icon, Tasks push (iOS 16.4+, from the icon).
+
 ## 2026-12-02: client summary view LIVE (Matt's OK 2 Dec)
 - Merged preview-all into main (server 029b608, app efa3db0, APP_VERSION 2026-12-01a). CLIENT_SUMMARY=on on the live server (added to tools/set-live-switches.js). Logged-in users only; shared PIN app unchanged.
 - Full breakdown tick: owners only until the per-person access ticks (queued roles build).
