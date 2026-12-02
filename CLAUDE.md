@@ -24,6 +24,7 @@ The IPD app (Innovation Plumbing + Design, Brisbane): a single `index.html` web 
 8. Easiest, simplest, quickest way for every step, with the least involvement from Matt. He has put months into this and wants to see the end of the project soon.
    - Prefer solutions that need no accounts, keys, sign-ins or clicks from Matt. Do the work yourself.
    - Only ask him for the approvals the rules require (rule 3).
+9. Never ask Matt to close Chrome or other programs (he needs Chrome for the business, and it runs his scheduled Facebook posts). Only if the PC is genuinely short of memory, say so first, with the numbers. Heavy jobs (videos, big price runs) run overnight at low priority as Windows scheduled tasks, never competing with Chrome in the day.
 
 ## How things fit together
 
