@@ -464,6 +464,73 @@ body.pilot .qs-step{line-height:1.45}
 body.pilot #screen-quote button,body.pilot #screen-quote [role=button],body.pilot #screen-quote select,body.pilot .qs-chip-gp{min-height:44px}
 body.pilot .qs-step .eq-small,body.pilot .qs-step .qs-note,body.pilot .qs-step small{font-size:13px}
 .nv-upd{position:fixed;left:50%;top:calc(10px + env(safe-area-inset-top));transform:translateX(-50%);z-index:10000;background:#111;color:#fff;font-weight:700;font-size:14px;padding:8px 16px;border-radius:20px;box-shadow:0 4px 14px rgba(0,0,0,.35)}
+/* SCOPES screen */
+.sco-on #qs-nav{display:none}
+.sco-on #qs-8 .qhint{display:none}
+.sco-on .qs-step > .qs-hd{display:none}
+.sco-on .qs-step .qs-body{display:block!important}
+.sco-on .qs-step{padding:12px}
+.sco-on #qs-6,.sco-on #qs-7{display:none}
+.sco-on #qs-1{order:1}.sco-on #qs-2{order:2}.sco-on #qs-3{order:3}.sco-on #sco-box{order:4}.sco-on #qs-8{order:5}.sco-on #qs-5{order:6}.sco-on #qs-9{order:7}.sco-on #qs-4{order:8}
+.sco-card input,.sco-card textarea,.sco-card button,.sco-box button,.sco-sheet button,.sco-undo button,.sco-switch,#sco-gpd summary{font-family:inherit}
+.sco-h{font-size:18px;font-weight:800;margin:0 0 10px;color:var(--text)}
+.sco-next{background:#ecfdf5;color:#065f46;border-radius:12px;padding:10px 12px;font-size:16px;line-height:1.35;margin-bottom:10px}
+body.dark .sco-next{background:#064e3b;color:#d1fae5}
+.sco-emptymsg{font-size:15px;color:var(--text-mid);margin-bottom:10px}
+.sco-card{border:2px solid var(--border);border-radius:14px;margin-bottom:10px;background:var(--surface);overflow:hidden}
+.sco-card.open{border-color:#f97316}
+.sco-hd{display:flex;align-items:center;gap:10px;width:100%;min-height:60px;padding:10px 12px;border:0;background:transparent;color:var(--text);font:inherit;text-align:left;cursor:pointer}
+.sco-chev{font-size:16px;transition:transform .15s}.sco-card.open .sco-chev{transform:rotate(90deg)}
+.sco-tt{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}
+.sco-name{font-size:17px;font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.sco-meta{font-size:13px;color:var(--text-mid)}
+.sco-optb{color:#b45309}.sco-gp.ok{color:#15803d;font-weight:700}.sco-gp.low{color:#b91c1c;font-weight:700}
+.sco-price{font-size:18px;font-weight:800;white-space:nowrap}
+.sco-body{padding:4px 12px 12px;border-top:1px solid var(--border)}
+.sco-l{display:block;font-size:14px;font-weight:700;margin:12px 0 4px;color:var(--text)}
+.sco-in{display:block;width:100%;box-sizing:border-box;margin-top:6px;min-height:48px;padding:10px 12px;font-size:17px;border:1.5px solid var(--border);border-radius:10px;background:var(--surface);color:var(--text)}
+.sco-ta{min-height:110px;line-height:1.4}
+.sco-chips{display:flex;flex-wrap:wrap;gap:8px;margin:8px 0}
+.sco-chip{min-height:40px;padding:6px 12px;border-radius:20px;border:1.5px solid var(--border);background:var(--surface);color:var(--text);font-size:14px}
+.sco-sug{margin:6px 0;font-size:14px}
+.sco-ai{display:block;width:100%;min-height:52px;margin:10px 0 4px;border-radius:12px;border:0;background:#4f46e5;color:#fff;font-size:17px;font-weight:700}
+.sco-ainote{font-size:14px;color:var(--text-mid)}
+.sco-lines{margin:12px 0 6px}
+.sco-lines .qline{margin-bottom:8px;display:flex;flex-direction:column-reverse;border-bottom:1px solid var(--border);padding-bottom:6px}
+.sco-lines .qline-actions{position:static!important;display:flex!important;justify-content:flex-end;gap:8px;padding:6px 0 0;background:transparent!important;width:auto!important}
+.sco-lines .qline-actions button{min-height:44px;min-width:80px;font-size:15px;border-radius:10px}
+#sco-gpd{margin:10px 0}#sco-gpd summary{min-height:48px;display:flex;align-items:center;font-size:16px;font-weight:700;cursor:pointer;color:var(--text)}
+.sco-lines .qline-front{transform:none!important}
+.sco-lines .qline:has(.qline-front [data-edit]) .qline-actions{display:none!important}
+.sco-lines .type-badge.s{display:none}
+.sco-empty{font-size:15px;color:var(--text-mid);padding:6px 0}
+.sco-adds{display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px;margin:10px 0}
+.sco-add{min-height:56px;border-radius:12px;border:2px solid #f97316;background:#fff7ed;color:#9a3412;font-size:16px;font-weight:800}
+body.dark .sco-add{background:#431407;color:#fed7aa}
+.sco-opt{display:block;width:100%;min-height:48px;margin:6px 0;font-size:15px}
+.sco-show{font-size:15px;margin:8px 0}
+.sco-foot{display:flex;justify-content:space-between;gap:8px;margin-top:10px}
+.sco-rm,.sco-done{min-height:48px;padding:0 14px;border-radius:12px;font-size:15px;border:1.5px solid var(--border);background:var(--surface);color:var(--text)}
+.sco-rm{color:#b91c1c}
+.sco-big{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:6px}
+.sco-bigbtn{min-height:64px;border-radius:14px;border:0;background:#f97316;color:#fff;font-size:18px;font-weight:800}
+.sco-bigbtn.alt{background:#1e293b}
+.sco-switch{display:block;width:100%;min-height:44px;margin-top:14px;border:0;background:transparent;color:var(--text-mid);text-decoration:underline;font-size:14px}
+.sco-undo{position:fixed;left:12px;right:12px;bottom:calc(84px + env(safe-area-inset-bottom));z-index:60;display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px 14px;border-radius:12px;background:#111827;color:#fff;font-size:15px}
+.sco-undo[hidden]{display:none}
+.sco-undo button{min-height:44px;padding:0 16px;border-radius:10px;border:0;background:#f97316;color:#fff;font-weight:800;font-size:16px}
+.sco-sheet{position:fixed;left:0;right:0;bottom:0;top:12vh;z-index:70;background:var(--surface);border-radius:18px 18px 0 0;box-shadow:0 -8px 30px rgba(0,0,0,.35);display:flex;flex-direction:column}
+.sco-sheet[hidden]{display:none}
+.sco-sh-hd{display:flex;align-items:center;gap:10px;padding:12px 14px;border-bottom:1px solid var(--border)}
+.sco-sh-t{flex:1;font-size:17px;font-weight:800;color:var(--text)}
+.sco-sh-done{min-height:48px;padding:0 22px;border-radius:12px;border:0;background:#16a34a;color:#fff;font-size:17px;font-weight:800}
+.sco-sh-body{flex:1;overflow-y:auto;-webkit-overflow-scrolling:touch;padding:10px 12px calc(24px + env(safe-area-inset-bottom))}
+.sco-sh-body{position:relative}
+.sco-sh-body .qt-panel{display:block!important;position:static!important;inset:auto!important;height:auto!important;max-height:none!important;overflow:visible!important;transform:none!important}
+.sco-sheet.k-mats #qt-labour > :not(#mat-box){display:none}
+.sco-sheet.k-labour #mat-box{display:none}
+.sco-sh-body #sec-box{display:none}
+body.sco-sheet-open{overflow:hidden}
 .net-pill{display:none;align-items:center;gap:6px;min-height:32px;padding:0 10px;border-radius:16px;border:0;font:inherit;font-size:12px;font-weight:600;cursor:pointer;background:transparent;color:#cbd5e1}
 body.pilot .net-pill{display:inline-flex}
 .net-pill .net-dot{width:10px;height:10px;border-radius:50%;background:#22c55e;flex:none}
@@ -3227,7 +3294,7 @@ function renderQuotePilot() {
   const list = document.getElementById('quote-list');
   const totals = document.getElementById('quote-totals');
   renderGP();
-  if (!quote.length) { list.innerHTML='<div class="state-box"><span class="state-icon">📋</span><p>No items yet.<br>Add from Products, Bundles or Labour.</p></div>'; totals.style.display='none'; updateQuoteBar(); return; }
+  if (!quote.length) { list.innerHTML='<div class="state-box"><span class="state-icon">📋</span><p>No items yet.<br>Add from Products, Bundles or Labour.</p></div>'; totals.style.display='none'; updateQuoteBar(); if (typeof scoRender === 'function') scoRender(); return; }
   list.innerHTML = quote.map(item => {
     if (item.id === 'discount') return `<div class="qline" data-id="discount"><div class="qline-actions"><button class="qa-del" data-del="discount">Delete</button></div><div class="quote-item qline-front"><div class="qi-top"><div class="qi-name">${esc(item.name)}</div><div class="qi-line" style="color:var(--red)">−$${Math.abs(item.price).toFixed(2)}</div></div><div class="qi-bot"><div class="qi-meta">On the whole quote</div><span class="qi-btns"><button class="qi-btn del" data-del="discount">Delete</button></span></div></div></div>`;
     const P = typeof usCur === 'function' ? usCur() : null, fp = qpP(P, item), line = fp*item.qty, isB = item.type==='bundle', isUp = !!P && item.id === 'uplift', sh = P && !isUp ? usShare(item) : 0;
@@ -3247,6 +3314,7 @@ function renderQuotePilot() {
   if (typeof opPanelRender === 'function') opPanelRender();
   if (typeof secRender === 'function') secRender();
   if (typeof swRender === 'function') swRender();
+  if (typeof scoRender === 'function') scoRender();   // SCOPES: the scope cards (moves each scope's lines into its card)
 }
 
 function renderQuote() { return PILOT_UI ? renderQuotePilot() : renderQuoteClassic(); }
@@ -4267,7 +4335,7 @@ function qLabourRate(k) {
   return parseFloat(document.getElementById('rate-' + k)?.value) || d[k];
 }
 function qLabourAdd(hours) {
-  const k = qLabourKind, id = 'qlab_' + k, label = k === 'apprentice' ? 'Apprentice Labour' : 'Standard Labour';
+  const k = qLabourKind, sct = typeof scoTarget === 'function' ? scoTarget() : null, id = 'qlab_' + k + (sct ? '__' + sct : ''), label = k === 'apprentice' ? 'Apprentice Labour' : 'Standard Labour';
   const ex = quote.find(i => i.id === id);
   const h = Math.round(((ex ? ex.hours : 0) + hours) * 100) / 100;
   const price = h * qLabourRate(k) * (1 + labourSurcharge / 100) * (1 - labourDiscount / 100);
@@ -4335,7 +4403,7 @@ function qEditLine(id) {
   const it = quote.find(i => i.id === id); if (!it) return;
   if (it.kind === 'materials' && it.mat) return matLoad(it);
   const isHours = id.startsWith('qlab_');
-  const row = document.querySelector('#quote-list .qline[data-id="' + CSS.escape(id) + '"] .qline-front');
+  const rows = [...document.querySelectorAll('.qline[data-id="' + CSS.escape(id) + '"] .qline-front')], row = rows.find(r => r.offsetParent) || rows[0];
   row.innerHTML = '<div class="qedit"><div class="qrow-name">' + esc(it.name) + '</div><label class="qedit-row">' + (isHours ? 'Hours' : 'Quantity') +
     ' <input type="number" inputmode="decimal" min="0" step="' + (isHours ? '0.5' : '1') + '" value="' + (isHours ? it.hours : it.qty) + '"></label>' +
     '<div class="qedit-btns"><button class="qrow-add" data-save="' + esc(id) + '">Save</button><button class="qrow-add ghost" data-cancel="1">Cancel</button></div></div>';
@@ -4346,7 +4414,7 @@ function qSaveLine(id, v) {
   const it = quote.find(i => i.id === id); if (!it) return renderQuote();
   v = parseFloat(v);
   if (!(v > 0)) { chQty(id, -it.qty); return; }                       // 0 = remove
-  if (id.startsWith('qlab_')) { qLabourKind = id.slice(5); it.hours = 0; qLabourAdd(v); qLabourKind = 'standard'; renderQuote(); return; }
+  if (id.startsWith('qlab_')) { const m = /^qlab_([a-z]+)(?:__(.+))?$/.exec(id) || [, id.slice(5)], keepT = typeof scoT !== 'undefined' ? scoT : null; if (m[2] && typeof scoT !== 'undefined') scoT = m[2]; qLabourKind = m[1]; it.hours = 0; qLabourAdd(v); qLabourKind = 'standard'; if (typeof scoT !== 'undefined') scoT = keepT; renderQuote(); return; }
   chQty(id, Math.round(v) - it.qty);
 }
 
@@ -4630,13 +4698,13 @@ function secGet() { const v = (document.getElementById('q-sections') || {}).valu
 function secSet(v) { const h = document.getElementById('q-sections'); if (!h) return; h.value = JSON.stringify(v); h.dispatchEvent(new Event('input', { bubbles: true })); }
 function secName(id) { const x = secGet().find(y => y.id === id); return (x && x.name) || 'Labour and materials'; }
 function secOf(i) { return i && i.sec && secOn() ? secGet().find(x => x.id === i.sec) || null : null; }
-const secCanJoin = i => i.type !== 'bundle' && i.id !== 'uplift' && i.id !== 'discount';
+const secCanJoin = i => (i.type !== 'bundle' || !!(typeof cqFeat !== 'undefined' && cqFeat && cqFeat.scopes)) && i.id !== 'uplift' && i.id !== 'discount';
 // what the client sees: one row per line, or one per section (at its first line); final prices; no uplift line
 function clientRows() {
   const P = typeof usCur === 'function' ? usCur() : null, rows = [], seen = new Set(), r2 = v => Math.round(v * 100) / 100;
   for (const i of quote) {
     if (P && i.id === 'uplift') continue;
-    const x = secOf(i);
+    const x0 = secOf(i), x = x0 && !(typeof scoPlainBundle === 'function' && scoPlainBundle(x0)) ? x0 : null;
     if (x) {
       if (seen.has(x.id)) continue; seen.add(x.id);
       const mem = quote.filter(y => y.sec === x.id);
@@ -4670,7 +4738,7 @@ function bdHtml() {
   if (!bdOn()) return '';
   const full = bdFull(), can = bdCan();
   return '<div class="bd-box" id="bd-box"><div><b>View: ' + (full ? 'Full breakdown' : 'Summary') + '</b> · ' + (full ? 'every material and labour line with its price (the uplift is already inside the prices; no GP is shown)' : 'the Scope of Work and the total; products, hours and rates are not shown. Bundles, sections and options keep their own lines.') + '</div>'
-    + (!full && !((typeof scOn === 'function' && scOn() ? scFor('quote') : (document.getElementById('q-invoice-desc') || {}).value) || '').trim() ? '<div class="op-warn" id="bd-noscope">The Scope of Work is empty. In Summary view it is what the client reads, so write it first (step 4).</div>' : '')
+    + (!full && !(typeof scoMode === 'function' && scoMode() && secGet().length) && !((typeof scOn === 'function' && scOn() ? scFor('quote') : (document.getElementById('q-invoice-desc') || {}).value) || '').trim() ? '<div class="op-warn" id="bd-noscope">The Scope of Work is empty. In Summary view it is what the client reads, so write it first (step 4).</div>' : '')
     + '<label class="qs-same"><input type="checkbox" data-bd="full"' + (full ? ' checked' : '') + (can ? '' : ' disabled') + '> Show full breakdown to the client</label>'
     + (can ? '' : '<div class="eq-small">Only owners, or people given the "Show breakdown to the client" access, can turn this on.</div>')
     + '<div class="eq-small">Already sent? Change it and tap Send to client again: a new link and a new saved version. The old one is kept.</div></div>';
@@ -4682,9 +4750,250 @@ document.addEventListener('change', e => {
   h.value = e.target.checked ? '1' : ''; h.dispatchEvent(new Event('input', { bubbles: true }));
   cqSendSum();
 });
+// ── SCOPES: the quote is a list of scopes (SCOPES=on, logged in; the old 9-step screen is one switch away) ───────────
+// A scope is a labour-and-materials section (same storage: #q-sections and each line's .sec), so drafts, versions, GP,
+// the uplift inside the prices, Send to SM8 (every line, as now), optional lines and the client page all keep working.
+// The client sees one line per scope: its name, its wording (Scope of Work) and its price; never the materials and
+// labour unless "Show full breakdown to the client" (staff only) is on. A bundle added on its own is a scope that
+// fills itself in from the bundle (name, description, price) and goes to the client exactly as a bundle does today.
+// Layout: job, client and job type at the top; the scope cards; then total, GP, Discount, photos and Send.
+const SCO_KEY = 'ipd_quote_screen';   // 'old' = the old 9-step screen on this phone
+function scoAvail() { return !!(PILOT_UI && CURRENT_USER && typeof cqFeat !== 'undefined' && cqFeat && cqFeat.scopes && qsOn()); }
+function scoMode() { if (!scoAvail()) return false; try { return localStorage.getItem(SCO_KEY) !== 'old'; } catch (e) { return true; } }
+let scoT = null;                 // the scope the add sheet is filling ('new' = a bundle becomes its own scope)
+const scoOpen = new Set();       // scope cards that are open
+function scoTarget() { return scoMode() && scoT && scoT !== 'new' ? scoT : null; }
+const scoMem = id => quote.filter(i => i.sec === id);
+const scoMoney = v => '$' + (Math.round(v * 100) / 100).toLocaleString('en-AU', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+function scoBundleOf(i) { return i && i.type === 'bundle' ? (bundles || []).find(b => b.uuid === i.id || (b.code && b.code === i.code)) || null : null; }
+// a scope that is just one bundle, untouched: the client gets the bundle line exactly as before
+function scoPlainBundle(x) { if (!x || !x.fromBundle || x.edited) return false; const m = scoMem(x.id); return m.length === 1 && String(m[0].id) === String(x.fromBundle); }
+function scoNewId() { return 's' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5); }
+
+// Lines without a scope: into the scope being filled; a bundle added "as a scope" (or found on an old quote) becomes its
+// own scope; everything else from an old quote goes into one "Labour and materials" scope with the old Scope of Work.
+function scoAssign() {
+  if (!scoMode()) return false;
+  const S = secGet().slice(), free = quote.filter(i => secCanJoin(i) && !(i.sec && S.some(x => x.id === i.sec)));
+  if (!free.length) return false;
+  let conv = null; const was = S.length;
+  for (const i of free) {
+    if (scoT && scoT !== 'new' && S.some(x => x.id === scoT)) { i.sec = scoT; continue; }
+    if (i.type === 'bundle') {
+      const b = scoBundleOf(i), id = scoNewId();
+      S.push({ id, name: i.name, desc: b && b.notes ? String(b.notes).trim() : '', fromBundle: String(i.id) }); i.sec = id;
+      if (scoT === 'new') { scoOpen.clear(); scoOpen.add(id); }
+      continue;
+    }
+    if (!conv) {
+      conv = S.find(x => x.conv);
+      if (!conv) { const jd = ((document.getElementById('q-job-desc') || {}).value || '').trim(); conv = { id: scoNewId(), name: 'Labour and materials', desc: was ? '' : jd, conv: true }; S.push(conv); }
+    }
+    i.sec = conv.id;
+  }
+  if (!was && !conv && S[0]) {   // an old quote with only bundles: its typed Scope of Work goes into the first scope (never lost)
+    const jd = ((document.getElementById('q-job-desc') || {}).value || '').trim();
+    if (jd) { S[0].desc = jd; S[0].edited = true; }
+  }
+  secSet(S); if (typeof qdSave === 'function') qdSave();
+  return true;
+}
+// the Scope of Work for ServiceM8 and the invoice tools: every scope's name and wording, in order
+function scoJoined() { return secGet().map(x => { const d = String(x.desc || '').trim(), n = String(x.name || '').trim(); return n && d ? n + ': ' + d : n || d; }).filter(Boolean).join('\n\n'); }
+function scoSyncDesc() {
+  const jd = document.getElementById('q-job-desc'); if (!jd || !secGet().length) return;
+  const t = scoJoined(); if (jd.value !== t) { jd.value = t; jd.dispatchEvent(new Event('input', { bubbles: true })); }
+}
+// GP of one scope (staff only): same rules as the Job GP, major equipment set aside, unknown costs left out
+function scoGp(mem) {
+  const P = typeof usCur === 'function' ? usCur() : null, eq = typeof eqOn === 'function' && eqOn();
+  let sellEx = 0, cost = 0, unknown = 0;
+  for (const i of mem) {
+    let inc = qpP(P, i) * i.qty, c;
+    if (i.type === 'bundle') {
+      const bc = bundleCosts && bundleCosts[i.id]; if (!bc || bc.unresolved > 0 || !(bc.cost >= 0)) { unknown++; continue; }
+      c = bc.cost * i.qty;
+      if (eq && Array.isArray(bc.eq)) for (const p of bc.eq) { if (!(p.unit >= eqMin() - 1e-9) || (i.eqOff || []).includes(p.code)) continue; const pc = p.unit * p.qty * i.qty, pi = Math.min(inc, (p.retail > 0 ? p.retail : p.unit * 1.1) * p.qty * i.qty); inc -= pi; c -= pc; }
+    } else if (i.type === 'labour') c = (parseFloat(i.gpCost) || 0) * i.qty;
+    else { const u = parseFloat(i.cost) || 0; if (u <= 0) { unknown++; continue; } c = u * i.qty; }
+    if (eq && i.type !== 'bundle' && typeof eqIsSet === 'function' && eqIsSet(i)) continue;
+    sellEx += isGstFreeLine(i) ? inc : inc / 1.1; cost += c;
+  }
+  return sellEx > 0 ? { gp: (sellEx - cost) / sellEx, unknown } : null;
+}
+const SCO_NAMES = ['Replace hot water system', 'Replace toilet suite', 'Replace vanity and tapware', 'Clear blocked drain', 'Repair leak', 'Replace tapware', 'Bathroom rough-in and fit-off', 'Gas fit-off', 'Install water filter', 'Replace tempering valve'];
+function scoHint() {
+  const S = secGet(), job = ((document.getElementById('job-number-input') || {}).value || '').trim();
+  if (!job) return 'Type the job number at the top.';
+  if (!quoteJobType) return 'Pick the job type (Maintenance, Construction or Hot water).';
+  if (!S.length) return 'Tap ＋ Add scope (or ＋ Bundle as a scope) to start.';
+  const empty = S.find(x => !scoMem(x.id).length); if (empty) return 'Add labour, materials or a bundle to “' + (empty.name || 'the new scope') + '”.';
+  const noname = S.find(x => !String(x.name || '').trim()); if (noname) return 'Give each scope a name the client will read (tap a suggestion, or ✨ Write with AI).';
+  const nowords = S.find(x => !scoPlainBundle(x) && !String(x.desc || '').trim()); if (nowords) return 'Tap ✨ Write with AI on “' + nowords.name + '” for the wording the client reads.';
+  return 'Check the total, add photos, then tap Send to client.';
+}
+function scoCardHead(x) {
+  const mem = scoMem(x.id), P = typeof usCur === 'function' ? usCur() : null, tot = mem.reduce((a, i) => a + qpP(P, i) * i.qty, 0), g = scoGp(mem);
+  const fl = quoteJobType && GP_SETTINGS.targets[quoteJobType], opt = mem[0] && mem[0].optional;
+  return '<span class="sco-chev" aria-hidden="true">▸</span><span class="sco-tt"><span class="sco-name">' + escHtml(String(x.name || '').trim() || 'New scope (no name yet)') + '</span>'
+    + '<span class="sco-meta">' + mem.length + ' line' + (mem.length === 1 ? '' : 's') + (opt ? ' · <b class="sco-optb">Optional</b>' : '') + (g ? ' · <span class="sco-gp ' + (fl && g.gp < fl - 1e-9 ? 'low' : 'ok') + '">GP ' + Math.round(g.gp * 100) + '%</span>' : '') + '</span></span>'
+    + '<span class="sco-price">' + scoMoney(tot) + '</span>';
+}
+function scoCardBody(x) {
+  const plain = scoPlainBundle(x), key = plain ? String(x.fromBundle) : 'S:' + x.id, mem = scoMem(x.id);
+  const opt = mem[0] && mem[0].optional, optLab = !opt ? 'Required · tap to make it optional' : mem[0].defaultOn ? 'Optional · starts ticked for the client' : 'Optional · starts unticked for the client';
+  return '<label class="sco-l">Name the client reads<input class="sco-in" data-scof="name" maxlength="80" value="' + escHtml(x.name || '') + '" placeholder="e.g. Replace vanity and tapware" autocomplete="off"></label>'
+    + (String(x.name || '').trim() ? '' : '<div class="sco-chips">' + SCO_NAMES.map(n => '<button type="button" class="sco-chip" data-sconame="' + escHtml(n) + '">' + escHtml(n) + '</button>').join('') + '</div>')
+    + '<div class="sco-sug" data-scosug hidden></div>'
+    + '<label class="sco-l">Scope of Work (the client reads this)<textarea class="sco-in sco-ta" data-scof="desc" rows="4" maxlength="2000" placeholder="What this part of the job includes, e.g. Supply and install a new vanity, basin mixer and waste…">' + escHtml(x.desc || '') + '</textarea></label>'
+    + (typeof scAiOn === 'function' && scAiOn() ? '<button type="button" class="sco-ai" data-scoai>✨ Write with AI (wording and name)</button><div class="sco-ainote" data-scoainote></div>' : '')
+    + '<div class="sco-lines" data-scolines></div>'
+    + '<div class="sco-adds"><button type="button" class="sco-add" data-scoadd="labour">＋ Labour</button><button type="button" class="sco-add" data-scoadd="mats">＋ Materials</button><button type="button" class="sco-add" data-scoadd="bundles">＋ Bundle</button></div>'
+    + (mem.length ? '<button type="button" class="op-btn sco-opt' + (opt ? ' on' : '') + '" data-opt="' + escHtml(key) + '">' + optLab + '</button>' : '')
+    + '<label class="qs-same sco-show"><input type="checkbox" data-scof="show"' + (x.show ? ' checked' : '') + '> Show this scope\'s materials and labour to the client</label>'
+    + '<div class="sco-foot"><button type="button" class="sco-rm" data-scorm>🗑 Remove this scope</button><button type="button" class="sco-done" data-scoclose>Done ▴</button></div>';
+}
+function scoRender() {
+  const box = document.getElementById('sco-list'); if (!box || !scoMode()) return;
+  if (scoAssign()) return renderQuote();          // lines just placed: draw again (this runs at the end of that)
+  const S = secGet(), have = new Map([...box.querySelectorAll(':scope > .sco-card')].map(c => [c.dataset.sco, c]));
+  for (const [id, c] of have) if (!S.some(x => x.id === id)) c.remove();
+  S.forEach((x, n) => {
+    let c = have.get(x.id);
+    if (!c) { c = document.createElement('section'); c.className = 'sco-card'; c.dataset.sco = x.id; c.innerHTML = '<button type="button" class="sco-hd" data-scotog aria-expanded="false"></button><div class="sco-body" hidden></div>'; }
+    if (box.children[n] !== c) box.insertBefore(c, box.children[n] || null);
+    const open = scoOpen.has(x.id), hd = c.querySelector('.sco-hd'), body = c.querySelector('.sco-body');
+    hd.innerHTML = scoCardHead(x); hd.setAttribute('aria-expanded', open ? 'true' : 'false'); c.classList.toggle('open', open);
+    if (open) {
+      if (body.hidden || body.dataset.v !== scoBodyKey(x)) { const a = document.activeElement, keep = a && body.contains(a) && a.dataset.scof ? a.dataset.scof : null; body.innerHTML = scoCardBody(x); body.dataset.v = scoBodyKey(x); body.hidden = false; if (keep) { const e = body.querySelector('[data-scof="' + keep + '"]'); if (e) e.focus(); } }
+      const lines = body.querySelector('[data-scolines]'), mem = scoMem(x.id);
+      lines.innerHTML = mem.length ? '' : '<div class="sco-empty">Nothing in this scope yet: tap ＋ Labour, ＋ Materials or ＋ Bundle.</div>';
+      for (const i of mem) { const row = document.querySelector('#quote-list .qline[data-id="' + CSS.escape(String(i.id)) + '"]'); if (row) lines.appendChild(row); }
+    } else { body.hidden = true; body.innerHTML = ''; delete body.dataset.v; }
+  });
+  document.querySelectorAll('#quote-list .qline').forEach(r => { const it = quote.find(i => String(i.id) === r.dataset.id); r.hidden = !!(it && it.sec && S.some(x => x.id === it.sec)); });
+  const h = document.getElementById('sco-hint'); if (h) h.textContent = scoHint();
+  const e = document.getElementById('sco-empty'); if (e) e.hidden = S.length > 0;
+  scoSyncDesc();
+}
+function scoBodyKey(x) { const m = scoMem(x.id); return [m.length, m[0] && m[0].optional, m[0] && m[0].defaultOn, !!String(x.name || '').trim(), scoPlainBundle(x)].join('|'); }
+function scoSetField(id, f, v) {
+  const S = secGet().slice(), x = S.find(y => y.id === id); if (!x) return;
+  if (f === 'show') x.show = !!v; else { x[f] = v; if (x.fromBundle) x.edited = true; }
+  secSet(S); if (typeof qdSave === 'function') qdSave();
+  const c = document.querySelector('.sco-card[data-sco="' + CSS.escape(id) + '"] .sco-hd'); if (c) c.innerHTML = scoCardHead(x);
+  const h = document.getElementById('sco-hint'); if (h) h.textContent = scoHint();
+  scoSyncDesc();
+}
+// undo for removing a scope (and Clear quote has its own)
+let scoUndoSnap = null, scoUndoTimer = null;
+function scoUndoOffer(msg) {
+  let bar = document.getElementById('sco-undo'); if (!bar) { bar = document.createElement('div'); bar.id = 'sco-undo'; bar.className = 'sco-undo'; document.getElementById('screen-quote').appendChild(bar); }
+  bar.innerHTML = '<span>' + escHtml(msg) + '</span><button type="button" data-scoundo>Undo</button>'; bar.hidden = false;
+  clearTimeout(scoUndoTimer); scoUndoTimer = setTimeout(() => { bar.hidden = true; scoUndoSnap = null; }, 10000);
+}
+function scoSnap() { return { quote: JSON.parse(JSON.stringify(quote)), secs: JSON.parse(JSON.stringify(secGet())) }; }
+function scoRestore(s) { quote.length = 0; s.quote.forEach(i => quote.push(i)); secSet(s.secs); updateQuoteUI(); renderQuote(); if (typeof qdSave === 'function') qdSave(); }
+// the add sheet: the existing bundle, product and labour panels, shown over the page for one scope
+function scoSheet(kind, target) {
+  scoT = target; const sh = document.getElementById('sco-sheet'), body = sh.querySelector('.sco-sh-body');
+  const S = secGet(), x = S.find(y => y.id === target), $ = id => document.getElementById(id);
+  sh.className = 'sco-sheet k-' + kind; sh.hidden = false;
+  sh.querySelector('.sco-sh-t').textContent = target === 'new' ? 'Add a bundle as its own scope' : (kind === 'labour' ? 'Labour for: ' : kind === 'mats' ? 'Materials for: ' : 'Bundle for: ') + ((x && x.name) || 'this scope');
+  const parts = kind === 'labour' ? ['qt-labour'] : kind === 'mats' ? ['qt-products', 'qt-labour'] : ['qt-bundles'];
+  for (const id of parts) { const n = $(id); if (!n) continue; if (!n.dataset.scoHome) { const ph = document.createElement('div'); ph.id = 'sco-ph-' + id; ph.hidden = true; n.parentNode.insertBefore(ph, n); n.dataset.scoHome = ph.id; } body.appendChild(n); n.hidden = false; }
+  document.body.classList.add('sco-sheet-open');
+  if (kind === 'bundles' || target === 'new') renderQBundles(); if (kind === 'mats') renderQProducts(true); if (kind === 'labour') renderQLabour();
+}
+function scoSheetClose() {
+  const sh = document.getElementById('sco-sheet'); if (!sh || sh.hidden) return;
+  sh.querySelectorAll('.sco-sh-body > [data-sco-home]').forEach(n => { const ph = document.getElementById(n.dataset.scoHome); if (ph) ph.parentNode.insertBefore(n, ph); });
+  sh.hidden = true; document.body.classList.remove('sco-sheet-open');
+  const t = scoT; scoT = null; renderQuote();
+  if (t && t !== 'new') { const c = document.querySelector('.sco-card[data-sco="' + CSS.escape(t) + '"]'); if (c) c.scrollIntoView({ block: 'nearest' }); }
+}
+async function scoAi(id, btn) {
+  const x = secGet().find(y => y.id === id); if (!x) return;
+  const mem = scoMem(id), note = btn.parentNode.querySelector('[data-scoainote]');
+  const items = mem.filter(i => i.type === 'bundle' || i.type === 'reece').map(i => { const b = scoBundleOf(i); return { qty: Number(i.qty) || 1, name: String(i.name || '').replace(/\s+/g, ' ').trim(), desc: b && b.notes ? String(b.notes).replace(/\s+/g, ' ').trim() : '', bundle: i.type === 'bundle', bundleUuid: i.type === 'bundle' ? String(i.id) : '' }; });
+  const hours = mem.filter(i => i.type === 'labour').map(i => i.name).join(', ');
+  const context = [String(x.name || '').trim(), hours ? 'labour: ' + hours : '', mem.filter(i => i.kind === 'materials').map(i => i.name).join(', ')].filter(Boolean).join('; ');
+  if (!items.length && !context) { note.textContent = 'Add something to this scope first (or type its name).'; return; }
+  btn.disabled = true; btn.textContent = '✨ Writing…'; note.textContent = '';
+  try {
+    const j = await authFetch('/scope/write', { method: 'POST', body: JSON.stringify({ mode: 'scope', items, context, name: true }) });
+    const t = scAiClean(j.text); if (scRefusal(t, items.map(i => i.name + ' ' + i.desc).join(' ') + ' ' + context)) throw new Error('refusal');
+    scoSetField(id, 'desc', t);
+    const c = document.querySelector('.sco-card[data-sco="' + CSS.escape(id) + '"]'), ta = c && c.querySelector('[data-scof="desc"]'); if (ta) ta.value = t;
+    const nm = String(j.name || '').trim();
+    if (nm && !String(x.name || '').trim()) { scoSetField(id, 'name', nm); renderQuote(); }
+    else if (nm && nm !== x.name) { const s = c && c.querySelector('[data-scosug]'); if (s) { s.hidden = false; s.innerHTML = 'Suggested name: <button type="button" class="sco-chip" data-sconame="' + escHtml(nm) + '">' + escHtml(nm) + '</button>'; } }
+    note.textContent = 'Read it and change anything you like: the client reads this.';
+  } catch (e) { note.textContent = 'The AI could not write it just now. Type it in, or try again in a minute. Nothing was lost.'; }
+  btn.disabled = false; btn.textContent = '✨ Write with AI (wording and name)';
+}
+function scoBuild() {
+  if (!scoMode()) { scoOldBtn(); return; }
+  const $ = id => document.getElementById(id), scr = $('screen-quote'), steps = $('qs-steps'); if (!scr || !steps || $('sco-box')) return;
+  scr.classList.add('sco-on');
+  const head = (n, t) => { const b = steps.querySelector('#qs-' + n + ' .qs-body'); if (b && !b.querySelector(':scope > .sco-h')) b.insertAdjacentHTML('afterbegin', '<div class="sco-h">' + t + '</div>'); };
+  head(1, 'Job'); head(2, 'Client'); head(3, 'Job type'); head(8, 'Total'); head(5, 'Photos for the client'); head(9, 'Send'); head(4, 'More: invoice description and job notes');
+  const box = document.createElement('section'); box.id = 'sco-box'; box.className = 'qs-step open sco-box';
+  box.innerHTML = '<div class="sco-h">Scopes</div><div class="sco-next" role="status"><b>Next:</b> <span id="sco-hint"></span></div>'
+    + '<div class="sco-emptymsg" id="sco-empty">A quote is a list of scopes: each one is a part of the job the client reads as one line, with its name, wording and price.</div>'
+    + '<div id="sco-list"></div>'
+    + '<div class="sco-big"><button type="button" class="sco-bigbtn" data-scoaddscope>＋ Add scope</button><button type="button" class="sco-bigbtn alt" data-scoaddbundle>＋ Bundle as a scope</button></div>';
+  steps.insertBefore(box, $('qs-4'));
+  // step 7's other parts (job diary notes, SWMS, the Send to SM8 row) stay on the page: SWMS above Total, the rest in More / Send
+  const b7 = steps.querySelector('#qs-7 .qs-body'), b4 = steps.querySelector('#qs-4 .qs-body'), b9 = steps.querySelector('#qs-9 .qs-body'), b8 = steps.querySelector('#qs-8 .qs-body');
+  if ($('sw-card')) b8.insertBefore($('sw-card'), b8.children[1] || null);
+  const qa = b7.querySelector('.quote-actions'); if (qa) b9.appendChild(qa);
+  if ($('gp-panel')) { const d = document.createElement('details'); d.id = 'sco-gpd'; d.innerHTML = '<summary>GP details (staff only, the client never sees this)</summary>'; $('gp-panel').parentNode.insertBefore(d, $('gp-panel')); d.appendChild($('gp-panel')); const sub = d.previousElementSibling; if (sub && sub.classList.contains('qs-sub')) sub.hidden = true; }
+  [...b7.children].filter(n => n.id !== 'qt-labour').forEach(n => b4.appendChild(n));
+  const sh = document.createElement('div'); sh.id = 'sco-sheet'; sh.className = 'sco-sheet'; sh.hidden = true;
+  sh.innerHTML = '<div class="sco-sh-hd"><span class="sco-sh-t"></span><button type="button" class="sco-sh-done" data-scosheetdone>Done</button></div><div class="sco-sh-body"></div>';
+  scr.appendChild(sh);
+  b9.insertAdjacentHTML('beforeend', '<button type="button" class="sco-switch" data-scoold>Use the old 9-step screen on this phone</button>');
+  renderQuote(); scoRender();
+  steps.scrollTop = 0;
+}
+function scoOldBtn() {   // on the old screen, when scopes are available: a way back
+  const top = document.getElementById('qs-top'); if (!top || !scoAvail() || document.getElementById('sco-try')) return;
+  top.insertAdjacentHTML('beforeend', '<button type="button" class="qs-clear" id="sco-try" data-scoold="new">✨ New scopes screen</button>');
+}
+function scoSwitch(to) {
+  try { localStorage.setItem(SCO_KEY, to); } catch (e) {}
+  try { if (typeof qdSaveNow === 'function') qdSaveNow(); if (typeof placeSave === 'function') placeSave(); } catch (e) {}
+  location.reload();
+}
+document.addEventListener('click', e => {
+  const t = e.target; if (!t.closest) return;
+  const sw = t.closest('[data-scoold]'); if (sw) return scoSwitch(sw.dataset.scoold === 'new' ? 'scopes' : 'old');
+  if (!document.getElementById('sco-box')) return;
+  if (t.closest('[data-scoundo]')) { const s = scoUndoSnap; scoUndoSnap = null; document.getElementById('sco-undo').hidden = true; if (s) { scoRestore(s); showToast('Scope brought back'); } return; }
+  if (t.closest('[data-scosheetdone]')) return scoSheetClose();
+  if (t.closest('[data-scoaddscope]')) { const S = secGet().slice(), id = scoNewId(); S.push({ id, name: '', desc: '' }); secSet(S); scoOpen.clear(); scoOpen.add(id); renderQuote(); const c = document.querySelector('.sco-card[data-sco="' + id + '"]'); if (c) c.scrollIntoView({ block: 'start' }); return; }
+  if (t.closest('[data-scoaddbundle]')) return scoSheet('bundles', 'new');
+  const card = t.closest('.sco-card'); if (!card) return; const id = card.dataset.sco;
+  if (t.closest('[data-scotog]')) { if (scoOpen.has(id)) scoOpen.delete(id); else { scoOpen.clear(); scoOpen.add(id); } renderQuote(); const c = document.querySelector('.sco-card[data-sco="' + CSS.escape(id) + '"]'); if (c && scoOpen.has(id)) c.scrollIntoView({ block: 'nearest' }); return; }
+  if (t.closest('[data-scoclose]')) { scoOpen.delete(id); renderQuote(); const c = document.querySelector('.sco-card[data-sco="' + CSS.escape(id) + '"]'); if (c) c.scrollIntoView({ block: 'nearest' }); return; }
+  const add = t.closest('[data-scoadd]'); if (add) return scoSheet(add.dataset.scoadd, id);
+  const nm = t.closest('[data-sconame]'); if (nm) { scoSetField(id, 'name', nm.dataset.sconame); renderQuote(); return; }
+  const ai = t.closest('[data-scoai]'); if (ai) return scoAi(id, ai);
+  if (t.closest('[data-scorm]')) {
+    const x = secGet().find(y => y.id === id), n = scoMem(id).length;
+    scoUndoSnap = scoSnap();
+    for (let k = quote.length - 1; k >= 0; k--) if (quote[k].sec === id) quote.splice(k, 1);
+    secSet(secGet().filter(y => y.id !== id)); scoOpen.delete(id); updateQuoteUI(); renderQuote(); if (typeof qdSave === 'function') qdSave();
+    scoUndoOffer('Removed “' + ((x && x.name) || 'scope') + '”' + (n ? ' and its ' + n + ' line' + (n === 1 ? '' : 's') : ''));
+  }
+});
+document.addEventListener('click', e => { if (e.target.closest && e.target.closest('#qs-gpchip')) { const d = document.getElementById('sco-gpd'); if (d) { d.open = true; setTimeout(() => d.scrollIntoView({ block: 'start' }), 50); } } });
+document.addEventListener('input', e => { const f = e.target.dataset && e.target.dataset.scof; if (!f || f === 'show') return; const c = e.target.closest('.sco-card'); if (c) scoSetField(c.dataset.sco, f, e.target.value); });
+document.addEventListener('change', e => { if (!(e.target.dataset && e.target.dataset.scof === 'show')) return; const c = e.target.closest('.sco-card'); if (c) scoSetField(c.dataset.sco, 'show', e.target.checked); });
 function secRender() {
   const box = document.getElementById('sec-box'); if (!box) return;
-  if (!secOn()) { box.hidden = true; return; }
+  if (!secOn() || (typeof scoMode === 'function' && scoMode())) { box.hidden = true; return; }
   box.hidden = false;
   const S = secGet(), P = typeof usCur === 'function' ? usCur() : null, free = quote.filter(i => secCanJoin(i) && !secOf(i));
   const money = v => '$' + v.toLocaleString('en-AU', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
@@ -4986,7 +5295,7 @@ const netMsg = 'The server is not answering right now. Your quote is saved on th
         const opts = { ...(init || {}) }; if (read && !opts.signal) opts.signal = AbortSignal.timeout(20000);
         const r = await rawFetch(input, opts);
         if (read && (r.status >= 500 || r.status === 429) && a < tries - 1) { last = r; continue; }   // server restarting: try again
-        if (r.status < 500) netSet('ok'); else netSet('down');
+        if (r.status < 500 || !read) netSet('ok'); else netSet('down');   // a send the server answered (even with an error) is not a lost connection
         return r;
       } catch (e) {
         last = e;
@@ -6307,7 +6616,7 @@ document.addEventListener('input', e => {
 // ── REPORT A PROBLEM ─────────────────────────────────────────────────────────
 // Logged-in staff only. Their words plus what the app knows (screen, version, phone, recent errors and — if
 // ticked — the job number and quote lines). Saved on our server and emailed to Matt. Never to ServiceM8.
-const APP_VERSION = '2026-12-03a pilot';   // bump on every release: logged-in phones see the change and refresh (nvCheck)
+const APP_VERSION = '2026-12-03b pilot';   // bump on every release: logged-in phones see the change and refresh (nvCheck)
 const RP_ERRORS = [];
 window.addEventListener('error', e => { RP_ERRORS.push(new Date().toISOString().slice(11, 19) + ' ' + String(e.message || 'error').slice(0, 200) + (e.filename ? ' @' + String(e.filename).split('/').pop() + ':' + e.lineno : '')); if (RP_ERRORS.length > 20) RP_ERRORS.shift(); });
 window.addEventListener('unhandledrejection', e => { RP_ERRORS.push(new Date().toISOString().slice(11, 19) + ' ' + String((e.reason && e.reason.message) || e.reason || 'rejected').slice(0, 200)); if (RP_ERRORS.length > 20) RP_ERRORS.shift(); });
@@ -6671,7 +6980,7 @@ async function cqSend() {
   if (cqFeat.stages && st.on) { const chk = stCheck(st); if (chk.problem) { stRender(); return showToast(chk.problem); } stages = st.stages.map(x => ({ name: x.name.trim(), amountInc: Math.round(Number(x.amount) * 100) / 100 })); }
   const btn = document.getElementById('cq-send'); btn.disabled = true; btn.textContent = 'Making the link…';
   try {
-    const invoiceDescription = typeof scOn === 'function' && scOn() ? (scFor('quote') || '') : (document.getElementById('q-invoice-desc')?.value || '').trim();
+    const invoiceDescription = typeof scoMode === 'function' && scoMode() && secGet().length ? '' : typeof scOn === 'function' && scOn() ? (scFor('quote') || '') : (document.getElementById('q-invoice-desc')?.value || '').trim();
     const ladder = typeof ldForSend === 'function' ? ldForSend() : null;
     const j = await authFetch('/client-quote', { method: 'POST', body: JSON.stringify({ jobNumber: job, invoiceDescription, images, ...(ladder ? { ladder } : {}), ...(client ? { client } : {}), ...(stages ? { stages } : {}), ...(swOn() ? { swms: swSummary() } : {}), ...(bdOn() ? { view: bdFull() ? 'full' : 'summary' } : {}),
       lines: clientViewRows().map(r => !r.item ? { name: r.name, ...(r.summary ? { summary: true } : {}), ...(r.desc ? { desc: r.desc } : {}), qty: 1, priceInc: r.priceInc, ...(cqFeat.options && r.optional ? { optional: true, defaultOn: !!r.defaultOn } : {}), ...(r.breakdown ? { breakdown: r.breakdown } : {}) } : (i => ({ name: (cqFeat.bundleLinks && i.type === 'bundle' && bundleCosts && bundleCosts[i.id] && bundleCosts[i.id].desc) || i.name, qty: Number(i.qty), priceInc: r.priceInc, ...(cqFeat.bundleOptions && i.id === 'discount' && quoteDiscountPct > 0 ? { discountPct: quoteDiscountPct } : {}), ...(cqFeat.options && i.optional ? { optional: true, defaultOn: !!i.defaultOn } : {}), ...(cqFeat.productLinks && (i.links || []).length ? { links: i.links.map(k => k.source === 'kc' ? { id: k.id } : { url: k.url, title: k.title, type: k.type }) } : {}) }))(r.item)) }) });
@@ -8340,6 +8649,7 @@ function qsBuild() {
   renderQProducts(); renderQBundles(); renderQLabour(); qsRender();
   if (typeof qnRender === 'function') qnRender();   // the job's notes in step 7 (was only drawn by the old tab switch)
   qsOpen(qsFirstOpen(), true);
+  if (typeof scoBuild === 'function') scoBuild();   // SCOPES: one simple page instead of nine steps (or the button to try it)
 }
 let qsRaf = 0;
 // The live GP chip at the top of every step (staff only): headline Job GP and the quote total. Green at or above the
@@ -8359,6 +8669,10 @@ document.addEventListener('click', e => { if (e.target.closest && e.target.close
 document.addEventListener('change', e => { if (e.target && e.target.id === 'job-number-input' && document.getElementById('qs-steps') && typeof qnRender === 'function') qnRender(); });
 // One step open at a time: tap a bar (or a number in the step bar) to open it, tap again to shrink it.
 function qsOpen(n, quiet) {
+  if (typeof scoMode === 'function' && scoMode() && document.getElementById('sco-box')) {   // SCOPES: everything is on one page; just show that part
+    const sec = document.getElementById(n === 6 || n === 7 ? 'sco-box' : 'qs-' + n), st = document.getElementById('qs-steps');
+    if (sec && st && !quiet) st.scrollTop = sec.offsetTop - 4; return;
+  }
   const anchorBar = quiet === 'anchor' ? (document.querySelector('#qs-' + n + ' .qs-hd') || null) : null, before = anchorBar ? anchorBar.getBoundingClientRect().top : 0;
   document.querySelectorAll('#qs-steps .qs-step').forEach(sec => { const on = sec.id === 'qs-' + n; sec.classList.toggle('open', on); const h = sec.querySelector('.qs-hd'); if (h) h.setAttribute('aria-expanded', on ? 'true' : 'false'); });
   const sec = document.getElementById('qs-' + n), steps = document.getElementById('qs-steps');
@@ -8719,7 +9033,7 @@ function setupMaterials() {
 function lineKindOf(i) {
   if (i.kind) return i.kind;
   if (i.id === 'uplift' || i.id === 'discount') return i.id;
-  let m = /^qlab_(\w+)$/.exec(i.id) || /^labour_([a-z]+)_\d+$/.exec(i.id);
+  let m = /^qlab_([a-z]+)(?:__.+)?$/.exec(i.id) || /^labour_([a-z]+)_\d+$/.exec(i.id);
   return m ? m[1] : '';
 }
 
