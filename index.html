@@ -3084,6 +3084,31 @@ async function loadBundleCosts() {
   } catch (e) { bundleCosts = null; }
   if (activeScreen === 'quote') renderGP();
   if (typeof blSync === 'function') blSync();
+  bsApply();
+}
+// BUNDLE_SM8 (logged in, behind its switch): bundles as ServiceM8 has them. The bundle Sheet cuts descriptions at 200
+// characters, so the full ServiceM8 description is shown instead (only when the Sheet's text is the start of it), and a
+// bundle switched off in ServiceM8 is hidden. Data: the server's /bundle-costs (it re-reads ServiceM8 every hour).
+// Switch off: everything as the Sheet has it again (the Sheet's own text is kept on each bundle as sheetName).
+let bsHidden = [];
+function bsApply() {
+  if (!Array.isArray(bundles) || !bundles.length) return;
+  const was = bundles.map(b => b.uuid + '|' + b.name).join('\n') + '#' + bsHidden.length;
+  if (bsHidden.length) { bundles = bundles.concat(bsHidden); bsHidden = []; }
+  for (const b of bundles) { if (b.sheetName === undefined) b.sheetName = b.name; b.name = b.sheetName; }
+  if (typeof cqFeat !== 'undefined' && cqFeat && cqFeat.bundleSm8 && bundleCosts) {
+    const lines = t => String(t || '').split(/\n+| \| /).map(x => x.replace(/\s+/g, ' ').replace(/\|$/, '').trim()).filter(Boolean).join(' | ');
+    const keep = [];
+    for (const b of bundles) {
+      const c = bundleCosts[b.uuid];
+      if (c && c.active === false) { bsHidden.push(b); continue; }
+      if (c && c.desc) { const full = lines(c.desc), mine = lines(b.sheetName); if (full.length > mine.length && full.startsWith(mine.slice(0, Math.max(20, mine.length - 3)))) b.name = full; }
+      keep.push(b);
+    }
+    bundles = keep;
+  }
+  const now = bundles.map(b => b.uuid + '|' + b.name).join('\n') + '#' + bsHidden.length;
+  if (now !== was && dataLoaded) { try { buildQCats(); renderQResults(); } catch (e) {} }
 }
 async function loadQuoteData() {
   loadKnowledge(); // separate Sheet; runs alongside, a failure there doesn't affect bundles
@@ -3102,6 +3127,7 @@ async function loadQuoteData() {
     dataLoaded = true;
     document.getElementById('q-sdot').className = 's-dot';
     document.getElementById('q-stext').textContent = bundles.length+' bundles · Reece catalogue live';
+    bsHidden = []; bsApply();
     buildQCats(); renderKB(); renderQResults();
   } catch(e) {
     let saved = null; if (netOn()) { try { saved = JSON.parse(localStorage.getItem(NET_BUNDLES) || 'null'); } catch (e2) {} }
@@ -7177,6 +7203,7 @@ async function cqRefresh() {
   if (typeof eqLoad === 'function') eqLoad();
   if (typeof tkStart === 'function') tkStart();
   if (typeof sgSchedule === 'function') sgSchedule();
+  if (typeof bsApply === 'function') bsApply();
 }
 // shrink onto a white background (a see-through PNG mock-up would otherwise turn black), JPEG
 async function cqShrink(file, max, quality) {
