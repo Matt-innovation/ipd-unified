@@ -153,6 +153,12 @@ Choices made without Matt (safe defaults — change any):
   - Undo: CLIENT_SUMMARY=off on the preview server, or revert the merge on preview-all.
 - Next (preview only): reports/queued-roles-bundles-kpis-reports.md (roles and access, including the "Show breakdown to the client" tick).
 
+## 2026-12-04: LIVE: Preview before sending + bundles inside scopes (standing OK; app 2026-12-04c, app main f920c71, server main 2ab8490)
+- Guided quote: Job, Photos, Scopes, Price, Review, Preview, Send. Preview = server builds without saving (POST /client-quote/preview), Not sent yet, Back to edit, tap a part to jump; Edit and resend after sending. Switches QUOTE_PREVIEW, BUNDLE_ABSORB on live.
+- Tests: preview-send-test.js iPhone/iPad 21/21; guided, scopes, reliability, Home Screen, server tests, PIN compare (Stock toast noise only), width check 60/60. Worked examples: ipd-audit-scripts/reports/preview-send-2026-12-02/.
+- Undo: QUOTE_PREVIEW and/or BUNDLE_ABSORB off on live + restart; or revert the merges.
+- Also live 4 Dec: GUIDED quote (GUIDED_QUOTE on). Videos 03-09 for guided+preview: 03 done; 04 recording; then 07, 05, 06, 08, 09.
+
 ## 2026-12-04: GUIDED quote READY on the preview (branch guided in both repos; waiting for Matt's OK)
 - Page by page: Job, Photos, Scopes, Price, Review, Send; sticky step bar, Back/Next, hint, More options; Show everything = scopes screen. Server d889cf1, app 8b0b236 (2026-12-04a). GUIDED_QUOTE=on on the preview server only.
 - Tests: guided-quote-test.js iPhone 21/21, iPad 21/21 (28 taps, <=8 controls per page); screenshots reports/guided-quote-2026-12-02/.
