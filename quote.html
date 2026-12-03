@@ -252,6 +252,7 @@ function render() {
         ${q.client && q.client.address ? `<div>${esc(q.client.address)}</div>` : ''}
         <div>Issued ${day(q.issuedAt)} · ${q.expired ? '<b style="color:var(--warn)">Expired ' + day(q.expiresAt) + '</b>' : 'Valid until ' + day(q.expiresAt)}</div>
       </div>
+      ${q.summary ? `<h3 class="desc-h">Scope Summary</h3><div class="desc ss-sum">${esc(q.summary)}</div>` : ''}
       ${q.description ? (q.descTitle ? `<h3 class="desc-h">${esc(q.descTitle)}</h3>` : '') + `<div class="desc">${esc(q.description)}</div>` : ''}
     </section>
     ${whole.length ? `<section class="card" id="gallery">
@@ -440,6 +441,7 @@ async function buildPdf(doc, logo) {
   if (q.client && q.client.name) para('For: ' + q.client.name, 10);
   if (q.client && q.client.address) para(q.client.address, 10);
   para(`Issued ${day(q.issuedAt)}  ·  Valid until ${day(q.expiresAt)}`, 10);
+  if (q.summary) { y += 3; para('Scope Summary', 11, 'bold'); para(q.summary, 10); }
   if (q.description) { y += 3; if (q.descTitle) para(q.descTitle, 11, 'bold'); para(q.description, 10); }
   y += 5;
   // lines
