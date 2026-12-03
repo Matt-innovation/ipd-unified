@@ -7000,7 +7000,7 @@ document.addEventListener('input', e => {
 // ── REPORT A PROBLEM ─────────────────────────────────────────────────────────
 // Logged-in staff only. Their words plus what the app knows (screen, version, phone, recent errors and — if
 // ticked — the job number and quote lines). Saved on our server and emailed to Matt. Never to ServiceM8.
-const APP_VERSION = '2026-12-04e pilot';   // bump on every release: logged-in phones see the change and refresh (nvCheck)
+const APP_VERSION = '2026-12-04f pilot';   // bump on every release: logged-in phones see the change and refresh (nvCheck)
 const RP_ERRORS = [];
 window.addEventListener('error', e => { RP_ERRORS.push(new Date().toISOString().slice(11, 19) + ' ' + String(e.message || 'error').slice(0, 200) + (e.filename ? ' @' + String(e.filename).split('/').pop() + ':' + e.lineno : '')); if (RP_ERRORS.length > 20) RP_ERRORS.shift(); });
 window.addEventListener('unhandledrejection', e => { RP_ERRORS.push(new Date().toISOString().slice(11, 19) + ' ' + String((e.reason && e.reason.message) || e.reason || 'rejected').slice(0, 200)); if (RP_ERRORS.length > 20) RP_ERRORS.shift(); });
@@ -7464,7 +7464,12 @@ document.addEventListener('input', e => {
   cqClientSave(job, d);
   if (ct) { const c = d.contacts[+ct.dataset.cqct], w = ct.querySelector('[data-cqcwarn]'); if (w) w.textContent = ''; ct.dataset.dirty = '1'; }
 });
-document.addEventListener('focusout', e => { if (e.target.closest && e.target.closest('#cq-client [data-cqc]')) setTimeout(() => { if (!document.activeElement || !document.activeElement.closest('#cq-client')) cqClientRender(); }, 0); });
+// A tap on a button in the box (e.g. + Add contact) straight after typing: iPhone Safari doesn't focus buttons, so the
+// redraw on leaving the field used to land between finger-down and the tap and swallow it. Wait for the finger to lift.
+let cqPtrIn = false;
+document.addEventListener('pointerdown', e => { cqPtrIn = !!(e.target.closest && e.target.closest('#cq-client')); }, true);
+document.addEventListener('pointerup', () => { if (cqPtrIn) setTimeout(() => { cqPtrIn = false; if (!document.activeElement || !document.activeElement.closest('#cq-client')) cqClientRender(); }, 60); }, true);
+document.addEventListener('focusout', e => { if (e.target.closest && e.target.closest('#cq-client [data-cqc]')) setTimeout(() => { if (cqPtrIn) return; if (!document.activeElement || !document.activeElement.closest('#cq-client')) cqClientRender(); }, 0); });
 document.addEventListener('click', e => {
   const t = e.target; if (!t.closest || !t.closest('#cq-client')) return;
   const job = cqJob(), d = cqClientGet(job);
