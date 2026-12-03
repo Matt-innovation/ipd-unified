@@ -7100,7 +7100,7 @@ document.addEventListener('input', e => {
 // ── REPORT A PROBLEM ─────────────────────────────────────────────────────────
 // Logged-in staff only. Their words plus what the app knows (screen, version, phone, recent errors and — if
 // ticked — the job number and quote lines). Saved on our server and emailed to Matt. Never to ServiceM8.
-const APP_VERSION = '2026-12-04h pilot';   // bump on every release: logged-in phones see the change and refresh (nvCheck)
+const APP_VERSION = '2026-12-04i pilot';   // bump on every release: logged-in phones see the change and refresh (nvCheck)
 const RP_ERRORS = [];
 window.addEventListener('error', e => { RP_ERRORS.push(new Date().toISOString().slice(11, 19) + ' ' + String(e.message || 'error').slice(0, 200) + (e.filename ? ' @' + String(e.filename).split('/').pop() + ':' + e.lineno : '')); if (RP_ERRORS.length > 20) RP_ERRORS.shift(); });
 window.addEventListener('unhandledrejection', e => { RP_ERRORS.push(new Date().toISOString().slice(11, 19) + ' ' + String((e.reason && e.reason.message) || e.reason || 'rejected').slice(0, 200)); if (RP_ERRORS.length > 20) RP_ERRORS.shift(); });
@@ -7471,7 +7471,7 @@ async function cqBody() {
   const ladder = typeof ldForSend === 'function' ? ldForSend() : null;
   const summary = typeof ssForSend === 'function' ? ssForSend() : '';
   return { job, client, body: { jobNumber: job, invoiceDescription, images, ...(summary ? { summary } : {}), ...(ladder ? { ladder } : {}), ...(client ? { client } : {}), ...(stages ? { stages } : {}), ...(swOn() ? { swms: swSummary() } : {}), ...(bdOn() ? { view: bdFull() ? 'full' : 'summary' } : {}),
-      lines: clientViewRows().map(r => !r.item ? { name: r.name, ...(r.summary ? { summary: true } : {}), ...(r.desc ? { desc: r.desc } : {}), qty: 1, priceInc: r.priceInc, ...(cqFeat.options && r.optional ? { optional: true, defaultOn: !!r.defaultOn } : {}), ...(r.breakdown ? { breakdown: r.breakdown } : {}) } : (i => ({ name: (cqFeat.bundleLinks && i.type === 'bundle' && bundleCosts && bundleCosts[i.id] && bundleCosts[i.id].desc) || i.name, qty: Number(i.qty), priceInc: r.priceInc, ...(cqFeat.bundleOptions && i.id === 'discount' && quoteDiscountPct > 0 ? { discountPct: quoteDiscountPct } : {}), ...(cqFeat.options && i.optional ? { optional: true, defaultOn: !!i.defaultOn } : {}), ...(cqFeat.productLinks && (i.links || []).length ? { links: i.links.map(k => k.source === 'kc' ? { id: k.id } : { url: k.url, title: k.title, type: k.type }) } : {}) }))(r.item)) } };
+      lines: clientViewRows().map(r => !r.item ? { name: r.name, ...(bpProducts(r.items).length ? { products: bpProducts(r.items) } : {}), ...(r.summary ? { summary: true } : {}), ...(r.desc ? { desc: r.desc } : {}), qty: 1, priceInc: r.priceInc, ...(cqFeat.options && r.optional ? { optional: true, defaultOn: !!r.defaultOn } : {}), ...(r.breakdown ? { breakdown: r.breakdown } : {}) } : (i => ({ name: (cqFeat.bundleLinks && i.type === 'bundle' && bundleCosts && bundleCosts[i.id] && bundleCosts[i.id].desc) || i.name, qty: Number(i.qty), priceInc: r.priceInc, ...(cqFeat.bundleOptions && i.id === 'discount' && quoteDiscountPct > 0 ? { discountPct: quoteDiscountPct } : {}), ...(cqFeat.options && i.optional ? { optional: true, defaultOn: !!i.defaultOn } : {}), ...(bpProducts([i]).length ? { products: bpProducts([i]) } : {}), ...(cqFeat.productLinks && (i.links || []).filter(k => !(k.auto && bpProducts([i]).length)).length ? { links: i.links.filter(k => !(k.auto && bpProducts([i]).length)).map(k => k.source === 'kc' ? { id: k.id } : { url: k.url, title: k.title, type: k.type }) } : {}) }))(r.item)) } };
 }
 async function cqSend() {
   const out = document.getElementById('cq-result'), built = await cqBody(); if (!built) return;
@@ -8328,6 +8328,24 @@ document.addEventListener('click', async e => {   // tap a photo to mark it up
 // The server lists each bundle's showpiece parts (the same rule as single products); their Reece product pages are
 // added to the bundle line once, automatically. They can be removed again in 📄 Product info. Links only.
 function blOn() { return !!(PILOT_UI && CURRENT_USER && typeof cqFeat !== 'undefined' && cqFeat && cqFeat.bundleLinks && cqFeat.productLinks); }
+// BUNDLE_PICS (logged in, behind its switch): a bundle folded into a scope still shows the client what they are getting:
+// its showpiece products (tapware, toilets, hot water …; the same list as the bundle's product links) go with the line
+// that carries the bundle, and the client page shows each one's picture, name and Reece link (no prices).
+function bpOn() { return !!(CURRENT_USER && typeof cqFeat !== 'undefined' && cqFeat && cqFeat.bundlePics && cqFeat.bundleLinks && bundleCosts); }
+function bpProducts(items) {
+  if (!bpOn()) return []; const out = [], seen = new Set();
+  for (const i of items || []) {
+    if (!i || i.type !== 'bundle' || i.id === 'discount') continue;
+    const sw = i.bpSwap || {};   // MODIFY ONE QUOTE: a swapped part shows its replacement
+    for (const p of ((bundleCosts[i.id] || {}).show || [])) {
+      const r = sw[p.code] || p; if (!r || r.removed || seen.has(r.code || r.name)) continue;
+      seen.add(r.code || r.name); out.push({ code: r.code || '', name: r.name });
+      if (out.length >= 12) return out;
+    }
+    for (const a of (i.bpAdd || [])) if (a && a.show && !seen.has(a.code || a.name) && out.length < 12) { seen.add(a.code || a.name); out.push({ code: a.code || '', name: a.name }); }
+  }
+  return out;
+}
 function blSync() {
   if (!blOn() || !bundleCosts) return;
   let changed = false;

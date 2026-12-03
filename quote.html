@@ -78,6 +78,12 @@
   label.optl { display: flex; align-items: center; gap: 8px; font-size: 13px; font-weight: 700; color: var(--brand); margin-bottom: 4px; }
   label.optl input { width: 24px; height: 24px; margin: 0; flex: none; }
   .ldesc { font-size: 13px; color: #475569; margin-top: 3px; white-space: pre-line; }
+  .lprods { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 4px; }
+  tr.prodrow td { padding-top: 0; border-top: 0; }
+  .lprod { display: flex; align-items: center; gap: 8px; flex: 1 1 220px; max-width: 100%; box-sizing: border-box; padding: 6px 8px; border: 1px solid #e2e8f0; border-radius: 10px; text-decoration: none; color: #0f172a; font-size: 12.5px; line-height: 1.25; background: #fff; }
+  .lprods .lprod img { width: 64px !important; max-width: 64px !important; height: 48px !important; object-fit: contain; flex: 0 0 64px; margin: 0; border-radius: 6px; }
+  .lprods .lprod span { flex: 1 1 auto; min-width: 0; overflow-wrap: anywhere; }
+  a.lprod span::after { content: ' ↗'; color: #64748b; }
   .lbd { margin-top: 6px; font-size: 12.5px; color: #475569; border-left: 3px solid #e2e8f0; padding-left: 8px; }
   .lbd div { display: flex; justify-content: space-between; gap: 10px; padding: 1px 0; }
   tr.off td { color: var(--muted); }
@@ -238,7 +244,7 @@ function render() {
   const whole = ALL.filter(x => x.line === null || x.line === undefined);
   const lineImgs = i => ALL.filter(x => x.line === i);
   const lines = q.lines.map((l, i) => { const lk = linkList(i); const cls = [lk ? 'haslinks' : '', l.optional ? 'opt' : '', l.optional && !CHOICE.has(i) ? 'off' : '', q.dollarView && isDiscLine(l) ? 'dline' : ''].filter(Boolean).join(' ');
-    return `<tr data-line="${i}"${cls ? ` class="${cls}"` : ''}><td class="ln">${l.optional ? `<label class="optl"><input type="checkbox" data-opt="${i}"${CHOICE.has(i) ? ' checked' : ''}${lockOpt ? ' disabled' : ''}><span>Optional</span></label>` : ''}${esc(l.name)}${l.desc ? `<div class="ldesc">${esc(l.desc)}</div>` : ''}${Array.isArray(l.breakdown) && l.breakdown.length ? `<div class="lbd">${l.breakdown.map(b => `<div><span>${esc(b.name)}${b.qty !== 1 ? ' ×' + esc(b.qty) : ''}</span><span>${aud(b.qty * b.priceInc)}</span></div>`).join('')}</div>` : ''}${lineImgs(i).length ? `<div class="lthumbs">${lineImgs(i).map(x => thumbBtn(x)).join('')}</div>` : ''}</td><td class="q">${l.qty === 1 ? '' : esc(l.qty)}</td><td class="a" data-amt="${i}">${aud(lineAmt(l, i))}</td></tr>` + (lk ? `<tr class="plrow" data-linkrow="${i}"><td colspan="3">${lk}</td></tr>` : ''); }).join('');
+    return `<tr data-line="${i}"${cls ? ` class="${cls}"` : ''}><td class="ln">${l.optional ? `<label class="optl"><input type="checkbox" data-opt="${i}"${CHOICE.has(i) ? ' checked' : ''}${lockOpt ? ' disabled' : ''}><span>Optional</span></label>` : ''}${esc(l.name)}${l.desc ? `<div class="ldesc">${esc(l.desc)}</div>` : ''}${Array.isArray(l.breakdown) && l.breakdown.length ? `<div class="lbd">${l.breakdown.map(b => `<div><span>${esc(b.name)}${b.qty !== 1 ? ' ×' + esc(b.qty) : ''}</span><span>${aud(b.qty * b.priceInc)}</span></div>`).join('')}</div>` : ''}${lineImgs(i).length ? `<div class="lthumbs">${lineImgs(i).map(x => thumbBtn(x)).join('')}</div>` : ''}</td><td class="q">${l.qty === 1 ? '' : esc(l.qty)}</td><td class="a" data-amt="${i}">${aud(lineAmt(l, i))}</td></tr>` + (Array.isArray(l.products) && l.products.length ? `<tr class="prodrow" data-prodrow="${i}"><td colspan="3">${Array.isArray(l.products) && l.products.length ? `<div class="lprods">${l.products.map(p => { const in_ = `${p.img ? `<img src="${esc(p.img)}" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.remove()">` : ''}<span>${esc(p.name)}</span>`; return p.url ? `<a class="lprod" href="${esc(p.url)}" target="_blank" rel="noopener noreferrer">${in_}</a>` : `<div class="lprod">${in_}</div>`; }).join('')}</div>` : ''}</td></tr>` : '') + (lk ? `<tr class="plrow" data-linkrow="${i}"><td colspan="3">${lk}</td></tr>` : ''); }).join('');
   const s = q.signed;
   $('#app').innerHTML = `${staffPreview ? `<div class="backbar"><button type="button" id="back-edit">‹ ${draftMode ? 'Back to edit' : 'Back to the quote'}</button>${draftMode ? '<span class="notsent">🔒 Not sent yet: staff preview. Tap any part to change it.</span>' : ''}</div>` : ''}${q.practice ? '<div class="practice">🎓 PRACTICE QUOTE: for staff training only. This is not a real quote.</div>' : ''}${staffPreview && q.view ? `<div class="practice staffview" id="staffview">👁 Staff preview: exactly what the client sees. View: <b>${q.view === 'full' ? 'Full breakdown' : 'Summary'}</b> (${q.view === 'full' ? 'every material and labour line with its price' : 'Scope of Work and the total; no products, hours or rates'}).</div>` : ''}
     <header class="card">
@@ -459,6 +465,11 @@ async function buildPdf(doc, logo) {
     if (l.desc) { doc.setFontSize(9); const d = doc.splitTextToSize(l.desc, 124); need(d.length * 4 + 1); doc.text(d, L + 4, y - 1); y += d.length * 4 + 1; doc.setFontSize(10); }
     if (Array.isArray(l.breakdown)) { doc.setFontSize(8.5); for (const b of l.breakdown) { need(4); doc.text(doc.splitTextToSize(b.name + (b.qty !== 1 ? ' x' + b.qty : ''), 110)[0], L + 4, y - 1); doc.text(aud(b.qty * b.priceInc).replace('−', '-'), 160, y - 1, { align: 'right' }); y += 4; } doc.setFontSize(10); y += 1; }
     doc.setTextColor(0);
+    for (const p of (Array.isArray(l.products) ? l.products : [])) {   // the products inside a bundle: name and Reece link
+      const t = doc.splitTextToSize('• ' + p.name, 120)[0]; need(5); doc.setFontSize(9);
+      if (p.url) { doc.setTextColor(26, 86, 176); doc.textWithLink(t, L + 4, y - 0.5, { url: p.url }); } else doc.text(t, L + 4, y - 0.5);
+      doc.setTextColor(0); doc.setFontSize(10); y += 4.2;
+    }
     for (const k of LINKS.filter(k => k.line === i)) {
       const t = doc.splitTextToSize(`[${k.n}] ${k.title} – ${k.type || 'Information'}`, 120)[0];
       need(5); doc.setFontSize(9); doc.setTextColor(26, 86, 176); doc.textWithLink(t, L + 4, y - 0.5, { url: k.url }); doc.setTextColor(0); doc.setFontSize(10); y += 4.2;
