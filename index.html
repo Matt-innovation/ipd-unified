@@ -540,6 +540,15 @@ body.sco-sheet-open{overflow:hidden}
 .gq-step.on{background:#fff7ed;color:#9a3412}.gq-step.on .gq-n{background:#f97316;border-color:#f97316;color:#fff}
 body.dark .gq-step.on{background:#431407;color:#fed7aa}
 @media (max-width:420px){.gq-step:not(.on) .gq-t{display:none}.gq-step.on{flex:2.2}}
+.gq-gp{flex:none;display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:4px 8px;padding:6px 10px;background:var(--surface);border-bottom:1px solid var(--border);position:relative;z-index:4}
+.gq-gp[hidden]{display:none!important}
+.gq-gp .qs-chip-gp{flex:none}
+.gq-gphr{order:3;flex:1 0 100%;min-width:0;font-size:12px;line-height:1.25;opacity:.75;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.gq-gpdisc{flex:none;min-height:44px;padding:0 10px;border-radius:10px;border:1.5px solid #c2410c;background:#fff7ed;color:#9a3412;font:700 13px var(--font);white-space:nowrap;cursor:pointer}
+.gq-gpdisc:disabled{border-color:var(--border);background:var(--surface2);color:var(--text);opacity:.65;cursor:default}
+body.dark .gq-gpdisc:not(:disabled){background:#431407;color:#fed7aa}
+.gq-gpall #qs-gpchip{display:none!important}
+@media (max-width:380px){.gq-gphr{font-size:11px}.gq-gpdisc{padding:0 8px;font-size:12px}}
 .gq-hint{flex:none;padding:8px 14px;background:#ecfdf5;color:#065f46;font-size:16px;line-height:1.35;font-weight:600}
 body.dark .gq-hint{background:#064e3b;color:#d1fae5}
 .gq-nav{flex:none;display:flex;gap:10px;padding:8px 10px calc(8px + env(safe-area-inset-bottom));background:var(--surface);border-top:1px solid var(--border)}
@@ -5205,7 +5214,7 @@ function gqGo(p, sub) {
   if (p === 'preview') { gqReturn = null; gqPreviewLoad(); }
   if (p === 'job' && typeof qnRender === 'function') qnRender();
 }
-function gqRefresh() { if (!document.getElementById('gq-bar')) return; gqRenderScopes(); gqShow(); gqRenderBar(); const c = document.getElementById('gq-client'); if (c) c.querySelector('.gq-cl-v').textContent = gqClientLine() || 'Comes from the ServiceM8 job when the job number is typed.'; if (gqPage === 'review') gqReview(); }
+function gqRefresh() { if (!document.getElementById('gq-bar')) return; gqRenderScopes(); gqShow(); gqRenderBar(); gqGpRender(); const c = document.getElementById('gq-client'); if (c) c.querySelector('.gq-cl-v').textContent = gqClientLine() || 'Comes from the ServiceM8 job when the job number is typed.'; if (gqPage === 'review') gqReview(); }
 function gqNext() {
   if (gqReturn && gqPage !== gqReturn) { const r = gqReturn; gqReturn = null; return gqGo(r); }
   const i = GQ_PAGES.findIndex(([p]) => p === gqPage);
@@ -5233,6 +5242,9 @@ function gqBuild() {
   if (!scr || !steps || $('gq-bar')) return;
   scr.classList.add('gq-on');
   const bar = document.createElement('nav'); bar.id = 'gq-bar'; bar.className = 'gq-bar'; bar.setAttribute('aria-label', 'Quote pages'); wrap.insertBefore(bar, steps);
+  const gpb = document.createElement('div'); gpb.id = 'gq-gp'; gpb.className = 'gq-gp'; gpb.hidden = true;   // GP_ALL: the running GP, sticky, every page from Scopes on
+  gpb.innerHTML = '<button type="button" class="qs-chip-gp" id="gq-gpchip" aria-label="Job GP and total: tap for the GP details"></button><span class="gq-gphr" id="gq-gphr"></span><button type="button" class="gq-gpdisc" id="gq-gpdisc">🏷 Discount</button>';
+  wrap.insertBefore(gpb, steps);
   const hint = document.createElement('div'); hint.id = 'gq-hint'; hint.className = 'gq-hint'; hint.setAttribute('role', 'status'); wrap.insertBefore(hint, steps);
   // Job page: job number, client (one line), job type; More: client details, saved drafts and versions, clear quote, diary notes
   const cl = document.createElement('section'); cl.id = 'gq-client'; cl.className = 'qs-step open gq-client'; cl.innerHTML = '<div class="sco-h">Client</div><div class="gq-cl-v"></div>';
@@ -5277,6 +5289,43 @@ function gqBuild() {
   gqPage = GQ_PAGES.some(([p]) => p === start) ? start : 'job';
   gqRefresh(); steps.scrollTop = 0;
 }
+// GP_ALL (logged in, behind its switch): the running GP for every logged-in role, never the client. Sticky under the
+// page bar from Scopes to Send: Job GP and total (green at or above the job type's base rate, red below), the target and
+// GP per labour hour small, and 🏷 Discount with its limit (tap: the Price page with the discount open).
+const GQ_GP_PAGES = ['scopes', 'price', 'review', 'preview', 'send'];
+function gqGpOn() { return !!(CURRENT_USER && cqFeat && cqFeat.gpAll && acc('gp')); }
+function gqGpRender() {
+  const el = document.getElementById('gq-gp'); if (!el) return;
+  const scr = document.getElementById('screen-quote'), lines = quote.filter(i => i.id !== 'discount');
+  if (scr) scr.classList.toggle('gq-gpall', gqGpOn());
+  const show = gqGpOn() && GQ_GP_PAGES.includes(gqPage) && lines.length > 0;
+  if (el.hidden !== !show) el.hidden = !show; if (!show) return;
+  const total = quote.reduce((t, i) => t + qp(i) * i.qty, 0), g = calcGP(), gp = g.sellEx > 0 ? (g.sellEx - g.cost) / g.sellEx : null;
+  const ty = quoteJobType, floor = ty ? GP_SETTINGS.targets[ty] : null;
+  const chip = document.getElementById('gq-gpchip'), cls = 'qs-chip-gp ' + (gp == null || floor == null ? 'none' : gp >= floor - 1e-9 ? 'ok' : 'low');
+  const ct = (gp == null ? 'GP —' : 'GP ' + Math.round(gp * 100) + '%') + ' · $' + Math.round(total).toLocaleString('en-AU');
+  if (chip.textContent !== ct) chip.textContent = ct; if (chip.className !== cls) chip.className = cls;
+  const ga = calcGP({ all: true }), perHr = ga.hours > 0 && ga.sellEx > 0 ? (ga.sellEx - ga.cost) / ga.hours : null;
+  const sub = (floor != null ? 'Target ' + Math.round(floor * 100) + '%' + (gp != null ? (gp >= floor - 1e-9 ? ' ✓' : ' · below target') : '') : 'Pick the job type for the target') + (perHr != null ? ' · $' + Math.round(perHr).toLocaleString('en-AU') + ' GP per labour hour' : '');
+  const hr = document.getElementById('gq-gphr'); if (hr.textContent !== sub) hr.textContent = sub;
+  const b = document.getElementById('gq-gpdisc'), room = typeof qsDiscRoom === 'function' ? qsDiscRoom() : null, applied = quoteDiscountPct > 0;
+  const m = typeof eqOn === 'function' && eqOn() && typeof dsMax === 'function' ? dsMax() : null, base = total / (1 - discountFraction());
+  let t = '🏷 Discount', can = true;
+  if (!ty) { t = 'Discount: pick the job type'; can = false; }
+  else if (applied) t = '🏷 ' + quoteDiscountPct + '% off' + (m != null ? ' (up to ' + Math.floor(m * 1000) / 10 + '%)' : '');
+  else if (room === false) { t = 'No room to discount'; can = false; }
+  else if (room === null) { t = 'Discount: no costs yet'; can = false; }
+  else if (m != null) t = '🏷 Discount up to ' + Math.floor(m * 1000) / 10 + '% ($' + Math.floor(base * m).toLocaleString('en-AU') + ')';
+  if (b.textContent !== t) b.textContent = t; b.disabled = !can;
+}
+document.addEventListener('click', e => {
+  const t = e.target.closest && e.target.closest('#gq-gpchip, #gq-gpdisc'); if (!t || t.disabled) return;
+  gqGo('price');
+  setTimeout(() => {
+    if (t.id === 'gq-gpdisc') { const b = document.getElementById('qs-discbtn'), box = document.getElementById('qs-discbox'); if (b && !b.disabled && box && box.hidden) b.click(); if (b) b.scrollIntoView({ block: 'center' }); }
+    else { const d = document.getElementById('sco-gpd'), mo = document.getElementById('gq-more-price'); if (mo) mo.open = true; if (d) { d.open = true; d.scrollIntoView({ block: 'start' }); } }
+  }, 60);
+});
 function gqHasPreview() { return !!(cqFeat && cqFeat.preview && cqOn); }
 let gqPvData = null, gqPvReady = false, gqPvSeq = 0;
 function gqPvPost() { const f = document.getElementById('gq-pv-frame'); if (f && gqPvReady && gqPvData && f.contentWindow) f.contentWindow.postMessage({ type: 'ipd-preview-data', view: gqPvData }, location.origin); }
@@ -7000,7 +7049,7 @@ document.addEventListener('input', e => {
 // ── REPORT A PROBLEM ─────────────────────────────────────────────────────────
 // Logged-in staff only. Their words plus what the app knows (screen, version, phone, recent errors and — if
 // ticked — the job number and quote lines). Saved on our server and emailed to Matt. Never to ServiceM8.
-const APP_VERSION = '2026-12-04f pilot';   // bump on every release: logged-in phones see the change and refresh (nvCheck)
+const APP_VERSION = '2026-12-04g pilot';   // bump on every release: logged-in phones see the change and refresh (nvCheck)
 const RP_ERRORS = [];
 window.addEventListener('error', e => { RP_ERRORS.push(new Date().toISOString().slice(11, 19) + ' ' + String(e.message || 'error').slice(0, 200) + (e.filename ? ' @' + String(e.filename).split('/').pop() + ':' + e.lineno : '')); if (RP_ERRORS.length > 20) RP_ERRORS.shift(); });
 window.addEventListener('unhandledrejection', e => { RP_ERRORS.push(new Date().toISOString().slice(11, 19) + ' ' + String((e.reason && e.reason.message) || e.reason || 'rejected').slice(0, 200)); if (RP_ERRORS.length > 20) RP_ERRORS.shift(); });
@@ -9167,7 +9216,7 @@ function qsMarks() {
 }
 function qsRender() {
   const scr = document.getElementById('screen-quote'); if (!scr || !scr.classList.contains('qs-on')) return;
-  qsChip();
+  qsChip(); if (typeof gqGpRender === 'function') gqGpRender();
   const T = stTotals(), dep = document.getElementById('qs-dep');
   if (dep) dep.innerHTML = T.total > 0 ? (T.deposit ? 'Deposit on acceptance: <b>$' + T.deposit.toFixed(2) + '</b> (20% on jobs over $1,000) · the rest: <b>$' + T.rest.toFixed(2) + '</b>' : 'No deposit (jobs of $1,000 or less).') : '';
   qsDiscRender(); if (typeof qsJtRender === 'function') { qsJtRender(); qsDiscBtn(); q9Render(); } qsMarks();
