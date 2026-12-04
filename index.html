@@ -422,6 +422,18 @@ body.mk-open{overflow:hidden}
 .cq-jobpick img{width:100%;aspect-ratio:1;object-fit:cover;border-radius:6px;display:block}
 .cq-send{min-height:48px;font-size:15px}
 /* Product information links (PRODUCT_LINKS=on, logged-in only) */
+.bm-tag{display:inline-block;margin:4px 0 2px;padding:2px 8px;border-radius:999px;background:#fef3c7;color:#92400e;font:700 11.5px var(--font)}
+.pl-btn.bm-btn{margin-left:6px}
+.gq-on:not(.gq-lines) .sco-lines .qline .quote-item button.pl-btn.bm-btn{display:inline-flex!important;align-items:center}.pl-btn.bm-btn.has{border-color:#f59e0b}
+.bm-card{max-height:88vh;overflow:auto}.bm-list{display:flex;flex-direction:column;gap:6px;margin:10px 0}
+.bm-row{display:flex;flex-wrap:wrap;align-items:center;gap:6px;padding:8px;border:1px solid var(--border);border-radius:10px;background:var(--surface)}
+.bm-row.off .bm-name{text-decoration:line-through;opacity:.6}.bm-row.sw{border-color:#f59e0b;background:#fffbeb}
+.bm-name{flex:1 1 180px;min-width:0;font:600 13.5px var(--font);overflow-wrap:anywhere}.bm-name small{display:block;font-weight:400;color:var(--text2);font-size:12px}
+.bm-qty{display:flex;align-items:center;gap:4px}.bm-qty input{width:52px;min-height:36px;text-align:center;font:600 16px var(--font);border:1px solid var(--border2);border-radius:8px}
+.bm-b{min-height:36px;min-width:36px;padding:4px 10px;border:1px solid var(--border2);border-radius:8px;background:var(--surface2);font:600 13px var(--font);color:var(--text);cursor:pointer}.bm-x{color:#b91c1c}
+.bm-add input{width:100%;box-sizing:border-box;min-height:42px;font-size:16px;padding:6px 10px;border:1px solid var(--border2);border-radius:10px}
+.bm-pick{display:flex;width:100%;justify-content:space-between;gap:8px;align-items:center;text-align:left;padding:8px;margin-top:4px;border:1px solid var(--border);border-radius:8px;background:var(--surface);font:600 13px var(--font);color:var(--text);cursor:pointer}.bm-pick small{display:block;font-weight:400;color:var(--text2)}
+.bm-sum{margin:10px 0 4px;font:600 14px var(--font)}.bm-sum .ok{color:#15803d}.bm-sum .low{color:#b91c1c}
 .pl-btn{margin-top:6px;min-height:34px;padding:4px 10px;border:1px solid var(--border2);border-radius:999px;background:var(--surface2);color:var(--text);font:600 12.5px var(--font);cursor:pointer}
 .pl-btn.has{border-color:#3b82f6;color:#1d4ed8}
 .op-btn{margin:6px 0 0 6px;min-height:34px;padding:4px 10px;border:1px dashed var(--border2);border-radius:999px;background:var(--surface2);color:var(--text-mid);font:600 12.5px var(--font);cursor:pointer}
@@ -3426,6 +3438,7 @@ function renderQuotePilot() {
   updateQuoteBar();
   if (typeof qWatchImages === 'function') qWatchImages(list);
   if (typeof plDecorate === 'function') plDecorate(list);
+  if (typeof bmDecorate === 'function') bmDecorate(list);
   if (typeof opDecorate === 'function') opDecorate(list);
   if (typeof opPanelRender === 'function') opPanelRender();
   if (typeof secRender === 'function') secRender();
@@ -3461,11 +3474,11 @@ function calcGP(opt) {
       const bc = bundleCosts && bundleCosts[i.id];
       // A fully-costed bundle counts even at $0 (e.g. hire of our own equipment).
       if (!bc || bc.unresolved > 0 || !(bc.cost >= 0)) { hasBundle = true; bundlesNoCost++; continue; }
-      lineCost = bc.cost * i.qty;
+      lineCost = bmCost(i, bc) * i.qty;   // BUNDLE_EDIT: with this job's parts
       // GP_EQUIP: look INSIDE the bundle. Each part costing the $ setting or more (e.g. the hot water unit) is set aside
       // by itself, at its own Reece sell price (no price known: at cost, so it moves no margin either way). The
       // bundle's labour, fittings and smaller parts stay in the Job GP. Staff can unflag a part (i.eqOff).
-      if (eq && Array.isArray(bc.eq)) for (const p of bc.eq) {
+      if (eq && Array.isArray(bmEq(i, bc))) for (const p of bmEq(i, bc)) {
         if (!(p.unit >= eqMin() - 1e-9) || (i.eqOff || []).includes(p.code)) continue;
         const pc = p.unit * p.qty * i.qty, pi = Math.min(lineInc, (p.retail > 0 ? p.retail : p.unit * 1.1) * p.qty * i.qty);
         eSellInc += pi; eSellEx += pi / 1.1; eCost += pc; lineInc -= pi; lineCost -= pc;
@@ -3692,7 +3705,7 @@ async function sendQuoteToSM8() {
   if (typeof soConfirmJobDesc==='function' && jobNumber && !soConfirmJobDesc(jobNumber, jobDescription)) jobDescription='';   // keep ServiceM8's
   showToast('Sending to ServiceM8...');
   try {
-    const res=await fetch(PROXY+'/send-quote',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({quoteItems:(typeof usCur==='function'&&usCur()?quote.filter(i=>i.id!=='uplift'):quote).map(i=>({name:i.name,qty:i.qty,price:typeof qp==='function'?Math.round(qp(i)*100)/100:i.price,...(typeof usShare==='function'&&usShare(i)?{basePrice:Number(i.price),upliftInc:Math.round(usShare(i)*100)/100}:{}),cost:quoteLineCost(i),code:i.code||'',type:i.type||'reece',uuid:i.type==='bundle'?i.id:'',...(i.type==='labour'?{lineKind:lineKindOf(i)}:{})})),totalInc,jobNumber,...(jobDescription?{jobDescription}:{}),...(invoiceDescription?{invoiceDescription}:{}),...(diaryNote?{diaryNote}:{})})});
+    const res=await fetch(PROXY+'/send-quote',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({quoteItems:(typeof usCur==='function'&&usCur()?quote.filter(i=>i.id!=='uplift'):quote).map(i=>({name:i.name,qty:i.qty,price:typeof qp==='function'?Math.round(qp(i)*100)/100:i.price,...(typeof usShare==='function'&&usShare(i)?{basePrice:Number(i.price),upliftInc:Math.round(usShare(i)*100)/100}:{}),cost:quoteLineCost(i),code:i.code||'',type:i.type||'reece',uuid:i.type==='bundle'?i.id:'',...(i.type==='bundle'&&i.mod&&typeof bmOn==='function'&&bmOn()?{bundleMod:i.mod.parts.filter(p=>Number(p.qty)>0).map(p=>({uuid:p.uuid||'',code:p.code||'',name:p.name,qty:Number(p.qty),sell:Number(p.sell)||0,cost:Number(p.cost)||0}))}:{}),...(i.type==='labour'?{lineKind:lineKindOf(i)}:{})})),totalInc,jobNumber,...(jobDescription?{jobDescription}:{}),...(invoiceDescription?{invoiceDescription}:{}),...(diaryNote?{diaryNote}:{})})});
     const data=await res.json();
     if(res.ok&&data.success){
       showToast(data.practice ? '🎓 Practice only, nothing was sent' : '✅ Quote sent to ServiceM8!');
@@ -4930,8 +4943,8 @@ function scoGp(mem) {
     let inc = qpP(P, i) * i.qty, c;
     if (i.type === 'bundle') {
       const bc = bundleCosts && bundleCosts[i.id]; if (!bc || bc.unresolved > 0 || !(bc.cost >= 0)) { unknown++; continue; }
-      c = bc.cost * i.qty;
-      if (eq && Array.isArray(bc.eq)) for (const p of bc.eq) { if (!(p.unit >= eqMin() - 1e-9) || (i.eqOff || []).includes(p.code)) continue; const pc = p.unit * p.qty * i.qty, pi = Math.min(inc, (p.retail > 0 ? p.retail : p.unit * 1.1) * p.qty * i.qty); inc -= pi; c -= pc; }
+      c = bmCost(i, bc) * i.qty;
+      if (eq && Array.isArray(bmEq(i, bc))) for (const p of bmEq(i, bc)) { if (!(p.unit >= eqMin() - 1e-9) || (i.eqOff || []).includes(p.code)) continue; const pc = p.unit * p.qty * i.qty, pi = Math.min(inc, (p.retail > 0 ? p.retail : p.unit * 1.1) * p.qty * i.qty); inc -= pi; c -= pc; }
     } else if (i.type === 'labour') c = (parseFloat(i.gpCost) || 0) * i.qty;
     else { const u = parseFloat(i.cost) || 0; if (u <= 0) { unknown++; continue; } c = u * i.qty; }
     if (eq && i.type !== 'bundle' && typeof eqIsSet === 'function' && eqIsSet(i)) continue;
@@ -7100,7 +7113,7 @@ document.addEventListener('input', e => {
 // ── REPORT A PROBLEM ─────────────────────────────────────────────────────────
 // Logged-in staff only. Their words plus what the app knows (screen, version, phone, recent errors and — if
 // ticked — the job number and quote lines). Saved on our server and emailed to Matt. Never to ServiceM8.
-const APP_VERSION = '2026-12-04i pilot';   // bump on every release: logged-in phones see the change and refresh (nvCheck)
+const APP_VERSION = '2026-12-04j pilot';   // bump on every release: logged-in phones see the change and refresh (nvCheck)
 const RP_ERRORS = [];
 window.addEventListener('error', e => { RP_ERRORS.push(new Date().toISOString().slice(11, 19) + ' ' + String(e.message || 'error').slice(0, 200) + (e.filename ? ' @' + String(e.filename).split('/').pop() + ':' + e.lineno : '')); if (RP_ERRORS.length > 20) RP_ERRORS.shift(); });
 window.addEventListener('unhandledrejection', e => { RP_ERRORS.push(new Date().toISOString().slice(11, 19) + ' ' + String((e.reason && e.reason.message) || e.reason || 'rejected').slice(0, 200)); if (RP_ERRORS.length > 20) RP_ERRORS.shift(); });
@@ -8336,15 +8349,121 @@ function bpProducts(items) {
   if (!bpOn()) return []; const out = [], seen = new Set();
   for (const i of items || []) {
     if (!i || i.type !== 'bundle' || i.id === 'discount') continue;
-    const sw = i.bpSwap || {};   // MODIFY ONE QUOTE: a swapped part shows its replacement
+    const mod = i.mod && typeof bmOn === 'function' && bmOn() ? i.mod.parts : null, have = mod ? new Set(mod.filter(p => Number(p.qty) > 0).map(p => bmKey(p.code))) : null;
     for (const p of ((bundleCosts[i.id] || {}).show || [])) {
-      const r = sw[p.code] || p; if (!r || r.removed || seen.has(r.code || r.name)) continue;
+      const r = p; if (have && !have.has(bmKey(p.code))) continue; if (seen.has(r.code || r.name)) continue;
       seen.add(r.code || r.name); out.push({ code: r.code || '', name: r.name });
       if (out.length >= 12) return out;
     }
-    for (const a of (i.bpAdd || [])) if (a && a.show && !seen.has(a.code || a.name) && out.length < 12) { seen.add(a.code || a.name); out.push({ code: a.code || '', name: a.name }); }
+    for (const a of (mod || [])) if (a && a.added && a.show && Number(a.qty) > 0 && !seen.has(a.code || a.name) && out.length < 12) { seen.add(a.code || a.name); out.push({ code: a.code || '', name: a.name }); }
   }
   return out;
+}
+// ── CHANGE A BUNDLE FOR THIS JOB ONLY (BUNDLE_EDIT, logged in, behind its switch) ─────────────────────────────
+// Staff can swap a part, change a quantity, remove or add a part. The change lives on this quote's line only (i.mod:
+// the bundle's parts as built, and this job's parts); the line's price moves by the change in the parts' sell prices
+// and the GP by the change in their costs. Send writes this job's lines from the changed list; the bundle in
+// ServiceM8 is never written. Staff see "Modified for this job" on the line; the client sees the bundle as usual.
+function bmOn() { return !!(PILOT_UI && CURRENT_USER && typeof cqFeat !== 'undefined' && cqFeat && cqFeat.bundleEdit); }
+const bmR2 = v => Math.round((Number(v) || 0) * 100) / 100, bmKey = c => String(c || '').toUpperCase().replace(/^REC/, '').replace(/-\d+$/, '');
+function bmDelta(i) {
+  const m = i && i.mod; if (!m || !Array.isArray(m.parts) || !Array.isArray(m.orig)) return { sell: 0, cost: 0 };
+  const t = (a, k) => a.reduce((s, p) => s + (Number(p[k]) || 0) * (Number(p.qty) || 0), 0);
+  return { sell: bmR2(t(m.parts, 'sell') - t(m.orig, 'sell')), cost: bmR2(t(m.parts, 'cost') - t(m.orig, 'cost')) };
+}
+function bmCost(i, bc) { return bc.cost + (i.mod && bmOn() ? bmDelta(i).cost : 0); }
+function bmEq(i, bc) { return i.mod && bmOn() ? i.mod.parts.filter(p => Number(p.qty) > 0 && Number(p.cost) >= 50).map(p => ({ code: p.code, name: p.name, qty: Number(p.qty), unit: Number(p.cost), retail: Number(p.sell) || null })) : bc.eq; }
+function bmSame(m) { const k = a => JSON.stringify(a.map(p => [p.uuid || p.code || p.name, Number(p.qty) || 0])); return k(m.parts) === k(m.orig); }
+function bmApply(i) {   // the line's price follows its parts; back to the bundle as built = no change kept
+  if (!i || !i.mod) return;
+  if (bmSame(i.mod)) { i.price = i.mod.basePrice; delete i.mod; return; }
+  i.price = bmR2(Math.max(0, i.mod.basePrice + bmDelta(i).sell));
+}
+function bmDecorate(list) {
+  if (!bmOn()) return;
+  list.querySelectorAll('.qline[data-id]').forEach(row => {
+    const it = quote.find(i => String(i.id) === row.dataset.id); if (!it || it.type !== 'bundle') return;
+    const front = row.querySelector('.quote-item'); if (!front || front.querySelector('.bm-btn')) return;
+    if (it.mod) { const t = document.createElement('div'); t.className = 'bm-tag'; t.textContent = '✏️ Modified for this job'; front.insertBefore(t, front.firstChild.nextSibling); }
+    const b = document.createElement('button'); b.type = 'button'; b.className = 'pl-btn bm-btn' + (it.mod ? ' has' : ''); b.textContent = '✏️ Change parts for this job';
+    b.addEventListener('click', e => { e.stopPropagation(); bmOpen(it.id); }); front.appendChild(b);
+  });
+}
+let bmSt = null;
+async function bmOpen(id) {
+  const it = quote.find(i => String(i.id) === String(id)); if (!it || it.type !== 'bundle' || !bmOn()) return;
+  const old = document.getElementById('bm-back'); if (old) old.remove();
+  const back = document.createElement('div'); back.className = 'rp-back'; back.id = 'bm-back';
+  back.innerHTML = '<div class="rp-card bm-card" role="dialog" aria-modal="true" aria-labelledby="bm-title"><h3 id="bm-title">✏️ Change this bundle for this job</h3><div class="rp-small"><b>' + escHtml(it.name) + '</b><br>Only this quote changes. The bundle in ServiceM8 stays as it is.</div>'
+    + '<div id="bm-body"><div class="rp-small">Reading the bundle\'s parts…</div></div>'
+    + '<div class="bm-add"><input id="bm-q" type="search" autocomplete="off" placeholder="➕ Add a part: search products"><div id="bm-res"></div></div>'
+    + '<div id="bm-sum" class="bm-sum"></div>'
+    + '<div class="rp-row"><button type="button" id="bm-undo">Undo all changes</button><button type="button" class="rp-send" id="bm-done">Done</button></div></div>';
+  document.body.appendChild(back);
+  const close = () => { back.remove(); bmSt = null; };
+  document.getElementById('bm-done').onclick = close; back.addEventListener('click', e => { if (e.target === back) close(); });
+  bmSt = { it, swap: -1 };
+  if (!it.mod) {
+    try {
+      const j = await (await fetch(PROXY + '/bundle-costs?bundle=' + encodeURIComponent(it.id))).json();
+      const orig = (j.parts || []).filter(l => l.source !== 'perBundle').map(l => ({ uuid: l.uuid || '', code: l.code || '', name: l.name, qty: Number(l.qty) || 0, cost: bmR2(l.unit), sell: bmR2(l.sell) }));
+      if (!orig.length) throw new Error('no parts');
+      bmSt.orig = orig; bmSt.base = Number(it.price) || 0;
+    } catch (e) { document.getElementById('bm-body').innerHTML = '<div class="rp-small">Could not read this bundle\'s parts. Check the connection and try again.</div>'; return; }
+  }
+  document.getElementById('bm-undo').onclick = () => { if (it.mod) { it.price = it.mod.basePrice; bmSt.orig = it.mod.orig; bmSt.base = it.mod.basePrice; delete it.mod; } bmSt.swap = -1; bmChanged(); };
+  let tm = null; const q = document.getElementById('bm-q');
+  q.addEventListener('input', () => { clearTimeout(tm); tm = setTimeout(() => bmSearch(q.value), 300); });
+  bmRender();
+}
+function bmParts() { const it = bmSt.it; return it.mod ? it.mod.parts : bmSt.orig.map(p => ({ ...p })); }
+function bmSet(parts) {   // a change: keep this job's parts on the line, move its price, refresh the quote and the GP
+  const it = bmSt.it;
+  it.mod = { basePrice: it.mod ? it.mod.basePrice : bmSt.base, orig: it.mod ? it.mod.orig : bmSt.orig, parts };
+  bmApply(it); if (!it.mod) { bmSt.orig = bmSt.orig || []; }
+  bmChanged();
+}
+function bmChanged() { updateQuoteUI(); renderQuote(); if (typeof qdSave === 'function') qdSave(); bmRender(); }
+function bmRender() {
+  if (!bmSt || !document.getElementById('bm-body')) return;
+  const it = bmSt.it, parts = bmParts(), m = it.mod, orig = m ? m.orig : bmSt.orig;
+  document.getElementById('bm-body').innerHTML = '<div class="bm-list">' + parts.map((p, k) => {
+    const was = orig.find(o => (o.uuid && o.uuid === p.uuid) || (!o.uuid && o.name === p.name)), off = !(Number(p.qty) > 0);
+    const note = p.swapped ? 'swapped in for ' + escHtml(p.swapped) : p.added ? 'added for this job' : was && Number(was.qty) !== Number(p.qty) ? (off ? 'removed' : 'was ' + was.qty) : '';
+    return '<div class="bm-row' + (off ? ' off' : '') + (bmSt.swap === k ? ' sw' : '') + '"><div class="bm-name">' + escHtml(p.name) + '<small>' + escHtml(p.code || 'no code') + ' · $' + bmR2(p.sell).toFixed(2) + ' each' + (note ? ' · <b>' + note + '</b>' : '') + '</small></div>'
+      + (off ? '<button type="button" class="bm-b" data-bmback="' + k + '">Put back</button>'
+        : '<div class="bm-qty"><button type="button" class="bm-b" data-bmq="' + k + '" data-d="-1" aria-label="Less">−</button><input data-bmqi="' + k + '" inputmode="decimal" value="' + (Number(p.qty) || 0) + '" aria-label="Quantity"><button type="button" class="bm-b" data-bmq="' + k + '" data-d="1" aria-label="More">+</button></div>'
+          + '<button type="button" class="bm-b" data-bmswap="' + k + '">' + (bmSt.swap === k ? 'Cancel swap' : 'Swap') + '</button><button type="button" class="bm-b bm-x" data-bmdel="' + k + '" aria-label="Remove">✕</button>') + '</div>';
+  }).join('') + '</div>';
+  const body = document.getElementById('bm-body');
+  const upd = (k, f) => { const ps = bmParts().map(p => ({ ...p })); f(ps, k); bmSet(ps); };
+  body.querySelectorAll('[data-bmq]').forEach(b => b.onclick = () => upd(+b.dataset.bmq, (ps, k) => { ps[k].qty = Math.max(0, bmR2((Number(ps[k].qty) || 0) + Number(b.dataset.d))); if (!ps[k].qty && ps[k].added) ps.splice(k, 1); }));
+  body.querySelectorAll('[data-bmqi]').forEach(b => b.onchange = () => upd(+b.dataset.bmqi, (ps, k) => { const v = parseFloat(b.value); ps[k].qty = Number.isFinite(v) && v >= 0 && v <= 999 ? bmR2(v) : ps[k].qty; if (!ps[k].qty && ps[k].added) ps.splice(k, 1); }));
+  body.querySelectorAll('[data-bmdel]').forEach(b => b.onclick = () => upd(+b.dataset.bmdel, (ps, k) => { if (ps[k].added) ps.splice(k, 1); else ps[k].qty = 0; }));
+  body.querySelectorAll('[data-bmback]').forEach(b => b.onclick = () => upd(+b.dataset.bmback, (ps, k) => { const o = orig.find(x => (x.uuid && x.uuid === ps[k].uuid) || x.name === ps[k].name); ps[k].qty = o && o.qty > 0 ? o.qty : 1; }));
+  body.querySelectorAll('[data-bmswap]').forEach(b => b.onclick = () => { const k = +b.dataset.bmswap; bmSt.swap = bmSt.swap === k ? -1 : k; const q = document.getElementById('bm-q'); q.placeholder = bmSt.swap >= 0 ? '🔁 Swap ' + bmParts()[k].name.slice(0, 40) + ' for: search products' : '➕ Add a part: search products'; bmRender(); if (bmSt.swap >= 0) q.focus(); });
+  const d = bmDelta(it), g = calcGP(), gp = g.sellEx > 0 ? (g.sellEx - g.cost) / g.sellEx : null, floor = quoteJobType ? GP_SETTINGS.targets[quoteJobType] : null;
+  const base = m ? m.basePrice : bmSt.base, now = Number(it.price) || 0;
+  document.getElementById('bm-sum').innerHTML = 'Bundle price <b id="bm-price">$' + now.toFixed(2) + '</b>' + (Math.abs(now - base) > 0.004 ? ' <span class="rp-small">(was $' + base.toFixed(2) + ')</span>' : '')
+    + (gp != null && (typeof acc !== 'function' || acc('gp')) ? ' · <span id="bm-gp" class="' + (floor == null ? '' : gp >= floor - 1e-9 ? 'ok' : 'low') + '">Job GP ' + Math.floor(gp * 100 + 1e-6) + '%</span>' : '')
+    + (it.mod ? '<div class="bm-tag">✏️ Modified for this job</div>' : '');
+}
+async function bmSearch(q) {
+  const res = document.getElementById('bm-res'); if (!res) return; q = String(q || '').trim();
+  if (q.length < 2) { res.innerHTML = ''; return; }
+  try {
+    const d = await (await fetch(PROXY + '/reece-search?q=' + encodeURIComponent(typeof normaliseTerm === 'function' ? normaliseTerm(q) : q))).json();
+    const list = (d.products || []).filter(p => p && p.name && Number(p.retail) > 0).slice(0, 8);
+    res.innerHTML = list.length ? list.map((p, k) => '<button type="button" class="bm-pick" data-bmpick="' + k + '"><span>' + escHtml(p.name) + '<small>' + escHtml(p.code) + '</small></span><b>$' + Number(p.retail).toFixed(2) + '</b></button>').join('') : '<div class="rp-small">Nothing found.</div>';
+    res.querySelectorAll('[data-bmpick]').forEach(b => b.onclick = () => {
+      const p = list[+b.dataset.bmpick], ps = bmParts().map(x => ({ ...x }));
+      const np = { uuid: '', code: String(p.code || ''), name: String(p.name || ''), qty: 1, cost: bmR2(p.cost), sell: bmR2(p.retail), added: true, ...(p.showpiece ? { show: true } : {}) };
+      if (bmSt.swap >= 0 && ps[bmSt.swap]) { const o = ps[bmSt.swap]; np.qty = Number(o.qty) > 0 ? o.qty : 1; np.swapped = o.swapped || o.name; if (o.added) ps.splice(bmSt.swap, 1, np); else { o.qty = 0; ps.splice(bmSt.swap + 1, 0, np); } }
+      else ps.push(np);
+      bmSt.swap = -1; const q2 = document.getElementById('bm-q'); q2.value = ''; q2.placeholder = '➕ Add a part: search products'; res.innerHTML = '';
+      bmSet(ps);
+    });
+  } catch (e) { res.innerHTML = '<div class="rp-small">Search failed. Check the connection.</div>'; }
 }
 function blSync() {
   if (!blOn() || !bundleCosts) return;
