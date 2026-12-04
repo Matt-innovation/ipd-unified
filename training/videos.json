@@ -2,7 +2,7 @@
  "login": {
   "file": "training/videos/01-login.mp4",
   "poster": "training/videos/01-login.jpg",
-  "v": "202612010458",
+  "v": "202612031327",
   "voice": "en-AU-WilliamNeural",
   "seconds": 189,
   "w": 1296,
@@ -38,36 +38,36 @@
  "send": {
   "file": "training/videos/05-send.mp4",
   "poster": "training/videos/05-send.jpg",
-  "v": "202612020740",
+  "v": "202612031341",
   "voice": "en-AU-WilliamNeural",
-  "seconds": 98,
+  "seconds": 99,
   "w": 1296,
   "h": 3072
  },
  "client": {
   "file": "training/videos/06-client.mp4",
   "poster": "training/videos/06-client.jpg",
-  "v": "202612020742",
+  "v": "202612031345",
   "voice": "en-AU-WilliamNeural",
-  "seconds": 88,
+  "seconds": 92,
   "w": 1296,
   "h": 3072
  },
  "sendclient": {
   "file": "training/videos/07-sendclient.mp4",
   "poster": "training/videos/07-sendclient.jpg",
-  "v": "202612020748",
+  "v": "202612031321",
   "voice": "en-AU-WilliamNeural",
-  "seconds": 191,
+  "seconds": 202,
   "w": 1296,
   "h": 3072
  },
  "swms": {
   "file": "training/videos/08-swms.mp4",
   "poster": "training/videos/08-swms.jpg",
-  "v": "202612020750",
+  "v": "202612031334",
   "voice": "en-AU-WilliamNeural",
-  "seconds": 85,
+  "seconds": 84,
   "w": 1296,
   "h": 3072
  },
