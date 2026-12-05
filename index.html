@@ -9150,7 +9150,7 @@ document.addEventListener('click', e => {
 // client can choose (Make optional), the tick, the levels, and what the client sees in dollars. Same rules as before:
 // the client opens at the full price; a discount only shows as they tick more; every level is capped so the Job GP
 // stays at or above the base rate for every choice; off unless the technician ticks it.
-function odOn() { return !!(CURRENT_USER && PILOT_UI && cqFeat && cqFeat.discountCard && cqFeat.options && typeof ldOn === 'function' && ldOn() && (typeof hubAcc !== 'function' || hubAcc('giveDiscount'))); }
+function odOn() { return !!(CURRENT_USER && PILOT_UI && cqFeat && cqFeat.discountCard && cqFeat.options && typeof ldOn === 'function' && ldOn() && (typeof acc !== 'function' || (acc('gp') && acc('discounts'))) && (typeof hubAcc !== 'function' || hubAcc('giveDiscount'))); }   // the card shows GP levels: only for people allowed to see GP and give discounts
 function odHtml() {
   const rows = clientRows().filter(r => !(r.item && r.item.id === 'discount')); if (!rows.length) return '';
   const hasOpt = rows.some(r => r.optional), L = ldGet(), m = x => '$' + x.toLocaleString('en-AU', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
@@ -9975,7 +9975,7 @@ function qsSummary(n) {
       return k ? 'Photos: ' + k + ' added' + (phOn() ? ', ' + sh + ' shown to client' + (w ? ', ' + w + ' waiting for the diary' : '') : '') : 'No photos'; }
     case 6: return prods.length ? prods.length + ' line' + (prods.length === 1 ? '' : 's') + ', ' + money(prods.reduce((t, i) => t + qp(i) * i.qty, 0)) : 'No products yet';
     case 7: return lab.length ? lab.length + ' labour / materials line' + (lab.length === 1 ? '' : 's') + ', ' + money(lab.reduce((t, i) => t + qp(i) * i.qty, 0)) : 'No labour yet';
-    case 8: { const tot = quote.reduce((t, i) => t + qp(i) * i.qty, 0); if (!lines.length) return 'Empty'; const g = calcGP(), gp = quoteJobType && g.sellEx > 0 ? (g.sellEx - g.cost) / g.sellEx : null;
+    case 8: { const tot = quote.reduce((t, i) => t + qp(i) * i.qty, 0); if (!lines.length) return 'Empty'; const g = calcGP(), gp = quoteJobType && g.sellEx > 0 && (typeof acc !== 'function' || acc('gp')) ? (g.sellEx - g.cost) / g.sellEx : null;   // no GP for people without the GP tick (iPad showed it)
       return money(tot) + ' inc GST · ' + lines.length + ' line' + (lines.length === 1 ? '' : 's') + (gp != null ? ' · ' + (typeof eqOn === 'function' && eqOn() ? 'Job GP ' : 'GP ') + (gp * 100).toFixed(1) + '%' : '') + (quoteDiscountPct ? ' · ' + quoteDiscountPct + '% off' : ''); }
     case 9: { const o = lines.filter(i => i.optional).length, L = typeof ldOn === 'function' && ldOn() && o ? ldGet() : null;
       return (/Link ready/.test((document.getElementById('cq-result') || {}).textContent || '') ? 'Link ready' : 'Not sent yet') + (o ? ' · ' + o + ' optional' : '') + (L && L.on ? ' · discount offer on' : ''); }
