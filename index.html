@@ -415,6 +415,12 @@ body.mk-open{overflow:hidden}
 .mk-col{width:36px;height:36px;border-radius:50%;border:2px solid #555;cursor:pointer;padding:0}
 .mk-col.on{outline:3px solid #fff;outline-offset:2px}
 .mk-del{margin-left:8px}
+.ph-sm8-h{margin-top:12px}.ph-sm8-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:10px;margin-top:6px}
+.ph-sm8-item{display:flex;flex-direction:column;gap:4px;background:var(--surface);border:1px solid var(--border2);border-radius:12px;padding:6px}
+.ph-sm8-img{padding:0;border:0;background:#e5e7eb;border-radius:8px;overflow:hidden;aspect-ratio:4/3;cursor:zoom-in}.ph-sm8-img img{width:100%;height:100%;object-fit:cover;display:block}
+.ph-sm8-badge{align-self:flex-start;font:700 11px var(--font);padding:2px 8px;border-radius:999px;background:#e0f2fe;color:#075985}
+.ph-sm8-view{position:fixed;inset:0;z-index:9500;background:rgba(0,0,0,.92);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;padding:max(12px,env(safe-area-inset-top)) 12px max(16px,env(safe-area-inset-bottom))}
+.ph-sm8-view[hidden]{display:none}.ph-sm8-view img{max-width:100%;max-height:82vh;object-fit:contain}.ph-sm8-load{color:#fff;font:600 15px var(--font)}
 .cq-st.ok{color:#16a34a}.cq-st.bad{color:#dc2626}.cq-st.wait{color:var(--text-mid)}
 .cq-mock{font-size:12px;color:#b45309}
 .cq-jobpick{display:grid;grid-template-columns:repeat(auto-fill,minmax(72px,1fr));gap:6px}
@@ -5260,7 +5266,7 @@ function gqHint() {
   const S = secGet(), x = S.find(y => y.id === gqSub);
   switch (gqPage) {
     case 'job': return !((document.getElementById('job-number-input') || {}).value || '').trim() ? 'Type the job number, then pick the job type.' : !quoteJobType ? 'Pick the job type, then tap Next.' : 'All set: tap Next.';
-    case 'photos': return 'Take or import photos (optional). Tick Show to client on the ones the client sees. Or tap Next to skip.';
+    case 'photos': return 'Take or import photos (optional)' + (typeof phSm8On === 'function' && phSm8On() ? ', or tick Use on this quote on the ones already in ServiceM8' : '') + '. Tick Show to client on the ones the client sees. Or tap Next to skip.';
     case 'scopes':
       if (gqSub === 'ask' || !x) return S.length ? 'Add another scope, or tap No to go to the price.' : 'Start your first scope: a part of the job the client reads as one line.';
       if (!String(x.name || '').trim()) return 'Name this scope (tap a suggestion), then add labour, materials or a bundle.';
@@ -7482,7 +7488,7 @@ document.addEventListener('input', e => {
 // ── REPORT A PROBLEM ─────────────────────────────────────────────────────────
 // Logged-in staff only. Their words plus what the app knows (screen, version, phone, recent errors and — if
 // ticked — the job number and quote lines). Saved on our server and emailed to Matt. Never to ServiceM8.
-const APP_VERSION = '2026-12-05b pilot';   // bump on every release: logged-in phones see the change and refresh (nvCheck)
+const APP_VERSION = '2026-12-05c pilot';   // bump on every release: logged-in phones see the change and refresh (nvCheck)
 const RP_ERRORS = [];
 window.addEventListener('error', e => { RP_ERRORS.push(new Date().toISOString().slice(11, 19) + ' ' + String(e.message || 'error').slice(0, 200) + (e.filename ? ' @' + String(e.filename).split('/').pop() + ':' + e.lineno : '')); if (RP_ERRORS.length > 20) RP_ERRORS.shift(); });
 window.addEventListener('unhandledrejection', e => { RP_ERRORS.push(new Date().toISOString().slice(11, 19) + ' ' + String((e.reason && e.reason.message) || e.reason || 'rejected').slice(0, 200)); if (RP_ERRORS.length > 20) RP_ERRORS.shift(); });
@@ -7802,7 +7808,7 @@ async function cqRender() {
   const st = r => r.status === 'uploaded' ? '<span class="cq-st ok">✓ Ready</span>' : r.status === 'refused' ? '<span class="cq-st bad">' + escHtml(r.error || 'Not accepted') + '</span>'
     : '<span class="cq-st wait">' + (navigator.onLine ? 'Uploading…' : 'Waiting for signal') + '</span>';
   const opts = r => '<option value="">Whole quote</option>' + lines.map(l => '<option value="' + escHtml(l.key) + '"' + (l.key === r.attach ? ' selected' : '') + '>Line: ' + escHtml(l.name.slice(0, 60)) + '</option>').join('');
-  const ph = phOn(), old = ph ? await phDiaryHtml(job, recs) : '';
+  const ph = phOn(), old = ph ? (await phDiaryHtml(job, recs)) + phSm8Html(job, recs) : '';
   if (seq !== cqRenderSeq) return;
   document.getElementById('cq-list').innerHTML = !job && !ph ? '<div class="qt-inv-hint">Enter the job number above to add photos.</div>' : (!recs.length && ph && !old ? '<div class="qt-inv-hint">No photos yet. Take or import one' + (job ? '' : ' (it waits on the phone until the job number is typed)') + '.</div>' : '') + recs.map((r, i) => '<div class="cq-item" data-cq="' + r.clientId + '">'
     + '<img src="' + r.thumb + '" alt="">'
@@ -8715,6 +8721,7 @@ function phDiaryState(r) {
   if (!/^\d{1,8}$/.test(r.jobNumber || '')) return '<span class="cq-st wait">Waiting for the job number</span>';
   if (typeof trPracticeOn === 'function' && trPracticeOn()) return '<span class="cq-st wait">Practice: not sent to the diary</span>';
   if (!(qnConfig && qnConfig.enabled)) return '<span class="cq-st wait">Job diary switched off</span>';
+  if (r.fromSm8) return '<span class="cq-st ok">From ServiceM8 (already there, not sent again)</span>';
   return r.diary === 'saved' ? '<span class="cq-st ok">✓ In the job diary</span>' : r.diary === 'archived' ? '<span class="cq-st warn">In our archive · not in ServiceM8 yet</span>'
     : r.diary === 'refused' ? '<span class="cq-st bad">Diary: ' + escHtml(r.diaryError || 'not accepted') + '</span>' : '<span class="cq-st wait">' + (navigator.onLine ? 'Sending to the diary…' : 'Waiting for signal') + '</span>';
 }
@@ -8728,6 +8735,53 @@ async function phDiaryHtml(job, recs) {
   return '<div class="qs-sub">Already in the job diary</div>' + list.map(i => '<div class="cq-item ph-old"><img src="' + PROXY + escHtml(i.thumb) + '" alt="Job photo"><div class="cq-f"><span class="cq-st ok">✓ In the job diary</span>'
     + '<label class="qs-same"><input type="checkbox" data-phbring="' + escHtml(i.clientId) + '" data-full="' + escHtml(i.full) + '"> Show to client</label></div></div>').join('');
 }
+// ── PHOTOS ALREADY ON THE SERVICEM8 JOB (SM8_PHOTOS=on) ──────────────────────────────────────────────────────
+// Read only. Small thumbnails first (ServiceM8 makes them); the big picture loads only when tapped. Tick "Use on this quote"
+// and it joins this quote's photos (Show to client, mark up), marked as already in ServiceM8, so it is never sent back.
+let phSm8 = { job: '', items: null, err: '', at: 0 };
+function phSm8On() { return phOn() && !!(cqFeat && cqFeat.sm8Photos); }
+async function phSm8Load(job, fresh) {
+  phSm8 = { job, items: null, err: '', at: Date.now() };
+  try { const j = await authFetch('/sm8-photos/' + encodeURIComponent(job) + (fresh ? '?fresh=1' : '')); if (phSm8.job === job) phSm8.items = j.photos; }
+  catch (e) { if (phSm8.job === job) { phSm8.items = []; phSm8.err = e.message || 'ServiceM8 did not answer'; } }
+  if (phSm8.job === job && cqJob() === job) cqRender();
+}
+function phSm8Html(job, recs) {
+  if (!phSm8On() || !/^\d{1,8}$/.test(job)) return '';
+  if (typeof trPracticeOn === 'function' && trPracticeOn()) return '';
+  if (phSm8.job !== job) { phSm8Load(job); }
+  const head = '<div class="qs-sub ph-sm8-h">From ServiceM8 (photos already on job ' + escHtml(job) + ')</div>';
+  if (phSm8.job !== job || phSm8.items === null) return head + '<div class="qt-inv-hint">Looking for photos on this job in ServiceM8…</div>';
+  if (phSm8.err) return head + '<div class="qt-inv-hint">' + escHtml(phSm8.err) + ' <button type="button" class="k-btn ghost hub-mini" data-sm8again>Try again</button></div>';
+  const used = new Set(recs.map(r => r.fromSm8).filter(Boolean)), list = phSm8.items.filter(p => !used.has(p.id));
+  if (!phSm8.items.length) return head + '<div class="qt-inv-hint">No photos on this job in ServiceM8 yet.</div>';
+  if (!list.length) return head + '<div class="qt-inv-hint">All ServiceM8 photos on this job are already in your list above.</div>';
+  return head + '<div class="ph-sm8-grid">' + list.map(p => '<div class="ph-sm8-item"><button type="button" class="ph-sm8-img" data-sm8view="' + escHtml(PROXY + p.view) + '" aria-label="See this photo bigger"><img src="' + escHtml(PROXY + p.thumb) + '" alt="' + escHtml(p.name) + '" loading="lazy" decoding="async"></button>'
+    + '<span class="ph-sm8-badge">From ServiceM8</span><label class="qs-same"><input type="checkbox" data-sm8use="' + escHtml(p.id) + '" data-url="' + escHtml(PROXY + p.use) + '"> Use on this quote</label></div>').join('') + '</div>';
+}
+function phSm8View(url) {
+  let v = document.getElementById('ph-sm8-view');
+  if (!v) { v = document.createElement('div'); v.id = 'ph-sm8-view'; v.className = 'ph-sm8-view'; v.setAttribute('role', 'dialog'); v.setAttribute('aria-modal', 'true'); document.body.appendChild(v);
+    v.addEventListener('click', () => { v.hidden = true; v.innerHTML = ''; }); }
+  v.innerHTML = '<div class="ph-sm8-load">Loading the photo…</div><img alt="Photo from ServiceM8" src="' + escHtml(url) + '"><button type="button" class="k-btn">✕ Close</button>';
+  const im = v.querySelector('img'); im.onload = () => { const l = v.querySelector('.ph-sm8-load'); if (l) l.remove(); }; im.onerror = () => { const l = v.querySelector('.ph-sm8-load'); if (l) l.textContent = 'ServiceM8 is slow right now. Tap to close and try again.'; };
+  v.hidden = false;
+}
+document.addEventListener('click', e => {
+  const vb = e.target.closest && e.target.closest('[data-sm8view]'); if (vb) { phSm8View(vb.dataset.sm8view); return; }
+  if (e.target.closest && e.target.closest('[data-sm8again]')) { phSm8Load(cqJob(), true); cqRender(); }
+});
+document.addEventListener('change', async e => {
+  const u = e.target.closest && e.target.closest('[data-sm8use]'); if (!u || !u.checked) return;
+  u.disabled = true; const lab = u.closest('label'); if (lab) lab.lastChild.textContent = ' Adding…';
+  try {
+    const r = await fetch(u.dataset.url); if (!r.ok) throw new Error('HTTP ' + r.status);
+    const blob = await r.blob();
+    // already in ServiceM8: marked as in the diary, so it is never uploaded back (no duplicates)
+    const ok = await cqAddFile(new File([blob], 'servicem8-photo.jpg', { type: blob.type || 'image/jpeg' }), 'job', { client: true, diary: 'saved', fromSm8: u.dataset.sm8use });
+    if (ok === false) { u.checked = false; u.disabled = false; if (lab) lab.lastChild.textContent = ' Use on this quote'; }
+  } catch (err) { showToast('ServiceM8 is slow right now. Try that photo again in a minute.'); u.checked = false; u.disabled = false; if (lab) lab.lastChild.textContent = ' Use on this quote'; }
+});
 function phSync() {
   const box = document.getElementById('cq-box'); if (!box) return;
   const on = phOn(), labs = [...document.querySelectorAll('[data-cqadd]')].map(i => i.closest('label')), fj = document.getElementById('cq-fromjob');   // the buttons move into step 5 in step mode
