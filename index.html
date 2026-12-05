@@ -435,6 +435,7 @@ body.mk-open{overflow:hidden}
 .bm-row{display:flex;flex-wrap:wrap;align-items:center;gap:6px;padding:8px;border:1px solid var(--border);border-radius:10px;background:var(--surface)}
 .bm-row.off .bm-name{text-decoration:line-through;opacity:.6}.bm-row.sw{border-color:#f59e0b;background:#fffbeb}
 .bm-name{flex:1 1 180px;min-width:0;font:600 13.5px var(--font);overflow-wrap:anywhere}.bm-name small{display:block;font-weight:400;color:var(--text2);font-size:12px}
+.bm-hrs{font-size:13px;color:var(--text-mid)}.bm-rate{display:flex;align-items:center;gap:4px;font-size:13px;color:var(--text-mid)}.bm-rate input{width:76px;min-height:36px;text-align:center;font:600 16px var(--font);border:1px solid var(--border2);border-radius:8px}
 .bm-qty{display:flex;align-items:center;gap:4px}.bm-qty input{width:52px;min-height:36px;text-align:center;font:600 16px var(--font);border:1px solid var(--border2);border-radius:8px}
 .bm-b{min-height:36px;min-width:36px;padding:4px 10px;border:1px solid var(--border2);border-radius:8px;background:var(--surface2);font:600 13px var(--font);color:var(--text);cursor:pointer}.bm-x{color:#b91c1c}
 .bm-add input{width:100%;box-sizing:border-box;min-height:42px;font-size:16px;padding:6px 10px;border:1px solid var(--border2);border-radius:10px}
@@ -568,6 +569,13 @@ body.dark .gq-step.on{background:#431407;color:#fed7aa}
 .gq-gp{flex:none;display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:4px 8px;padding:6px 10px;background:var(--surface);border-bottom:1px solid var(--border);position:relative;z-index:4}
 .gq-gp[hidden]{display:none!important}
 .gq-gp .qs-chip-gp{flex:none}
+.gq-each{order:4;flex:1 0 100%;font-size:13px;margin:2px 0 0}.gq-each>summary{cursor:pointer;font-weight:700;min-height:32px;display:flex;align-items:center;color:var(--text)}.gq-each.low>summary{color:#b91c1c}
+.scch-list{display:flex;flex-direction:column;gap:4px;padding:4px 0 6px}.scch-row{display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;border-top:1px solid var(--border);padding:4px 0}.scch-row b{white-space:nowrap}.scch-row.low,.scch-row.low b{color:#b91c1c}.scch-row small{font-weight:400;opacity:.8}
+.scch-gh{font-weight:800;margin-top:6px}.gq-each .scch-list{max-height:38vh;overflow-y:auto;-webkit-overflow-scrolling:touch;padding-right:4px}.gpo .scch-row{font-size:13px}
+.scch-pick{margin:10px 0;padding:10px;border:1px dashed var(--border2);border-radius:12px}.scch-pt{font-weight:700;margin-bottom:6px}.scch-pbs{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:6px}
+.scch-pb{min-height:40px;padding:0 12px;border-radius:999px;border:1px solid var(--border2);background:var(--surface);font:600 14px var(--font);color:var(--text)}.scch-pb.on{background:#1e3a5f;color:#fff;border-color:#1e3a5f}
+.sco-pickb{color:#1e3a5f}
+
 .gq-gphr{order:3;flex:1 0 100%;min-width:0;font-size:12px;line-height:1.25;opacity:.75;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .gq-gpdisc{flex:none;min-height:44px;padding:0 10px;border-radius:10px;border:1.5px solid #c2410c;background:#fff7ed;color:#9a3412;font:700 13px var(--font);white-space:nowrap;cursor:pointer}
 .gq-gpdisc:disabled{border-color:var(--border);background:var(--surface2);color:var(--text);opacity:.65;cursor:default}
@@ -3523,14 +3531,17 @@ function isGstFreeLine(i) {
   return i.type === 'reece' && i.markup !== undefined && i.markup !== null && i.markup !== '' && Number(i.markup) === 0;
 }
 function calcGP(opt) {
-  const all = !!(opt && opt.all), eq = !all && eqOn(), P = typeof usCur === 'function' ? usCur() : null;   // P: uplift in the prices
+  const all = !!(opt && opt.all), eq = !all && eqOn(), P = typeof usCur === 'function' ? usCur() : null;
+  const noD = !!(opt && opt.noDisc), perL = !noD && typeof scchPerLine === 'function' && scchPerLine(); let dI = 0, dE = 0;   // SCOPE_CHOICES: each part its own discount   // P: uplift in the prices
   let sellInc = 0, sellEx = 0, cost = 0, hasBundle = false, noCost = 0, bundlesNoCost = 0, eSellInc = 0, eSellEx = 0, eCost = 0, hours = 0;
   const equip = [];
   for (const i of quote) {
+    if (i.type === 'bundle' && typeof scchBundleHours === 'function') hours += scchBundleHours(i) * (Number(i.qty) || 1);
     if (i.type === 'labour' && i.id !== 'discount') hours += (Number(i.hours) || (/\((\d+(?:\.\d+)?)h\)/.exec(i.name || '') || [])[1] * 1 || 0) * (Number(i.qty) || 1);
     if (i.id === 'discount') continue;                // applied below as a % of the counted sell
     if (P && i.id === 'uplift') continue;             // already inside the line prices
     let lineInc = qpP(P, i) * i.qty;
+    const fullInc = lineInc, pf = perL ? scchF(i) : 0, addD = () => { if (pf > 0) { dI += pf * fullInc; dE += pf * (isGstFreeLine(i) ? fullInc : fullInc / 1.1); } };
     let lineCost;
     if (i.type === 'bundle') {
       const bc = bundleCosts && bundleCosts[i.id];
@@ -3553,15 +3564,16 @@ function calcGP(opt) {
       if (c <= 0) { noCost++; continue; }          // no cost known — leave out rather than show 100%
       lineCost = c * i.qty;
     }
-    if (eq && i.type !== 'bundle' && eqIsSet(i)) { eSellInc += lineInc; eSellEx += isGstFreeLine(i) ? lineInc : lineInc / 1.1; eCost += lineCost; equip.push({ name: i.name, id: i.id, inc: lineInc, cost: lineCost }); continue; }
-    sellInc += lineInc;
+    if (eq && i.type !== 'bundle' && eqIsSet(i)) { addD(); eSellInc += lineInc; eSellEx += isGstFreeLine(i) ? lineInc : lineInc / 1.1; eCost += lineCost; equip.push({ name: i.name, id: i.id, inc: lineInc, cost: lineCost }); continue; }
+    addD(); sellInc += lineInc;
     sellEx  += isGstFreeLine(i) ? lineInc : lineInc / 1.1;
     cost    += lineCost;
   }
   // Whole-quote discount reduces the sell of every counted line by the same %; cost is unchanged.
   // Major equipment set aside (GP_EQUIP=on): the whole discount comes out of the job, not the equipment.
-  const sellExFull = sellEx, d = discountFraction();
-  if (eq && equip.length) { sellInc -= d * (sellInc + eSellInc); sellEx -= d * (sellEx + eSellEx); }
+  const sellExFull = sellEx, d = noD ? 0 : discountFraction();
+  if (perL) { sellInc -= dI; sellEx -= dE; }
+  else if (eq && equip.length) { sellInc -= d * (sellInc + eSellInc); sellEx -= d * (sellEx + eSellEx); }
   else { sellInc *= (1 - d); sellEx *= (1 - d); }
   return { sellInc, sellEx, cost, hasBundle, noCost, sellExFull, bundlesNoCost, equip, eSellInc, eSellEx, eCost, hours };
 }
@@ -3639,6 +3651,7 @@ document.addEventListener('change', e => { const c = e.target.closest && e.targe
 
 // GP_EQUIP: discount offers only when the Job GP is above the target, and only up to the amount that keeps it there
 function dsMax() {   // largest discount (0–0.5) that keeps the Job GP at or above the target; null = no job type / no costs
+  if (quoteJobType && typeof scchHasOpts === 'function' && scchHasOpts()) { const r = scchRooms(); if (r) { const v = Object.values(r).filter(x => x != null); return v.length ? Math.max(...v) : null; } }
   if (!quoteJobType) return null; const t = GP_SETTINGS.targets[quoteJobType], g = calcGP();
   if (!(g.sellExFull > 0)) return null;
   const m = x => Math.max(0, Math.min(0.5, (x.sellExFull - x.cost / (1 - t)) / (x.sellExFull + (x.eSellEx || 0))));
@@ -3666,8 +3679,11 @@ function syncDiscountLine() {
   const d = discountFraction(); if (d <= 0) return;
   const base = quote.reduce((s, i) => s + qp(i) * i.qty, 0);
   if (base <= 0) return;
-  const amount = Math.round(base * d * 100) / 100;
-  quote.push({ id: 'discount', type: 'labour', name: 'Discount (' + fmtPct(quoteDiscountPct) + '%)', code: '', price: -amount, qty: 1, cost: 0, gpCost: 0 });
+  const per = typeof scchPerLine === 'function' && scchPerLine();   // SCOPE_CHOICES: each option its own discount, never below its base rate
+  const amount = per ? Math.round(quote.reduce((s, i) => s + qp(i) * i.qty * scchF(i), 0) * 100) / 100 : Math.round(base * d * 100) / 100;
+  if (per && !(amount > 0)) return;
+  const dname = per && quote.some(i => !scchSkip(i) && scchF(i) < d - 1e-9) ? 'Discount (' + fmtPct(quoteDiscountPct) + '% on the options above their base rate)' : 'Discount (' + fmtPct(quoteDiscountPct) + '%)';
+  quote.push({ id: 'discount', type: 'labour', name: dname, code: '', price: -amount, qty: 1, cost: 0, gpCost: 0 });
 }
 function setQuoteDiscount(pct) {
   quoteDiscountPct = Math.min(50, Math.max(0, Math.round((parseFloat(pct) || 0) * 10) / 10));
@@ -3769,7 +3785,7 @@ async function sendQuoteToSM8() {
   if (typeof soConfirmJobDesc==='function' && jobNumber && !soConfirmJobDesc(jobNumber, jobDescription)) jobDescription='';   // keep ServiceM8's
   showToast('Sending to ServiceM8...');
   try {
-    const res=await fetch(PROXY+'/send-quote',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({quoteItems:(typeof usCur==='function'&&usCur()?quote.filter(i=>i.id!=='uplift'):quote).map(i=>({name:i.name,qty:i.qty,price:typeof qp==='function'?Math.round(qp(i)*100)/100:i.price,...(typeof usShare==='function'&&usShare(i)?{basePrice:Number(i.price),upliftInc:Math.round(usShare(i)*100)/100}:{}),cost:quoteLineCost(i),code:i.code||'',type:i.type||'reece',uuid:i.type==='bundle'?i.id:'',...(i.type==='bundle'&&i.mod&&typeof bmOn==='function'&&bmOn()?{bundleMod:i.mod.parts.filter(p=>Number(p.qty)>0).map(p=>({uuid:p.uuid||'',code:p.code||'',name:p.name,qty:Number(p.qty),sell:Number(p.sell)||0,cost:Number(p.cost)||0}))}:{}),...(i.type==='labour'?{lineKind:lineKindOf(i)}:{})})),totalInc,jobNumber,...(jobDescription?{jobDescription}:{}),...(invoiceDescription?{invoiceDescription}:{}),...(diaryNote?{diaryNote}:{}),...(sbT&&sbT.scopeBilling?{scopeBilling:sbT.scopeBilling}:{})})});
+    const res=await fetch(PROXY+'/send-quote',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({quoteItems:(typeof usCur==='function'&&usCur()?quote.filter(i=>i.id!=='uplift'):quote).map(i=>({name:i.name,qty:i.qty,price:typeof qp==='function'?Math.round(qp(i)*100)/100:i.price,...(typeof usShare==='function'&&usShare(i)?{basePrice:Number(i.price),upliftInc:Math.round(usShare(i)*100)/100}:{}),cost:quoteLineCost(i),code:i.code||'',type:i.type||'reece',uuid:i.type==='bundle'?i.id:'',...(i.type==='bundle'&&i.mod&&typeof bmOn==='function'&&bmOn()?{bundleMod:i.mod.parts.filter(p=>Number(p.qty)>0).map(p=>{const o=(i.mod.orig||[]).find(x=>x.uuid&&x.uuid===p.uuid);return {uuid:p.uuid||'',code:p.code||'',name:p.name,qty:Number(p.qty),sell:Number(p.sell)||0,cost:Number(p.cost)||0,...(typeof blabOn==='function'&&blabOn()&&o&&Math.abs((Number(o.sell)||0)-(Number(p.sell)||0))>0.004?{ownSell:Number(p.sell)||0}:{})};})}:{}),...(i.type==='labour'?{lineKind:lineKindOf(i)}:{})})),totalInc,jobNumber,...(jobDescription?{jobDescription}:{}),...(invoiceDescription?{invoiceDescription}:{}),...(diaryNote?{diaryNote}:{}),...(sbT&&sbT.scopeBilling?{scopeBilling:sbT.scopeBilling}:{})})});
     const data=await res.json();
     if(res.ok&&data.success){
       showToast(data.practice ? '🎓 Practice only, nothing was sent' : '✅ Quote sent to ServiceM8!');
@@ -4549,7 +4565,8 @@ function renderQLabour() {
 }
 
 // sticky bar: total, GP % (same maths as the GP panel), Send
-function updateQuoteBar() {
+function updateQuoteBar() { updateQuoteBar0(); if (typeof scchBar === 'function') scchBar(); }
+function updateQuoteBar0() {
   const tot = document.getElementById('qbar-total'); if (!tot) return;
   const totalInc = quote.reduce((s, i) => s + qp(i) * i.qty, 0);
   tot.textContent = '$' + totalInc.toFixed(2);
@@ -5048,18 +5065,20 @@ function scoHint() {
   const empty = S.find(x => !scoMem(x.id).length); if (empty) return 'Add labour, materials or a bundle to “' + (empty.name || 'the new scope') + '”.';
   const noname = S.find(x => !String(x.name || '').trim()); if (noname) return 'Give each scope a name the client will read (tap a suggestion, or ✨ Write with AI).';
   const nowords = S.find(x => !scoPlainBundle(x) && !String(x.desc || '').trim()); if (nowords) return 'Tap ✨ Write with AI on “' + nowords.name + '” for the wording the client reads.';
+  const lone = typeof scchLone === 'function' ? scchLone() : ''; if (lone) return lone;
   return 'Check the total, add photos, then tap Send to client.';
 }
 function scoCardHead(x) {
   const mem = scoMem(x.id), P = typeof usCur === 'function' ? usCur() : null, tot = mem.reduce((a, i) => a + qpP(P, i) * i.qty, 0), g = scoGp(mem);
   const fl = quoteJobType && GP_SETTINGS.targets[quoteJobType], opt = mem[0] && mem[0].optional;
   return '<span class="sco-chev" aria-hidden="true">▸</span><span class="sco-tt"><span class="sco-name">' + escHtml(String(x.name || '').trim() || 'New scope (no name yet)') + '</span>'
-    + '<span class="sco-meta">' + mem.length + ' line' + (mem.length === 1 ? '' : 's') + (opt ? ' · <b class="sco-optb">Optional</b>' : '') + (g ? ' · <span class="sco-gp ' + (fl && g.gp < fl - 1e-9 ? 'low' : 'ok') + '">GP ' + Math.round(g.gp * 100) + '%</span>' : '') + '</span></span>'
+    + '<span class="sco-meta">' + mem.length + ' line' + (mem.length === 1 ? '' : 's') + (opt ? ' · <b class="sco-optb">Optional</b>' : '') + (typeof scchScopeHead === 'function' && scchScopeHead(x, mem) != null ? scchScopeHead(x, mem) : g ? ' · <span class="sco-gp ' + (fl && g.gp < fl - 1e-9 ? 'low' : 'ok') + '">GP ' + Math.round(g.gp * 100) + '%</span>' : '') + '</span></span>'
     + '<span class="sco-price">' + scoMoney(tot) + '</span>';
 }
 function scoCardBody(x) {
   const plain = scoPlainBundle(x), key = plain ? String(x.fromBundle) : 'S:' + x.id, mem = scoMem(x.id);
-  const opt = mem[0] && mem[0].optional, optLab = !opt ? 'Required · tap to make it optional' : mem[0].defaultOn ? 'Optional · starts ticked for the client' : 'Optional · starts unticked for the client';
+  let opt = mem[0] && mem[0].optional, optLab = !opt ? 'Required · tap to make it optional' : mem[0].defaultOn ? 'Optional · starts ticked for the client' : 'Optional · starts unticked for the client';
+  if (opt && x.pick && typeof scchOn === 'function' && scchOn()) optLab = mem[0].defaultOn ? 'Group ' + x.pick + ' · starts chosen for the client' : 'Group ' + x.pick + ' · alternative (tap: start with this one chosen)';
   return '<label class="sco-l">Name the client reads<input class="sco-in" data-scof="name" maxlength="80" value="' + escHtml(x.name || '') + '" placeholder="e.g. Replace vanity and tapware" autocomplete="off"></label>'
     + (String(x.name || '').trim() ? '' : '<div class="sco-chips">' + SCO_NAMES.map(n => '<button type="button" class="sco-chip" data-sconame="' + escHtml(n) + '">' + escHtml(n) + '</button>').join('') + '</div>')
     + '<div class="sco-sug" data-scosug hidden></div>'
@@ -5068,12 +5087,14 @@ function scoCardBody(x) {
     + '<div class="sco-lines" data-scolines></div>'
     + '<div class="sco-adds"><button type="button" class="sco-add" data-scoadd="labour">＋ Labour</button><button type="button" class="sco-add" data-scoadd="mats">＋ Materials</button><button type="button" class="sco-add" data-scoadd="bundles">＋ Bundle</button></div>'
     + (mem.length ? '<button type="button" class="op-btn sco-opt' + (opt ? ' on' : '') + '" data-opt="' + escHtml(key) + '">' + optLab + '</button>' : '')
+    + (typeof scchPickHtml === 'function' ? scchPickHtml(x, mem) : '')
     + (mem.length && document.getElementById('gq-bar') ? '<label class="qs-same gq-opt"><input type="checkbox" data-gqopt' + (opt ? ' checked' : '') + '> Optional for the client (they can tick it or leave it)</label>' : '')
     + '<label class="qs-same sco-show"><input type="checkbox" data-scof="show"' + (x.show ? ' checked' : '') + '> Show this scope\'s materials and labour to the client</label>'
     + '<div class="sco-foot"><button type="button" class="sco-rm" data-scorm>🗑 Remove this scope</button><button type="button" class="sco-done" data-scoclose>Done ▴</button></div>';
 }
 function scoRender() {
   const box = document.getElementById('sco-list'); if (!box || !scoMode()) return;
+  if (typeof scchNorm === 'function') scchNorm();
   if (scoAssign()) return renderQuote();
   if (document.getElementById('gq-bar')) gqPickSub();   // GUIDED: the scope on this page is the open one          // lines just placed: draw again (this runs at the end of that)
   const S = secGet(), have = new Map([...box.querySelectorAll(':scope > .sco-card')].map(c => [c.dataset.sco, c]));
@@ -5098,7 +5119,7 @@ function scoRender() {
   scoSyncDesc(); if (typeof ssRender === 'function') ssRender();
   if (document.getElementById('gq-bar')) gqRefresh();
 }
-function scoBodyKey(x) { const m = scoMem(x.id); return [!!document.getElementById('gq-bar'), m.length, m[0] && m[0].optional, m[0] && m[0].defaultOn, !!String(x.name || '').trim(), scoPlainBundle(x)].join('|'); }
+function scoBodyKey(x) { const m = scoMem(x.id); return [x.pick || '', !!document.getElementById('gq-bar'), m.length, m[0] && m[0].optional, m[0] && m[0].defaultOn, !!String(x.name || '').trim(), scoPlainBundle(x)].join('|'); }
 function scoSetField(id, f, v) {
   const S = secGet().slice(), x = S.find(y => y.id === id); if (!x) return;
   if (f === 'show') x.show = !!v; else { x[f] = v; if (x.fromBundle) x.edited = true; }
@@ -5346,7 +5367,7 @@ function gqRenderScopes() {
   const S = secGet(); gqPickSub();
   document.querySelectorAll('#sco-list > .sco-card').forEach(c => { c.hidden = c.dataset.sco !== gqSub; });
   const hd = document.getElementById('gq-scohead'), k = S.findIndex(x => x.id === gqSub);
-  if (hd) { hd.hidden = k < 0; if (k >= 0) { const mem = scoMem(gqSub), P = typeof usCur === 'function' ? usCur() : null, tot = mem.reduce((a, i) => a + qpP(P, i) * i.qty, 0), g = scoGp(mem); hd.textContent = 'Scope ' + (k + 1) + ' of ' + S.length + ' · ' + scoMoney(tot) + (g && acc('gp') ? ' · GP ' + Math.round(g.gp * 100) + '% (staff only)' : ''); } }
+  if (hd) { hd.hidden = k < 0; if (k >= 0) { const mem = scoMem(gqSub), P = typeof usCur === 'function' ? usCur() : null, tot = mem.reduce((a, i) => a + qpP(P, i) * i.qty, 0), g = scoGp(mem); hd.textContent = 'Scope ' + (k + 1) + ' of ' + S.length + ' · ' + scoMoney(tot) + ((r9 => r9 && acc('gp') ? (r9.txt ? ' · ' + r9.txt + (r9.low ? ' ⚠ below the base rate' : '') + ' (staff only)' : '') + (S[k].pick ? ' · Client picks ONE: group ' + S[k].pick : '') : g && acc('gp') ? ' · GP ' + Math.round(g.gp * 100) + '% (staff only)' : '')(typeof scchScopeGp === 'function' ? scchScopeGp(S[k], mem) : null)); } }
   const ask = document.getElementById('gq-ask'); if (ask) { ask.hidden = gqSub !== 'ask'; ask.querySelector('.gq-ask-t').textContent = S.length ? 'Add another scope?' : 'Start your first scope'; ask.querySelector('[data-gqaskno]').hidden = !S.length; }
   gqScopeTabs();
 }
@@ -5455,7 +5476,8 @@ function gqBuild() {
 // GP per labour hour small, and 🏷 Discount with its limit (tap: the Price page with the discount open).
 const GQ_GP_PAGES = ['scopes', 'price', 'review', 'preview', 'send'];
 function gqGpOn() { return !!(CURRENT_USER && cqFeat && cqFeat.gpAll && acc('gp')); }
-function gqGpRender() {
+function gqGpRender() { gqGpRender0(); if (typeof scchChip === 'function') scchChip(); }
+function gqGpRender0() {
   const el = document.getElementById('gq-gp'); if (!el) return;
   const scr = document.getElementById('screen-quote'), lines = quote.filter(i => i.id !== 'discount');
   if (scr) scr.classList.toggle('gq-gpall', gqGpOn());
@@ -7453,6 +7475,7 @@ document.addEventListener('click', e => {
   const b = e.target.closest && e.target.closest('.op-btn[data-opt]'); if (!b) return;
   e.stopPropagation();
   const k = b.dataset.opt, grp = /^S:/.test(k) ? quote.filter(i => 'S:' + i.sec === k) : quote.filter(i => String(i.id) === k), it = grp[0]; if (!it) return;
+  if (typeof scchOptTap === 'function' && scchOptTap(k, grp)) return;
   const st = !it.optional ? 1 : !it.defaultOn ? 2 : 0;   // Required → Optional (unticked) → Optional (ticked) → Required
   const put = v => grp.forEach(x => { if (v) { x.optional = true; x.defaultOn = v === 2; } else { delete x.optional; delete x.defaultOn; } });
   put(st);
@@ -7522,7 +7545,7 @@ document.addEventListener('input', e => {
 // ── REPORT A PROBLEM ─────────────────────────────────────────────────────────
 // Logged-in staff only. Their words plus what the app knows (screen, version, phone, recent errors and — if
 // ticked — the job number and quote lines). Saved on our server and emailed to Matt. Never to ServiceM8.
-const APP_VERSION = '2026-12-05f pilot';   // bump on every release: logged-in phones see the change and refresh (nvCheck)
+const APP_VERSION = '2026-12-05g pilot';   // bump on every release: logged-in phones see the change and refresh (nvCheck)
 const RP_ERRORS = [];
 window.addEventListener('error', e => { RP_ERRORS.push(new Date().toISOString().slice(11, 19) + ' ' + String(e.message || 'error').slice(0, 200) + (e.filename ? ' @' + String(e.filename).split('/').pop() + ':' + e.lineno : '')); if (RP_ERRORS.length > 20) RP_ERRORS.shift(); });
 window.addEventListener('unhandledrejection', e => { RP_ERRORS.push(new Date().toISOString().slice(11, 19) + ' ' + String((e.reason && e.reason.message) || e.reason || 'rejected').slice(0, 200)); if (RP_ERRORS.length > 20) RP_ERRORS.shift(); });
@@ -7870,7 +7893,8 @@ async function cqFromJob() {
 
 // What Send to client sends, built in ONE place: the Preview (QUOTE_PREVIEW) shows exactly this, and saves nothing.
 // Answers null (after a message) when something must be fixed first.
-async function cqBody() {
+async function cqBody() { const b = await cqBody0(); return b && typeof scchBody === 'function' ? scchBody(b) : b; }
+async function cqBody0() {
   const job = cqJob();
   if (!/^\d{1,8}$/.test(job)) return showToast('Enter the job number first');
   if (!quote.length) return showToast('The quote has no lines yet');
@@ -8932,6 +8956,12 @@ function bpProducts(items) {
 // and the GP by the change in their costs. Send writes this job's lines from the changed list; the bundle in
 // ServiceM8 is never written. Staff see "Modified for this job" on the line; the client sees the bundle as usual.
 function bmOn() { return !!(PILOT_UI && CURRENT_USER && typeof cqFeat !== 'undefined' && cqFeat && cqFeat.bundleEdit); }
+// BUNDLE_LABOUR (Matt 5 Dec): the labour in a bundle changed for this job: its hours and its sell price per hour (inc GST).
+// The line's price and the GP move live (cost per hour stays as the labour rules say). Send writes this job's line at
+// that rate; the bundle in ServiceM8 is never written.
+function blabOn() { return bmOn() && !!cqFeat.bundleLabour; }
+const BM_LAB = /\btech\b|tech\s*\d|labou?r|apprentice|\btech app/i;
+function bmIsLab(p) { return !!p && !p.added && (p.lab === true || (p.lab === undefined && BM_LAB.test(String(p.name || '') + ' ' + String(p.code || '')))); }
 const bmR2 = v => Math.round((Number(v) || 0) * 100) / 100, bmKey = c => String(c || '').toUpperCase().replace(/^REC/, '').replace(/-\d+$/, '');
 function bmDelta(i) {
   const m = i && i.mod; if (!m || !Array.isArray(m.parts) || !Array.isArray(m.orig)) return { sell: 0, cost: 0 };
@@ -8940,7 +8970,7 @@ function bmDelta(i) {
 }
 function bmCost(i, bc) { return bc.cost + (i.mod && bmOn() ? bmDelta(i).cost : 0); }
 function bmEq(i, bc) { return i.mod && bmOn() ? i.mod.parts.filter(p => Number(p.qty) > 0 && Number(p.cost) >= 50).map(p => ({ code: p.code, name: p.name, qty: Number(p.qty), unit: Number(p.cost), retail: Number(p.sell) || null })) : bc.eq; }
-function bmSame(m) { const k = a => JSON.stringify(a.map(p => [p.uuid || p.code || p.name, Number(p.qty) || 0])); return k(m.parts) === k(m.orig); }
+function bmSame(m) { const k = a => JSON.stringify(a.map(p => [p.uuid || p.code || p.name, Number(p.qty) || 0, bmR2(p.sell)])); return k(m.parts) === k(m.orig); }
 function bmApply(i) {   // the line's price follows its parts; back to the bundle as built = no change kept
   if (!i || !i.mod) return;
   if (bmSame(i.mod)) { i.price = i.mod.basePrice; delete i.mod; return; }
@@ -8973,7 +9003,7 @@ async function bmOpen(id) {
   if (!it.mod) {
     try {
       const j = await (await fetch(PROXY + '/bundle-costs?bundle=' + encodeURIComponent(it.id))).json();
-      const orig = (j.parts || []).filter(l => l.source !== 'perBundle').map(l => ({ uuid: l.uuid || '', code: l.code || '', name: l.name, qty: Number(l.qty) || 0, cost: bmR2(l.unit), sell: bmR2(l.sell) }));
+      const orig = (j.parts || []).filter(l => l.source !== 'perBundle').map(l => ({ uuid: l.uuid || '', code: l.code || '', name: l.name, qty: Number(l.qty) || 0, cost: bmR2(l.unit), sell: bmR2(l.sell), ...(l.source === 'rule' && BM_LAB.test(String(l.name || '') + ' ' + String(l.code || '')) ? { lab: true } : { lab: false }) }));
       if (!orig.length) throw new Error('no parts');
       bmSt.orig = orig; bmSt.base = Number(it.price) || 0;
     } catch (e) { document.getElementById('bm-body').innerHTML = '<div class="rp-small">Could not read this bundle\'s parts. Check the connection and try again.</div>'; return; }
@@ -8996,16 +9026,19 @@ function bmRender() {
   const it = bmSt.it, parts = bmParts(), m = it.mod, orig = m ? m.orig : bmSt.orig;
   document.getElementById('bm-body').innerHTML = '<div class="bm-list">' + parts.map((p, k) => {
     const was = orig.find(o => (o.uuid && o.uuid === p.uuid) || (!o.uuid && o.name === p.name)), off = !(Number(p.qty) > 0);
-    const note = p.swapped ? 'swapped in for ' + escHtml(p.swapped) : p.added ? 'added for this job' : was && Number(was.qty) !== Number(p.qty) ? (off ? 'removed' : 'was ' + was.qty) : '';
-    return '<div class="bm-row' + (off ? ' off' : '') + (bmSt.swap === k ? ' sw' : '') + '"><div class="bm-name">' + escHtml(p.name) + '<small>' + escHtml(p.code || 'no code') + ' · $' + bmR2(p.sell).toFixed(2) + ' each' + (note ? ' · <b>' + note + '</b>' : '') + '</small></div>'
+    const lab = blabOn() && bmIsLab(p), rateWas = lab && was && Math.abs(bmR2(was.sell) - bmR2(p.sell)) > 0.004 ? bmR2(was.sell) : null;
+    const note = p.swapped ? 'swapped in for ' + escHtml(p.swapped) : p.added ? 'added for this job' : was && Number(was.qty) !== Number(p.qty) ? (off ? 'removed' : 'was ' + was.qty + (lab ? ' h' : '')) : '';
+    return '<div class="bm-row' + (off ? ' off' : '') + (bmSt.swap === k ? ' sw' : '') + '"><div class="bm-name">' + escHtml(p.name) + '<small>' + escHtml(p.code || 'no code') + ' · $' + bmR2(p.sell).toFixed(2) + ' each' + (note ? ' · <b>' + note + '</b>' : '') + (rateWas != null ? ' · <b>rate was $' + rateWas.toFixed(2) + '/h</b>' : '') + '</small></div>'
       + (off ? '<button type="button" class="bm-b" data-bmback="' + k + '">Put back</button>'
-        : '<div class="bm-qty"><button type="button" class="bm-b" data-bmq="' + k + '" data-d="-1" aria-label="Less">−</button><input data-bmqi="' + k + '" inputmode="decimal" value="' + (Number(p.qty) || 0) + '" aria-label="Quantity"><button type="button" class="bm-b" data-bmq="' + k + '" data-d="1" aria-label="More">+</button></div>'
+        : '<div class="bm-qty"><button type="button" class="bm-b" data-bmq="' + k + '" data-d="-1" aria-label="Less">−</button><input data-bmqi="' + k + '" inputmode="decimal" value="' + (Number(p.qty) || 0) + '" aria-label="' + (lab ? 'Hours' : 'Quantity') + '"><button type="button" class="bm-b" data-bmq="' + k + '" data-d="1" aria-label="More">+</button>' + (lab ? '<span class="bm-hrs">hours</span>' : '') + '</div>'
+          + (lab ? '<label class="bm-rate">$<input data-bmrate="' + k + '" inputmode="decimal" value="' + bmR2(p.sell).toFixed(2) + '" aria-label="Sell price per hour inc GST">/h inc GST</label>' : '')
           + '<button type="button" class="bm-b" data-bmswap="' + k + '">' + (bmSt.swap === k ? 'Cancel swap' : 'Swap') + '</button><button type="button" class="bm-b bm-x" data-bmdel="' + k + '" aria-label="Remove">✕</button>') + '</div>';
   }).join('') + '</div>';
   const body = document.getElementById('bm-body');
   const upd = (k, f) => { const ps = bmParts().map(p => ({ ...p })); f(ps, k); bmSet(ps); };
   body.querySelectorAll('[data-bmq]').forEach(b => b.onclick = () => upd(+b.dataset.bmq, (ps, k) => { ps[k].qty = Math.max(0, bmR2((Number(ps[k].qty) || 0) + Number(b.dataset.d))); if (!ps[k].qty && ps[k].added) ps.splice(k, 1); }));
   body.querySelectorAll('[data-bmqi]').forEach(b => b.onchange = () => upd(+b.dataset.bmqi, (ps, k) => { const v = parseFloat(b.value); ps[k].qty = Number.isFinite(v) && v >= 0 && v <= 999 ? bmR2(v) : ps[k].qty; if (!ps[k].qty && ps[k].added) ps.splice(k, 1); }));
+  body.querySelectorAll('[data-bmrate]').forEach(b => b.onchange = () => upd(+b.dataset.bmrate, (ps, k) => { const v = parseFloat(String(b.value).replace(/[$,\s]/g, '')); if (Number.isFinite(v) && v >= 0 && v <= 2000) ps[k].sell = bmR2(v); }));
   body.querySelectorAll('[data-bmdel]').forEach(b => b.onclick = () => upd(+b.dataset.bmdel, (ps, k) => { if (ps[k].added) ps.splice(k, 1); else ps[k].qty = 0; }));
   body.querySelectorAll('[data-bmback]').forEach(b => b.onclick = () => upd(+b.dataset.bmback, (ps, k) => { const o = orig.find(x => (x.uuid && x.uuid === ps[k].uuid) || x.name === ps[k].name); ps[k].qty = o && o.qty > 0 ? o.qty : 1; }));
   body.querySelectorAll('[data-bmswap]').forEach(b => b.onclick = () => { const k = +b.dataset.bmswap; bmSt.swap = bmSt.swap === k ? -1 : k; const q = document.getElementById('bm-q'); q.placeholder = bmSt.swap >= 0 ? '🔁 Swap ' + bmParts()[k].name.slice(0, 40) + ' for: search products' : '➕ Add a part: search products'; bmRender(); if (bmSt.swap >= 0) q.focus(); });
@@ -9051,17 +9084,18 @@ function blSync() {
 // Staff only: the Job GP for (a) the required lines only, (b) every option ticked, (c) the lowest-GP choice the
 // client could make; and each option's own GP. Discounts are a % (they scale with what is picked) and are capped so
 // that EVERY choice the client can make keeps the Job GP at or above the target.
-function gpOf(keep) { if (typeof usCur === 'function') usCur(); const q = quote; usLock++; try { quote = q.filter(keep); return calcGP(); } finally { quote = q; usLock--; } }   // the uplift shares are fixed from the whole quote first
+function gpOf(keep, gopt) { if (typeof usCur === 'function') usCur(); const q = quote, o = typeof scchOuter !== 'undefined' ? scchOuter : null; usLock++; if (typeof scchOuter !== 'undefined') scchOuter = o || q; try { quote = q.filter(keep); return calcGP(gopt); } finally { quote = q; usLock--; if (typeof scchOuter !== 'undefined') scchOuter = o; } }   // the uplift shares are fixed from the whole quote first
 const gpPct = g => (g && g.sellExFull > 0 ? (g.sellExFull - g.cost) / g.sellExFull : null);   // before the discount
 function gpCombos() {
   // one option per optional line, or per optional labour-and-materials section (all its lines go together)
-  const opts = []; for (const i of quote) { if (!i.optional || i.id === 'discount' || i.id === 'uplift') continue; const k = optKey(i); if (!opts.some(o => o.id === k)) opts.push({ id: k, name: i.sec && typeof secName === 'function' ? secName(i.sec) : i.name }); }
+  const opts = []; for (const i of quote) { if (!i.optional || i.id === 'discount' || i.id === 'uplift') continue; const k = optKey(i); if (!opts.some(o => o.id === k)) opts.push({ id: k, name: i.sec && typeof secName === 'function' ? secName(i.sec) : i.name, pick: typeof scchPick === 'function' ? scchPick(i) : '' }); }
   if (!opts.length) return null;
   const n = Math.min(opts.length, 10), out = [];
-  for (let m = 0; m < 1 << n; m++) { const on = new Set(opts.filter((o, k) => k >= n || m & (1 << k)).map(o => o.id)); out.push({ on, g: gpOf(i => !i.optional || on.has(optKey(i))) }); }
+  for (let m = 0; m < 1 << n; m++) { const on = new Set(opts.filter((o, k) => k >= n || m & (1 << k)).map(o => o.id)); if (typeof scchValid !== 'function' || scchValid(on, opts)) out.push({ on, g: gpOf(i => !i.optional || on.has(optKey(i))) }); }
   return { opts, list: out.filter(c => c.g.sellExFull > 0) };
 }
-function gpOptionsHtml() {
+function gpOptionsHtml() { if (typeof scchHasOpts === 'function' && scchHasOpts() && scchSummary()) return '<div class="gpo"><b>Each option on its own (staff only):</b><div class="scch-list">' + scchListHtml() + '</div></div>'; return gpOptionsHtml0(); }
+function gpOptionsHtml0() {
   const c = gpCombos(); if (!c || !c.list.length) return '';
   const pct = v => (v == null ? '—' : (v * 100).toFixed(1) + '%'), req = gpOf(i => !i.optional), all = gpOf(() => true);
   const low = c.list.reduce((a, b) => (gpPct(b.g) < gpPct(a.g) ? b : a));
@@ -9074,6 +9108,209 @@ function gpOptionsHtml() {
     + '<div class="eq-small">Discounts are a % of what the client picks, and are capped so every choice keeps the target.</div></div>';
 }
 
+
+
+// ── SCOPE CHOICES (SCOPE_CHOICES, logged in; Matt 5 Dec) ──────────────────────────────────────────────────────
+// When scopes are optional the client may take only some of them, so the GP is never lumped together:
+//  · each part (the required items, and each optional scope) has its own GP: %, dollars and GP per labour hour, with
+//    major equipment set aside and the base rates as set (55% Maintenance, 45% Construction, 45% Hot water);
+//  · the sticky GP chip shows the combination selected now (what the client starts with), and "Show each option" lists
+//    each option's GP and the lowest and highest the client could end on (red if any choice is below the base rate);
+//  · scopes can be grouped "Client picks ONE of these": GP for each alternative, the total is a from–to range, the
+//    client page shows them side by side and the client picks one;
+//  · a discount is judged per option: each part gets the discount only down to its own base rate, never below it
+//    (a part at or below its base rate gets none); the client's option discount is capped the same way;
+//  · the client page, the Accept, and ServiceM8 after acceptance follow the actual choice (the server does that part).
+function scchOn() { return !!(PILOT_UI && CURRENT_USER && typeof cqFeat !== 'undefined' && cqFeat && cqFeat.scopeChoices); }
+const SC_GROUPS = ['A', 'B', 'C', 'D'];
+let scchOuter = null, scchC = { k: '', v: null };
+const scchQ = () => scchOuter || quote;
+function scchPick(i) { if (!scchOn() || !i || !i.optional || !i.sec) return ''; const x = secGet().find(y => y.id === i.sec); return x && SC_GROUPS.includes(x.pick) ? x.pick : ''; }
+function scchPartOf(i) { return i.optional ? optKey(i) : 'REQ'; }
+const scchSkip = i => i.id === 'discount' || (i.id === 'uplift' && typeof usCur === 'function' && usCur());
+function scchHasOpts() { return scchOn() && scchQ().some(i => i.optional && !scchSkip(i)); }
+function scchPerLine() { return scchHasOpts() && discountFraction() > 0; }
+function scchParts(Q) {
+  const out = [{ key: 'REQ', name: 'Required items', pick: '', defaultOn: true }];
+  for (const i of Q || scchQ()) { if (!i.optional || scchSkip(i)) continue; const k = optKey(i); if (!out.some(o => o.key === k)) out.push({ key: k, name: i.sec && typeof secName === 'function' ? secName(i.sec) : i.name, pick: scchPick(i), defaultOn: !!i.defaultOn }); }
+  return out;
+}
+function scchValid(on, opts) { if (!scchOn()) return true; const g = {}; for (const o of opts) if (o.pick) g[o.pick] = (g[o.pick] || 0) + (on.has(o.id || o.key) ? 1 : 0); return Object.values(g).every(n => n === 1); }
+function scchCalc(Q, keep) { if (typeof usCur === 'function') usCur(); const save = quote; usLock++; try { quote = Q.filter(keep); return calcGP({ noDisc: true }); } finally { quote = save; usLock--; } }
+function scchBundleHours(i) {
+  if (!scchOn() || !i || i.type !== 'bundle') return 0;
+  if (i.mod && typeof bmOn === 'function' && bmOn()) return i.mod.parts.reduce((t, p) => t + (bmIsLab(p) ? Number(p.qty) || 0 : 0), 0);
+  const bc = bundleCosts && bundleCosts[i.id]; return bc && bc.hours > 0 ? bc.hours : 0;
+}
+// per part: the GP inputs before any discount, its room to discount (to its base rate), its price, its hours
+function scchData() {
+  if (!scchOn()) return null;
+  const Q = scchQ(), t = quoteJobType ? GP_SETTINGS.targets[quoteJobType] : null;
+  const key = [quoteJobType, t, eqMin(), bundleCosts ? Object.keys(bundleCosts).length : 0, JSON.stringify(secGet().map(x => [x.id, x.pick || ''])),
+    JSON.stringify(Q.filter(i => i.id !== 'discount').map(i => [i.id, i.qty, i.price, i.optional ? 1 : 0, i.defaultOn ? 1 : 0, i.sec || '', i.cost, i.gpCost, i.equip, i.eqOff, i.hours, i.mod ? i.mod.parts : 0]))].join('|');
+  if (scchC.k === key) return scchC.v;
+  const parts = scchParts(Q), v = { t, parts, g: {}, room: {}, inc: {} };
+  for (const p of parts) {
+    const keep = i => !scchSkip(i) && scchPartOf(i) === p.key, g = scchCalc(Q, keep); v.g[p.key] = g;
+    v.inc[p.key] = Q.filter(keep).reduce((a, i) => a + qp(i) * i.qty, 0);
+    const r = t != null && g.sellExFull > 0 ? Math.max(0, Math.min(0.5, (g.sellExFull - g.cost / (1 - t)) / (g.sellExFull + (g.eSellEx || 0)))) : null;
+    v.room[p.key] = r == null ? null : r < 0.005 ? 0 : r;
+  }
+  scchC = { k: key, v }; return v;
+}
+function scchRooms() { const D = scchData(); return D && D.t != null ? D.room : null; }
+function scchFPart(k) { const d = discountFraction(), R = scchRooms(); if (!R) return d; const r = R[k]; return r == null ? 0 : Math.min(d, r); }
+function scchF(i) { return scchFPart(scchPartOf(i)); }
+// one part on its own, or a choice the client could make: GP %, GP $ (ex GST), total inc GST, labour hours
+function scchStat(keys, lvPct) {
+  const D = scchData(); if (!D) return null; const per = scchPerLine(), d = discountFraction();
+  let s = 0, c = 0, inc = 0, hrs = 0;
+  for (const p of D.parts) {
+    if (!keys.has(p.key)) continue; const g = D.g[p.key], room = D.room[p.key];
+    const f = per ? (room == null ? 0 : Math.min(d, room)) : d;
+    const L = lvPct > 0 ? Math.min(lvPct / 100, room == null ? 0 : Math.max(0, Math.floor((1 - (1 - room) / (1 - f)) * 1000) / 1000)) : 0, Dk = 1 - (1 - f) * (1 - L);
+    if (g && g.sellExFull > 0) { s += g.sellExFull - Dk * (g.sellExFull + (g.eSellEx || 0)); c += g.cost; }
+    inc += D.inc[p.key] * (1 - Dk); hrs += g ? g.hours || 0 : 0;
+  }
+  return { gp: s > 0 ? (s - c) / s : null, gpEx: s - c, inc, hrs, perHr: hrs > 0 && s > 0 ? (s - c) / hrs : null };
+}
+// the option discount level a choice reaches (as the server works it out)
+function scchLadder(on) {
+  if (!(typeof ldOn === 'function' && ldOn())) return 0; const L = ldGet(); if (!L.on || !Array.isArray(L.levels)) return 0;
+  const D = scchData(); const metric = L.mode === 'value' ? [...on].reduce((t, k) => t + (D.inc[k] || 0), 0) : [...on].filter(k => k !== 'REQ').length;
+  const got = L.levels.filter(x => metric >= x.min).pop(); return got ? got.pct : 0;
+}
+function scchCombos() {
+  const D = scchData(); if (!D) return []; const opts = D.parts.filter(p => p.key !== 'REQ'), n = Math.min(opts.length, 10), out = [];
+  for (let m = 0; m < 1 << n; m++) { const on = new Set(['REQ', ...opts.filter((o, k) => k >= n || m & (1 << k)).map(o => o.key)]); if (scchValid(on, opts)) out.push(on); }
+  return out;
+}
+function scchSel() { const D = scchData(); return new Set(D ? D.parts.filter(p => p.key === 'REQ' || p.defaultOn).map(p => p.key) : ['REQ']); }
+function scchSummary() {
+  const D = scchData(); if (!D || D.t == null) return null;
+  const sel = scchSel(), cs = scchCombos().map(on => ({ on, st: scchStat(on, scchLadder(on)) })).filter(x => x.st && x.st.inc > 0);
+  if (!cs.length) return null;
+  const byGp = cs.filter(x => x.st.gp != null).sort((a, b) => a.st.gp - b.st.gp), byInc = cs.slice().sort((a, b) => a.st.inc - b.st.inc);
+  return { t: D.t, sel: scchStat(sel, scchLadder(sel)), low: byGp[0] || null, high: byGp[byGp.length - 1] || null, min: byInc[0].st.inc, max: byInc[byInc.length - 1].st.inc, below: byGp.length ? byGp[0].st.gp < D.t - 1e-9 : false };
+}
+const scchM = v => '$' + Math.round(v).toLocaleString('en-AU'), scchP = v => (v == null ? '—' : Math.floor(v * 1000 + 1e-6) / 10 + '%');
+const scchNames = on => { const D = scchData(); return D.parts.filter(p => p.key !== 'REQ' && on.has(p.key)).map(p => p.name.slice(0, 32)).join(' + ') || 'required items only'; };
+function scchLine(label, st, t, extra) {
+  if (!st || st.gp == null) return '<div class="scch-row"><span>' + escHtml(label) + '</span><b>GP — (costs not known)</b></div>';
+  const low = st.gp < t - 1e-9;
+  return '<div class="scch-row' + (low ? ' low' : '') + '"><span>' + escHtml(label) + (extra || '') + '</span><b>GP ' + scchP(st.gp) + ' · ' + scchM(st.gpEx) + (st.perHr != null ? ' · ' + scchM(st.perHr) + '/h' : '') + (low ? ' · below ' + Math.round(t * 100) + '%' : '') + '</b></div>';
+}
+// "Show each option": every part's own GP, then the lowest and highest the client could end on
+function scchListHtml() {
+  const D = scchData(), S = scchSummary(); if (!D || !S) return '';
+  const t = D.t, one = k => scchStat(new Set([k]), 0), out = [];
+  if (D.inc.REQ > 0) out.push(scchLine('Required items', one('REQ'), t));
+  const plain = D.parts.filter(p => p.key !== 'REQ' && !p.pick);
+  for (const p of plain) out.push(scchLine('Option: ' + p.name.slice(0, 50), one(p.key), t, p.defaultOn ? ' <small>(starts ticked)</small>' : ''));
+  for (const g of SC_GROUPS) { const ps = D.parts.filter(p => p.pick === g); if (!ps.length) continue;
+    out.push('<div class="scch-gh">Client picks ONE (group ' + g + ')</div>'); for (const p of ps) out.push(scchLine(p.name.slice(0, 50), one(p.key), t, p.defaultOn ? ' <small>(starts chosen)</small>' : '')); }
+  const lowLow = S.low && S.low.st.gp < t - 1e-9, hiLow = S.high && S.high.st.gp < t - 1e-9;
+  out.push('<div class="scch-row' + (lowLow ? ' low' : '') + '"><span>Lowest the client could end on <small>(' + escHtml(S.low ? scchNames(S.low.on) : '') + ', ' + scchM(S.low ? S.low.st.inc : 0) + ')</small></span><b>GP ' + scchP(S.low && S.low.st.gp) + '</b></div>');
+  out.push('<div class="scch-row' + (hiLow ? ' low' : '') + '"><span>Highest the client could end on <small>(' + escHtml(S.high ? scchNames(S.high.on) : '') + ', ' + scchM(S.high ? S.high.st.inc : 0) + ')</small></span><b>GP ' + scchP(S.high && S.high.st.gp) + '</b></div>');
+  out.push('<div class="eq-small">Base rate ' + Math.round(t * 100) + '%. A discount only goes on an option above its base rate, and never takes it below.' + (S.max - S.min > 0.5 ? ' The client\'s total: ' + scchM(S.min) + ' to ' + scchM(S.max) + ', depending on what they choose.' : '') + '</div>');
+  return out.join('');
+}
+// the GP chip: the combination selected now; "Show each option" under it
+function scchChip() {
+  const el = document.getElementById('gq-gp'); if (!el) return;
+  let ex = document.getElementById('gq-each'); const S = !el.hidden && scchHasOpts() ? scchSummary() : null;
+  if (!S) { if (ex) ex.hidden = true; return; }
+  if (!ex) { ex = document.createElement('details'); ex.id = 'gq-each'; ex.className = 'gq-each'; ex.innerHTML = '<summary id="gq-each-s"></summary><div id="gq-each-b" class="scch-list"></div>'; el.appendChild(ex); }
+  ex.hidden = false;
+  const chip = document.getElementById('gq-gpchip'), gp = S.sel.gp, cls = 'qs-chip-gp ' + (gp == null ? 'none' : gp >= S.t - 1e-9 ? 'ok' : 'low');
+  const ct = 'GP ' + (gp == null ? '—' : Math.floor(gp * 100 + 1e-6) + '%') + ' · ' + (S.max - S.min > 0.5 ? scchM(S.min) + '–' + scchM(S.max) : scchM(S.sel.inc));
+  if (chip.textContent !== ct) chip.textContent = ct; if (chip.className !== cls) chip.className = cls;
+  const sm = 'Show each option' + (S.below ? ' · ⚠ a choice is below the base rate' : ''), su = document.getElementById('gq-each-s'); if (su.textContent !== sm) su.textContent = sm;
+  ex.classList.toggle('low', S.below);
+  const hr = document.getElementById('gq-gphr'), sub = 'Selected now: ' + scchM(S.sel.inc) + ' · target ' + Math.round(S.t * 100) + '%' + (S.sel.perHr != null ? ' · ' + scchM(S.sel.perHr) + ' GP per labour hour' : '');
+  if (hr && hr.textContent !== sub) hr.textContent = sub;
+  const b = document.getElementById('gq-each-b'), h = scchListHtml(); if (b.dataset.h !== h) { b.innerHTML = h; b.dataset.h = h; }
+}
+// the bottom bar: the range, and the GP of the combination selected now
+function scchBar() {
+  const S = scchHasOpts() ? scchSummary() : null; if (!S) return;
+  const tot = document.getElementById('qbar-total'), gpEl = document.getElementById('qbar-gp');
+  if (tot) tot.textContent = S.max - S.min > 0.5 ? scchM(S.min) + '–' + scchM(S.max) : '$' + S.sel.inc.toFixed(2);
+  if (gpEl && S.sel.gp != null) { gpEl.textContent = 'GP ' + (S.sel.gp * 100).toFixed(1) + '%'; gpEl.className = 'qbar-gp ' + (S.sel.gp >= S.t - 1e-9 ? 'ok' : 'bad'); }
+}
+function scchStepSum() {
+  const S = scchHasOpts() ? scchSummary() : null; if (!S) return '';
+  return (S.max - S.min > 0.5 ? scchM(S.min) + ' to ' + scchM(S.max) + ' inc GST (the client\'s choice)' : '$' + S.sel.inc.toFixed(2) + ' inc GST') + (typeof acc !== 'function' || acc('gp') ? ' · GP now ' + scchP(S.sel.gp) + (S.below ? ' · ⚠ a choice is below the base rate' : '') : '');
+}
+// a scope's own GP (after its own discount): on its card, and on the guided page's scope line
+function scchScopeGp(x, mem) {
+  if (!scchOn() || !mem.length) return null;
+  const D = scchData(); if (!D) return null;
+  const g = scchCalc(scchQ(), i => i.sec === x.id && !scchSkip(i)); if (!(g.sellExFull > 0)) return { txt: '', low: false };
+  const part = scchPartOf(mem[0]), room = D.room[part], f = scchPerLine() ? (room == null ? 0 : Math.min(discountFraction(), room)) : discountFraction();
+  const s = g.sellExFull - f * (g.sellExFull + (g.eSellEx || 0)), gp = (s - g.cost) / s, hrs = g.hours || 0;
+  return { txt: 'GP ' + Math.round(gp * 100) + '% · ' + scchM(s - g.cost) + (hrs > 0 ? ' · ' + scchM((s - g.cost) / hrs) + '/h' : ''), low: D.t != null && gp < D.t - 1e-9 };
+}
+function scchScopeHead(x, mem) {
+  const r = scchScopeGp(x, mem); if (!r) return null;
+  return (r.txt ? ' · <span class="sco-gp ' + (r.low ? 'low' : 'ok') + '">' + r.txt + '</span>' : '') + (x.pick ? ' · <b class="sco-pickb">Pick one: ' + x.pick + '</b>' : '');
+}
+function scchPickHtml(x, mem) {
+  if (!scchOn() || !mem.length) return '';
+  const b = (g, t) => '<button type="button" class="scch-pb' + ((x.pick || '') === g ? ' on' : '') + '" data-scchpick="' + g + '">' + t + '</button>';
+  return '<div class="scch-pick"><div class="scch-pt">Client picks ONE of these?</div><div class="scch-pbs">' + b('', 'No, on its own') + SC_GROUPS.slice(0, 3).map(g => b(g, 'Group ' + g)).join('') + '</div><div class="eq-small">Put the alternatives (e.g. three shower options) in the same group: the client sees them side by side and picks one; the total shows a from–to range.</div></div>';
+}
+// keep each group sound: only optional scopes; exactly one starts chosen
+function scchNorm() {
+  if (!scchOn()) return; const S = secGet(); let ch = false;
+  for (const x of S) { if (!x.pick) continue; const mem = quote.filter(i => i.sec === x.id); if (!mem.length || !mem[0].optional) { delete x.pick; ch = true; } }
+  for (const g of SC_GROUPS) {
+    const xs = S.filter(x => x.pick === g); if (!xs.length) continue;
+    const mems = xs.map(x => quote.filter(i => i.sec === x.id)); let first = mems.findIndex(m => m[0] && m[0].defaultOn); if (first < 0) first = 0;
+    mems.forEach((m, k) => m.forEach(i => { i.defaultOn = k === first; }));
+  }
+  if (ch) secSet(S);
+}
+function scchLone() { if (!scchOn()) return ''; const S = secGet(); for (const g of SC_GROUPS) { const xs = S.filter(x => x.pick === g); if (xs.length === 1) return 'Group ' + g + ' has only “' + (xs[0].name || 'one scope') + '”: add another alternative to the group, or tap “No, on its own”.'; } return ''; }
+function scchOptTap(k, grp) {   // the optional chip on a scope in a group: make this the one that starts chosen
+  if (!scchOn() || !/^S:/.test(k)) return false; const x = secGet().find(y => 'S:' + y.id === k); if (!x || !x.pick) return false;
+  const ids = secGet().filter(y => y.pick === x.pick).map(y => y.id); quote.forEach(i => { if (ids.includes(i.sec)) i.defaultOn = i.sec === x.id; });
+  updateQuoteUI(); renderQuote(); if (typeof qdSave === 'function') qdSave(); return true;
+}
+document.addEventListener('click', e => {
+  const b = e.target.closest && e.target.closest('[data-scchpick]'); if (!b || !scchOn()) return; e.stopPropagation();
+  const card = b.closest('.sco-card'), id = card && card.dataset.sco; if (!id) return;
+  const g = b.dataset.scchpick, S = secGet().slice(), x = S.find(y => y.id === id); if (!x) return;
+  if (g) {
+    const others = quote.filter(i => i.sec && i.sec !== id && (S.find(y => y.id === i.sec) || {}).pick === g), hasDefault = others.some(i => i.defaultOn);
+    x.pick = g; quote.filter(i => i.sec === id).forEach(i => { i.optional = true; i.defaultOn = !hasDefault; });
+  } else delete x.pick;
+  secSet(S); scchNorm(); updateQuoteUI(); renderQuote(); if (typeof qdSave === 'function') qdSave();
+});
+// the link: each client line's group, its own discount %, its option-discount cap; and (staff only, for after acceptance)
+// what it is in ServiceM8: its lines and its words on the Billing page
+function scchBody(b) {
+  const sync = !!(PILOT_UI && CURRENT_USER && typeof cqFeat !== 'undefined' && cqFeat && cqFeat.acceptSync);   // ACCEPT_SYNC (its own switch)
+  if ((!scchOn() && !sync) || !b || !b.body || !Array.isArray(b.body.lines)) return b;
+  if (scchOn()) scchNorm(); const rows = clientViewRows(); if (rows.length !== b.body.lines.length) return b;
+  const anyOpt = quote.some(i => i.optional && !scchSkip(i));
+  const has = scchHasOpts(), per = scchPerLine(), d = discountFraction(), R = scchRooms(), L = typeof ldOn === 'function' && ldOn() ? ldGet() : null;
+  b.body.lines = b.body.lines.map((l, k) => {
+    const r = rows[k], x = Object.assign({}, l), it = r.item || (r.items || [])[0];
+    if (r.item && r.item.id === 'discount') { if (per) { x.perLine = true; x.discountPct = quoteDiscountPct; } return x; }
+    if (!has || !it) return x;
+    const part = scchPartOf(it);
+    if (r.sec && r.sec.pick && r.optional) x.pick = r.sec.pick;
+    if (per) { const f = scchFPart(part); if (f > 0) x.discPct = Math.round(f * 100000) / 1000; }
+    if (L && L.on && R) { const room = R[part], f = per ? scchFPart(part) : d; x.ldCap = room == null ? 0 : Math.max(0, Math.floor((1 - (1 - room) / (1 - f)) * 1000) / 10); }
+    return x;
+  });
+  const r2 = v => Math.round((Number(v) || 0) * 100) / 100;
+  if (has || (sync && anyOpt)) b.body.sm8 = rows.map(r => ({ lines: (r.items || []).filter(i => i.id !== 'discount').map(i => Object.assign({ n: i.name, q: Number(i.qty) || 1 }, i.type === 'bundle' ? { b: true } : {})),
+    ...(r.item && r.item.id === 'discount' ? {} : (g => (g && g.sellExFull > 0 ? { gp: { S: r2(g.sellExFull), C: r2(g.cost), E: r2(g.eSellEx) } } : {}))(scchCalc(quote, i => (r.items || []).includes(i) && !scchSkip(i)))),
+    block: r.sec ? (n => { const dd = typeof sbFuture === 'function' ? sbFuture(r.sec.desc) : String(r.sec.desc || '').trim(); return n && dd ? n + '\n' + dd : n || dd; })(String(r.sec.name || '').trim()) : '' }));
+  return b;
+}
 
 // ── LIVE CLIENT DISCOUNT LADDER (DISCOUNT_LADDER=on, with options) ───────────────────────────────────
 // The client is sent the full price. With "Offer discounts to the client" ticked (off by default), the more options
@@ -9094,6 +9331,7 @@ function ldLevels() {
   const rows = L.levels.map(lv => {
     const q = c.list.filter(x => metric(x) >= lv.min);
     if (!q.length) return { ...lv, eff: lv.pct, capped: false, low: null, never: true };
+    if (typeof scchHasOpts === 'function' && scchHasOpts() && scchRooms()) { const lows = q.map(x => scchStat(new Set(['REQ', ...[...x.on].map(String)]), lv.pct).gp).filter(v => v != null); return { ...lv, eff: lv.pct, capped: false, low: lows.length ? Math.min(...lows) : null }; }
     const cap = Math.min(...q.map(x => { const g = x.g, dmax = (g.sellExFull - g.cost / (1 - t)) / (g.sellExFull + (g.eSellEx || 0)); return 1 - (1 - dmax) / (1 - m); }));
     const eff = Math.max(0, Math.min(lv.pct, Math.floor(cap * 1000) / 10)), dT = 1 - (1 - m) * (1 - eff / 100);
     return { ...lv, eff, capped: eff < lv.pct - 1e-9, low: Math.min(...q.map(x => gpAt(x.g, dT)).filter(v => v != null)) };
@@ -9975,7 +10213,7 @@ function qsSummary(n) {
       return k ? 'Photos: ' + k + ' added' + (phOn() ? ', ' + sh + ' shown to client' + (w ? ', ' + w + ' waiting for the diary' : '') : '') : 'No photos'; }
     case 6: return prods.length ? prods.length + ' line' + (prods.length === 1 ? '' : 's') + ', ' + money(prods.reduce((t, i) => t + qp(i) * i.qty, 0)) : 'No products yet';
     case 7: return lab.length ? lab.length + ' labour / materials line' + (lab.length === 1 ? '' : 's') + ', ' + money(lab.reduce((t, i) => t + qp(i) * i.qty, 0)) : 'No labour yet';
-    case 8: { const tot = quote.reduce((t, i) => t + qp(i) * i.qty, 0); if (!lines.length) return 'Empty'; const g = calcGP(), gp = quoteJobType && g.sellEx > 0 && (typeof acc !== 'function' || acc('gp')) ? (g.sellEx - g.cost) / g.sellEx : null;   // no GP for people without the GP tick (iPad showed it)
+    case 8: { const tot = quote.reduce((t, i) => t + qp(i) * i.qty, 0); if (!lines.length) return 'Empty'; if (typeof scchStepSum === 'function' && scchStepSum()) return scchStepSum(); const g = calcGP(), gp = quoteJobType && g.sellEx > 0 && (typeof acc !== 'function' || acc('gp')) ? (g.sellEx - g.cost) / g.sellEx : null;   // no GP for people without the GP tick (iPad showed it)
       return money(tot) + ' inc GST · ' + lines.length + ' line' + (lines.length === 1 ? '' : 's') + (gp != null ? ' · ' + (typeof eqOn === 'function' && eqOn() ? 'Job GP ' : 'GP ') + (gp * 100).toFixed(1) + '%' : '') + (quoteDiscountPct ? ' · ' + quoteDiscountPct + '% off' : ''); }
     case 9: { const o = lines.filter(i => i.optional).length, L = typeof ldOn === 'function' && ldOn() && o ? ldGet() : null;
       return (/Link ready/.test((document.getElementById('cq-result') || {}).textContent || '') ? 'Link ready' : 'Not sent yet') + (o ? ' · ' + o + ' optional' : '') + (L && L.on ? ' · discount offer on' : ''); }
