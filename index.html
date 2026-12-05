@@ -461,6 +461,11 @@ body.mk-open{overflow:hidden}
 .qs-discbtn:disabled{border-color:var(--border2);background:var(--surface2);color:var(--text-mid);cursor:default}
 .qs-discnow{font-weight:700;color:#b45309;font-size:14px}
 .qs-discbox{padding:10px;border:1px solid var(--border2);border-radius:12px;margin-bottom:8px}
+.od-card{margin:12px 0;padding:14px;border:2px solid #f59e0b;border-radius:14px;background:#fffbeb;color:#1f2937}
+.od-card .od-h{font:800 18px var(--font);margin-bottom:6px}.od-card .od-why{font-size:14px;line-height:1.45;margin-bottom:10px}
+.od-card .od-need{font-weight:700;margin:6px 0}.od-card .od-items summary{font-weight:700;cursor:pointer;padding:6px 0}
+.od-card .od-see{margin-top:10px;padding:10px;border-radius:10px;background:#fff;border:1px solid #fcd34d;font-size:14px;line-height:1.45}
+.od-card .ld .qs-same{font-weight:700;font-size:16px}
 .q9-tabs{display:flex;gap:6px;margin:4px 0 8px;border-bottom:2px solid var(--border2)}
 .q9-tab{flex:1;min-height:46px;padding:6px 10px;border:0;border-bottom:3px solid transparent;margin-bottom:-2px;background:none;color:var(--text-mid);font:700 15px var(--font);cursor:pointer}
 .q9-tab.on{color:var(--text);border-bottom-color:#d97706}
@@ -5366,7 +5371,7 @@ function gqGo(p, sub) {
   if (p === 'preview') { gqReturn = null; gqPreviewLoad(); }
   if (p === 'job' && typeof qnRender === 'function') qnRender();
 }
-function gqRefresh() { if (!document.getElementById('gq-bar')) return; gqRenderScopes(); if (typeof ssRender === 'function') ssRender(); gqShow(); if (typeof ssAuto === 'function') setTimeout(ssAuto, 0); gqRenderBar(); gqGpRender(); const c = document.getElementById('gq-client'); if (c) c.querySelector('.gq-cl-v').textContent = gqClientLine() || 'Comes from the ServiceM8 job when the job number is typed.'; if (gqPage === 'review') gqReview(); }
+function gqRefresh() { if (!document.getElementById('gq-bar')) return; if (typeof odSoon === 'function') odSoon(false); gqRenderScopes(); if (typeof ssRender === 'function') ssRender(); gqShow(); if (typeof ssAuto === 'function') setTimeout(ssAuto, 0); gqRenderBar(); gqGpRender(); const c = document.getElementById('gq-client'); if (c) c.querySelector('.gq-cl-v').textContent = gqClientLine() || 'Comes from the ServiceM8 job when the job number is typed.'; if (gqPage === 'review') gqReview(); }
 function gqNext() {
   if (gqReturn && gqPage !== gqReturn) { const r = gqReturn; gqReturn = null; return gqGo(r); }
   const i = GQ_PAGES.findIndex(([p]) => p === gqPage);
@@ -7513,7 +7518,7 @@ document.addEventListener('input', e => {
 // ── REPORT A PROBLEM ─────────────────────────────────────────────────────────
 // Logged-in staff only. Their words plus what the app knows (screen, version, phone, recent errors and — if
 // ticked — the job number and quote lines). Saved on our server and emailed to Matt. Never to ServiceM8.
-const APP_VERSION = '2026-12-05d pilot';   // bump on every release: logged-in phones see the change and refresh (nvCheck)
+const APP_VERSION = '2026-12-05e pilot';   // bump on every release: logged-in phones see the change and refresh (nvCheck)
 const RP_ERRORS = [];
 window.addEventListener('error', e => { RP_ERRORS.push(new Date().toISOString().slice(11, 19) + ' ' + String(e.message || 'error').slice(0, 200) + (e.filename ? ' @' + String(e.filename).split('/').pop() + ':' + e.lineno : '')); if (RP_ERRORS.length > 20) RP_ERRORS.shift(); });
 window.addEventListener('unhandledrejection', e => { RP_ERRORS.push(new Date().toISOString().slice(11, 19) + ' ' + String((e.reason && e.reason.message) || e.reason || 'rejected').slice(0, 200)); if (RP_ERRORS.length > 20) RP_ERRORS.shift(); });
@@ -9018,7 +9023,7 @@ function gpOptionsHtml() {
 const LD_DEFAULT = { on: false, mode: 'count', levels: [{ min: 2, pct: 3 }, { min: 3, pct: 5 }, { min: 4, pct: 7 }] };
 function ldOn() { return !!(PILOT_UI && CURRENT_USER && typeof cqFeat !== 'undefined' && cqFeat && cqFeat.ladder && eqOn()); }
 function ldGet() { try { const v = JSON.parse((document.getElementById('q-ladder') || {}).value || 'null'); if (v && Array.isArray(v.levels)) return v; } catch (e) {} return JSON.parse(JSON.stringify(LD_DEFAULT)); }
-function ldSet(v) { const h = document.getElementById('q-ladder'); if (!h) return; h.value = JSON.stringify(v); h.dispatchEvent(new Event('input', { bubbles: true })); renderGP(); }
+function ldSet(v) { const h = document.getElementById('q-ladder'); if (!h) return; h.value = JSON.stringify(v); h.dispatchEvent(new Event('input', { bubbles: true })); renderGP(); if (typeof odSoon === 'function') odSoon(true); }
 // each level: the % the client would get (capped), and the lowest Job GP any qualifying choice would have
 function ldLevels() {
   const L = ldGet(), c = gpCombos(), t = quoteJobType ? gpClientLimit(quoteJobType) : null, m = discountFraction();
@@ -9078,6 +9083,46 @@ document.addEventListener('click', e => {
 });
 
 
+// ── "OFFER THE CLIENT A DISCOUNT" CARD (DISCOUNT_CARD=on, logged in; Matt 5 Dec) ─────────────────────────────
+// Matt could not find the client discount in the guided quote (it was on Send → More options → Offer a discount tab).
+// The same offer, in plain sight on the Price page and the Preview page: what it does in one paragraph, the items the
+// client can choose (Make optional), the tick, the levels, and what the client sees in dollars. Same rules as before:
+// the client opens at the full price; a discount only shows as they tick more; every level is capped so the Job GP
+// stays at or above the base rate for every choice; off unless the technician ticks it.
+function odOn() { return !!(CURRENT_USER && PILOT_UI && cqFeat && cqFeat.discountCard && cqFeat.options && typeof ldOn === 'function' && ldOn() && (typeof hubAcc !== 'function' || hubAcc('giveDiscount'))); }
+function odHtml() {
+  const rows = clientRows().filter(r => !(r.item && r.item.id === 'discount')); if (!rows.length) return '';
+  const hasOpt = rows.some(r => r.optional), L = ldGet(), m = x => '$' + x.toLocaleString('en-AU', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  const lab = it => !it.optional ? '＋ Make optional' : it.defaultOn ? '☑ Optional · starts ticked' : '☐ Optional · starts unticked';
+  const items = rows.map(it => '<div class="op-row"><span class="op-name">' + escHtml(String(it.name || '').slice(0, 80)) + ' <small>' + m(it.priceInc * it.qty) + '</small></span><button type="button" class="op-btn op-big' + (it.optional ? ' on' : '') + '" data-opt="' + escHtml(it.key) + '">' + lab(it) + '</button></div>').join('');
+  let see = '';
+  if (hasOpt && L.on && ldForSend()) { const v = cqDollarView(), lv = ldForSend().levels;
+    see = '<div class="od-see"><b>The client will see:</b> the full price first' + (v.discount > 0.004 ? ' (with what starts ticked: Original price ' + m(v.original) + ', Discount −' + m(v.discount) + ', Your price ' + m(v.price) + ')' : ' (' + m(v.original) + ' with what starts ticked)') + '. As they tick more items: '
+      + lv.map(r => r.pct + '% off with ' + (ldGet().mode === 'value' ? m(r.min) + ' or more' : r.min + '+ items')).join(', ') + '. Shown to them in dollars, never below your base rate.</div>'; }
+  return '<div class="od-h">🏷 Offer the client a discount</div>'
+    + '<div class="od-why">The client opens the quote at the <b>full price</b>. If you tick this, they see a discount come off their total as they tick more of the optional items. It is only offered while the Job GP stays <b>above the base rate</b> for every choice they could make, never below (levels that would go lower are capped). It is off unless you tick it: <b>you decide</b>. This is separate from your own 🏷 Discount on the price.</div>'
+    + (hasOpt ? '<details class="od-items"><summary>Items the client can choose (' + rows.filter(r => r.optional).length + ' optional)</summary>' + items + '</details>'
+      : '<div class="od-need">First make at least one item optional (the client then chooses it):</div>' + items)
+    + ldHtml() + see;
+}
+function odRender() {
+  const on = odOn();
+  for (const id of ['od-price', 'od-preview']) {
+    const el = document.getElementById(id); if (!el) continue;
+    if (!on) { el.hidden = true; if (el.innerHTML) el.innerHTML = ''; continue; }
+    const h = odHtml(), ae = document.activeElement; el.hidden = !h; if (el.innerHTML !== h && !(ae && el.contains(ae) && ae.matches('input[type=number]'))) el.innerHTML = h;
+  }
+}
+function odPlace() {
+  const pb = document.querySelector('#qs-8 .qs-body'), pv = document.getElementById('gq-preview');
+  if (pb && !document.getElementById('od-price')) { const d = document.createElement('section'); d.id = 'od-price'; d.className = 'od-card'; d.hidden = true; const after = document.getElementById('qs-discbox'); if (after && after.parentNode === pb) after.after(d); else pb.appendChild(d); }
+  if (pv && !document.getElementById('od-preview')) { const d = document.createElement('section'); d.id = 'od-preview'; d.className = 'od-card'; d.hidden = true; const fr = document.getElementById('gq-pv-frame'); pv.insertBefore(d, fr || null); }
+}
+let odT = null;
+function odSoon(refreshPreview) { clearTimeout(odT); odT = setTimeout(() => { odPlace(); odRender(); if (refreshPreview && typeof gqPage !== 'undefined' && gqPage === 'preview' && typeof gqPreviewLoad === 'function') gqPreviewLoad(); }, 60); }
+document.addEventListener('change', e => { if (e.target.closest && e.target.closest('.od-card')) odSoon(true); });
+document.addEventListener('click', e => { if (e.target.closest && e.target.closest('.od-card [data-opt], .od-card [data-ld]')) odSoon(true); });
+
 // ── OPTIONS AND CLIENT DISCOUNTS, EASY TO FIND (QUOTE_OPTIONS / DISCOUNT_LADDER, logged in) ───────────
 // Step 6 lists every line with a big "Make optional" button (same three states as the chip in step 8), and the
 // sending step shows what the client will see (optional lines, discount offers on or off) with the same tick.
@@ -9096,6 +9141,7 @@ function cqDollarView() {
   return { original: base, discount: d, price: r2(base - d), ladder: !!L };
 }
 function opPanelRender() {
+  if (typeof odSoon === 'function') odSoon(false);
   const box = document.getElementById('op-panel'); if (!box) return;
   const rows = clientRows().filter(r => !(r.item && r.item.id === 'discount')), lines = rows;
   if (!(CURRENT_USER && PILOT_UI && cqFeat && cqFeat.options) || !lines.length) { box.hidden = true; box.innerHTML = ''; return; }
