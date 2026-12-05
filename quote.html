@@ -26,6 +26,10 @@
   .tot.orig { color: #374151; }
   .ladder.none { background: #fef2f2; color: #991b1b; }
   button.primary:disabled { opacity: .45; cursor: not-allowed; }
+  details.decline { margin-top: 18px; border-top: 1px solid #e5e7eb; padding-top: 12px; }
+  details.decline summary { cursor: pointer; color: #555; font-size: 15px; min-height: 40px; display: flex; align-items: center; }
+  details.decline textarea { width: 100%; box-sizing: border-box; font: 16px/1.4 inherit; padding: 8px; margin: 6px 0 10px; }
+  p.declined { background: #fff7ed; border: 1px solid #fed7aa; padding: 10px 12px; border-radius: 10px; }
   .ladder { margin: 6px 0; padding: 8px 10px; border-radius: 10px; background: #ecfdf5; color: #065f46; font-weight: 600; }
   .tot.sav span:last-child { color: #065f46; }
   td.ln { white-space: pre-line; }
@@ -285,13 +289,14 @@ function render() {
     <section class="card ${s ? 'done' : ''}" id="accept">
       ${s ? `<h2>Accepted</h2><p><b>Accepted by ${esc(s.name)}</b> on ${when(s.at)}, under terms version ${esc(s.termsVersion)}${s.termsDate ? ' of ' + tday(s.termsDate) : ''}.${s.discountInc ? ` Original price ${aud(s.originalInc)}, discount −${aud(s.discountInc)}, <b>price accepted ${aud(s.totalInc)}</b> inc GST.` : s.totalInc != null ? ` Total accepted: <b>${aud(s.totalInc)}</b> inc GST.` : ''}</p><p class="note">${s.photoOk ? 'Photo permission given.' : 'No photo permission.'} Thank you — we'll be in touch to book the work.</p>`
       : q.expired ? `<h2>This quote has expired</h2><p>Please contact us on ${esc(co.phone)} for an updated quote.</p>`
-      : `<h2>Accept this quote</h2>
+      : `${q.declined ? `<p class="declined">You told us you are not going ahead with this quote (${when(q.declined.at)}). Thanks for letting us know. Changed your mind? You can still accept it below, or call us on ${esc(co.phone)}.</p>` : ''}<h2>Accept this quote</h2>
         <label for="sig-name">Your full name</label>
         <input type="text" id="sig-name" autocomplete="name" maxlength="100">
         <label class="tick"><input type="checkbox" id="sig-agree"><span>I accept this quote and the <a href="#" id="open-terms-2">terms and conditions</a> (version ${TERMS.current.version}).</span></label>
         <label class="tick"><input type="checkbox" id="sig-photo"><span>Optional: you may use photos of the finished work on your website and social media (suburb only, never my name or street address).</span></label>
         <button type="button" class="primary" id="sign">Accept and sign</button>
-        <div class="msg" id="sig-msg"></div>`}
+        <div class="msg" id="sig-msg"></div>
+        ${q.canDecline && !q.declined ? `<details class="decline"><summary>No thanks, we are not going ahead</summary><label for="dec-reason">Can you tell us why? (optional)</label><textarea id="dec-reason" rows="2" maxlength="300"></textarea><button type="button" id="decline">Send "No thanks"</button><div class="msg" id="dec-msg"></div></details>` : ''}`}
     </section>
     <div class="row"><button type="button" id="pdf">Download PDF</button></div>`;
   $('#open-terms').onclick = openTerms;
@@ -304,6 +309,7 @@ function render() {
   }
   const t2 = $('#open-terms-2'); if (t2) t2.onclick = e => { e.preventDefault(); openTerms(); };
   const sg = $('#sign'); if (sg) sg.onclick = sign;
+  const dc = $('#decline'); if (dc) { if (draftMode) dc.disabled = true; else dc.onclick = decline; }
   signState();
   $('#pdf').onclick = pdf;
   document.querySelectorAll('[data-img]').forEach(b => (b.onclick = () => openViewer(+b.dataset.img)));
@@ -383,6 +389,18 @@ function signState() { if (draftMode) { ['#sig-name', '#sig-agree', '#sig-photo'
   const none = !totalsNow().chosenAny; btn.disabled = none;
   if (none) { msg.className = 'msg err'; msg.textContent = NONE_MSG; msg.dataset.none = '1'; }
   else if (msg.dataset.none) { msg.textContent = ''; msg.className = 'msg'; delete msg.dataset.none; }
+}
+// QUOTE_DECLINE: the client can say "No thanks" (reason optional). The office is told straight away.
+async function decline() {
+  const msg = $('#dec-msg'), btn = $('#decline');
+  if (!confirm('Tell us you are not going ahead with this quote?')) return;
+  btn.disabled = true; msg.className = 'msg'; msg.textContent = 'Sending…';
+  try {
+    const r = await fetch(API + '/client-quote/' + id + '/decline', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ reason: $('#dec-reason').value.trim() }) });
+    const j = await r.json();
+    if (!r.ok) { msg.className = 'msg err'; msg.textContent = j.error || 'That did not work. Please try again.'; btn.disabled = false; return; }
+    Q.declined = j.declined; render(); $('#accept').scrollIntoView({ behavior: 'smooth' });
+  } catch (e) { msg.className = 'msg err'; msg.textContent = 'No connection. Please try again.'; btn.disabled = false; }
 }
 async function sign() {
   const msg = $('#sig-msg'), btn = $('#sign');

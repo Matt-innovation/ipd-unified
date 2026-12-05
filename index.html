@@ -589,6 +589,30 @@ body.dark .gq-hint{background:#064e3b;color:#d1fae5}
 .gq-big.alt{background:#1e293b}.gq-big.ghost{background:transparent;color:var(--text);border:1.5px solid var(--border)}.gq-big[hidden]{display:none}
 .gq-more{margin:10px 0 4px;border:1.5px dashed var(--border);border-radius:12px;padding:0 12px;background:var(--surface);order:20}
 .ss-box[hidden]{display:none!important}
+html.acc-nosm8 button[onclick="sendQuoteToSM8()"],html.acc-nocq #cq-send,html.acc-nocq .cq-send,html.acc-nogive .qs-discrow,html.acc-nogive #qs-discbox,html.acc-nobm .bm-btn,html.acc-nobm .sco-lines .bm-btn{display:none!important}
+.hub-home-edit{display:block;margin:10px auto 0;font:600 14px var(--font);background:none;border:1px dashed var(--border2);border-radius:12px;padding:10px 14px;color:var(--text);min-height:44px;cursor:pointer}
+.hub-sheet{position:fixed;inset:0;z-index:9000;background:#f3f3f1;color:#111827;--text-mid:#4b5563;overflow-y:auto;-webkit-overflow-scrolling:touch;padding:max(12px,env(safe-area-inset-top)) 12px max(24px,env(safe-area-inset-bottom))}
+.hub-sheet[hidden]{display:none}.hub-sheet-in{max-width:720px;margin:0 auto;display:flex;flex-direction:column;gap:10px}body.hub-sheet-open{overflow:hidden}
+.hub-sh-head{display:flex;align-items:center;gap:10px;flex-wrap:wrap;font-size:18px;position:sticky;top:0;background:#f3f3f1;padding:6px 0;z-index:1}
+.hub-sh-btns{display:flex;flex-direction:column;gap:8px;margin-top:6px}.hub-note{font-size:13px;color:var(--text-mid);line-height:1.4}
+.hub-tiles{display:flex;flex-direction:column;gap:6px}.hub-tile-row{display:flex;align-items:center;gap:8px;background:var(--surface);border:1px solid var(--border2);border-radius:12px;padding:6px 8px;min-height:52px;touch-action:pan-y;user-select:none}
+.hub-tile-row.on{border-color:var(--orange,#e8792b)}.hub-tile-row.drag{opacity:.85;box-shadow:0 6px 18px rgba(0,0,0,.18);position:relative;z-index:2}
+.hub-tile-row label{display:flex;align-items:center;gap:10px;flex:1;font:600 15px var(--font);min-height:40px}.hub-tile-row input{width:22px;height:22px}
+.hub-ti{font-size:22px;width:30px;text-align:center}.hub-ti img{width:24px;height:auto}.hub-arrows{display:flex;gap:4px}.hub-arrows button{min-width:44px;min-height:40px;border-radius:10px;border:1px solid var(--border2);background:var(--surface);font-size:16px}
+.hub-arrows button[disabled]{opacity:.3}.hub-wide{width:100%;display:flex;flex-direction:column;align-items:flex-start;text-align:left;margin-bottom:6px}.hub-wide small{font-weight:400;font-size:12px;color:var(--text-mid)}
+.hub-person{display:flex;flex-direction:column;align-items:stretch;gap:2px;width:100%;text-align:left;font:inherit;cursor:pointer}
+.hub-pill{font:700 12px var(--font);padding:2px 9px;border-radius:999px;white-space:nowrap}.hub-pill.act,.hub-pill.won{background:#dcfce7;color:#166534}.hub-pill.inv,.hub-pill.open{background:#fef3c7;color:#92400e}.hub-pill.off,.hub-pill.lost{background:#fee2e2;color:#991b1b}
+.hub-grp{margin:8px 0}.hub-acc{display:flex;align-items:flex-start;gap:10px;min-height:40px;padding:4px 0;font-size:15px;line-height:1.35}.hub-acc input{width:22px;height:22px;flex-shrink:0}.hub-own{color:#b45309}
+.hub-link{font:12px monospace;overflow-wrap:anywhere;background:rgba(127,127,127,.12);padding:6px 8px;border-radius:8px}.hub-mail pre{white-space:pre-wrap;font:13px/1.4 var(--font)}
+.k-btn.danger{background:#b91c1c;color:#fff;border-color:#b91c1c}
+.hub-alert{border-top:1px solid var(--border2);padding:8px 0}.hub-alert.unread b{color:var(--orange,#e8792b)}
+.hub-chips{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0}.hub-chip{font:600 13px var(--font);border:1px solid var(--border2);background:var(--surface);border-radius:999px;padding:7px 12px;min-height:36px}.hub-chip.on{background:var(--btn-bg,#1f2937);color:var(--btn-text,#fff)}
+.hub-stats{display:grid;grid-template-columns:repeat(auto-fill,minmax(96px,1fr));gap:6px;margin:8px 0}.hub-stat{background:rgba(127,127,127,.08);border-radius:10px;padding:8px;display:flex;flex-direction:column}.hub-stat b{font-size:18px}.hub-stat span{font-size:12px;color:var(--text-mid)}
+.hub-chart{width:100%;max-width:560px;height:auto;display:block;margin:6px 0}.hub-chart text{font:9px var(--font);fill:var(--text-mid,#666)}.hub-bq{fill:#94a3b8}.hub-bw{fill:#16a34a}
+.hub-legend{font-size:12px;color:var(--text-mid);display:flex;align-items:center;gap:6px}.hub-kq,.hub-kw{display:inline-block;width:12px;height:12px;border-radius:3px;background:#94a3b8}.hub-kw{background:#16a34a}
+.hub-table-wrap{overflow-x:auto;-webkit-overflow-scrolling:touch}.hub-table{border-collapse:collapse;width:100%;font-size:13px;white-space:nowrap}.hub-table th,.hub-table td{padding:7px 8px;border-bottom:1px solid var(--border2);text-align:right}.hub-table th:first-child,.hub-table td:first-child{text-align:left}
+.hub-table tbody tr{cursor:pointer}.hub-table tr.on{background:rgba(232,121,43,.12)}.hub-q{border-top:1px solid var(--border2);padding:8px 0}.hub-q summary{cursor:pointer;list-style:none;display:flex;flex-direction:column;gap:2px}.hub-mini{padding:2px 8px;min-height:28px;font-size:12px}
+.login-box-join{display:flex;flex-direction:column;gap:12px}
 .qe-box{margin-top:12px;padding:12px;border:1px solid var(--border2);border-radius:14px;background:var(--surface);display:flex;flex-direction:column;gap:6px;text-align:left}
 .qe-h{font:800 16px var(--font)}.qe-lab{font:700 13px var(--font);color:var(--text2);margin-top:4px}
 .qe-to{display:flex;align-items:center;gap:8px;min-height:40px;font:600 15px var(--font)}.qe-to input{width:22px;height:22px}.qe-to small{font-weight:400;color:var(--text2);overflow-wrap:anywhere}
@@ -1229,6 +1253,7 @@ body.sm-on .top-logo-mark{width:26px;height:26px;font-size:14px}
     <div class="pin-sub">Log in with your work email</div>
     <div class="login-ver" id="login-ver"></div>
     <div class="login-cut" id="login-cut" hidden><b>Open the new app</b>The shared PIN has been replaced by your own login. Type your work email below, then the 6-digit code we send you. You only do this once on this phone.</div>
+    <div id="login-join" class="login-box-join" hidden></div>
     <div id="login-step1">
       <input class="login-input" id="login-id" type="email" inputmode="email" autocomplete="username" autocapitalize="off" spellcheck="false" placeholder="Your email">
       <div style="height:10px"></div>
@@ -1850,6 +1875,8 @@ body.sm-on .top-logo-mark{width:26px;height:26px;font-size:14px}
           <button data-ktab="notices">Notices <span class="k-count" id="kt-notices-count" hidden></span></button>
           <button data-ktab="calendar">Calendar</button>
           <button data-ktab="owner" hidden>Owner</button>
+          <button data-ktab="people" hidden>People</button>
+          <button data-ktab="results" hidden>Quote results</button>
         </div>
         <div class="k-panels">
           <div class="k-panel" id="k-timeoff">
@@ -1867,6 +1894,20 @@ body.sm-on .top-logo-mark{width:26px;height:26px;font-size:14px}
             <div class="k-card k-pushcard" id="k-push"></div>
           </div>
           <div class="k-panel" id="k-notices" hidden><div id="k-notice-list"></div></div>
+          <div class="k-panel" id="k-people" hidden>
+            <div class="k-card">
+              <div class="k-h">Add person</div>
+              <label class="k-label">Name<input class="k-input" id="hub-add-name" maxlength="60" autocomplete="off" placeholder="First and last name"></label>
+              <label class="k-label">Email (their login; only owners and managers see it)<input class="k-input" id="hub-add-email" type="email" inputmode="email" autocapitalize="off" autocomplete="off"></label>
+              <label class="k-label">Role<select class="k-input" id="hub-add-role"><option value="tech">Staff</option><option value="admin">Admin</option><option value="owner">Owner</option></select></label>
+              <button class="k-btn big" id="hub-add-btn">Add person</button>
+              <div class="k-msg" id="hub-add-msg"></div>
+            </div>
+            <button class="k-btn ghost hub-wide" id="hub-defaults-btn">🏠 Default Home page for each role</button>
+            <div class="k-h k-out">Staff list</div>
+            <div id="k-people-list"></div>
+          </div>
+          <div class="k-panel" id="k-results" hidden><div id="k-results-body"></div></div>
           <div class="k-panel" id="k-calendar" hidden>
             <div class="k-card">
               <div class="k-calhead"><button class="k-btn ghost" id="k-cal-prev" aria-label="Previous month">‹</button><b id="k-cal-title"></b><button class="k-btn ghost" id="k-cal-next" aria-label="Next month">›</button></div>
@@ -5751,6 +5792,7 @@ function acc(k) { return !accOn() || !!CURRENT_USER.access[k]; }
 function canManage() { return !!(CURRENT_USER && (CURRENT_USER.canManageUsers || (accOn() && CURRENT_USER.access.manageUsers))); }
 function accApply() {
   const h = document.documentElement; h.classList.toggle('acc-nogp', !acc('gp')); h.classList.toggle('acc-nodisc', !acc('discounts'));
+  if (typeof hubAcc === 'function') { h.classList.toggle('acc-nosm8', !hubAcc('sendSm8')); h.classList.toggle('acc-nocq', !hubAcc('sendClient')); h.classList.toggle('acc-nogive', !hubAcc('giveDiscount')); h.classList.toggle('acc-nobm', !hubAcc('bundleEdit')); }
   const ub = document.getElementById('me-users-btn'); if (ub && CURRENT_USER) ub.hidden = !canManage();
   const nr = document.getElementById('nu-role'); if (nr) { const has = !!nr.querySelector('option[value="admin"]'); if (accOn() && !has) nr.querySelector('option[value="owner"]').insertAdjacentHTML('beforebegin', '<option value="admin">Admin (everything except Manage users)</option>'); if (!accOn() && has) nr.querySelector('option[value="admin"]').remove(); }
   if (typeof renderHome === 'function' && CURRENT_USER) try { renderHome(); } catch (e) {}
@@ -5777,6 +5819,7 @@ const netMsg = 'The server is not answering right now. Your quote is saved on th
   const isOurs = url => url.startsWith(PROXY) || (typeof SHEET_URL === 'string' && SHEET_URL && url.startsWith(SHEET_URL.split('?')[0]));
   window.fetch = async function (input, init) {
     const url = typeof input === 'string' ? input : (input && input.url) || '';
+    if (typeof hubAuth === 'function') init = hubAuth(url, init);   // STAFF_HUB: the server checks the access ticks
     if (!netOn() || !isOurs(url)) return rawFetch(input, init);
     const method = String((init && init.method) || (input && input.method) || 'GET').toUpperCase(), read = method === 'GET' || method === 'HEAD';
     const tries = read ? 3 : 1, waits = [1200, 3000]; let last;
@@ -5848,6 +5891,7 @@ async function initLogin() {
   }
   const askedForPilot = IPD_NEW_ADDR;   // /?app=ipd (the Home Screen icon) or /?pilot=1
   if (!cfg.enabled && !cfg.pilot) return;                      // logins off: PIN as before
+  { const inv = new URLSearchParams(location.search).get('invite'); if (inv && /^[\w-]{20,60}$/.test(inv) && !token) { hubJoin(inv); return; } }   // STAFF_HUB: a new person's own join link
   // the cutover (AUTH_MODE=on): everyone logs in; an old PIN Home Screen icon gets the 'Open the new app' message
   if (cfg.enabled && !IPD_NEW_ADDR) { const lc = document.getElementById('login-cut'); if (lc) lc.hidden = false; }
   if (cfg.pilot && !token && !askedForPilot) return;           // pilot: everyone else keeps the PIN and today's app
@@ -5885,7 +5929,7 @@ function setUser(u) {
   if (typeof guideRefresh === 'function') guideRefresh();
   if (typeof socialRefresh === 'function') socialRefresh().then(() => sUploadLoop());
   if (typeof qnRefresh === 'function') qnRefresh().then(() => qnUploadLoop());
-  if (typeof cqRefresh === 'function') cqRefresh().then(() => cqUploadLoop());
+  if (typeof cqRefresh === 'function') cqRefresh().then(() => { cqUploadLoop(); if (typeof hubInit === 'function') hubInit(); });
   if (typeof trInit === 'function') trInit();
 }
 function signedOut() {
@@ -6024,7 +6068,7 @@ const HOME_ACTIONS = [
   { id: 'standards', icon: '📐', label: 'Check a standard', desc: 'AS 3500, AS 1428, AS 5601 and more', roles: ALL_ROLES, go: () => goScreen('standards') },
   { id: 'ask', icon: '✨', img: 'old-mate/old-mate-120.png', label: 'Ask Old Mate', desc: 'Standards, products, suppliers — with sources', roles: ALL_ROLES, go: () => goScreen('ai') },
   { id: 'kiosk', icon: '🗂️', label: 'Staff Kiosk', desc: 'Time off, notices and calendar', roles: ALL_ROLES, needsKiosk: true, go: () => openKiosk(),
-    badge: () => { if (!kSummary) return ''; const p = []; if (kSummary.unreadNotices) p.push(kSummary.unreadNotices + ' new'); if (kSummary.isOwner && kSummary.ownerPending) p.push(kSummary.ownerPending + ' waiting'); return p.join(' · '); } },
+    badge: () => { if (!kSummary) return ''; const p = []; if (kSummary.unreadNotices) p.push(kSummary.unreadNotices + ' new'); if (kSummary.isOwner && kSummary.ownerPending) p.push(kSummary.ownerPending + ' waiting'); if (typeof hubAlertsNow !== 'undefined' && hubOn() && hubAlertsNow.unread) p.push(hubAlertsNow.unread + ' quote result' + (hubAlertsNow.unread === 1 ? '' : 's')); return p.join(' · '); } },
   { id: 'guide', icon: '📐', label: 'Markup guide', desc: 'Markup by cost band, with a calculator', roles: ALL_ROLES, needsGuide: true, go: () => openGuide() },
   { id: 'suppliers', icon: '🤝', label: 'Our Suppliers and Business Partners', desc: 'Who we use — call, email or map them', roles: ALL_ROLES, needsDirectory: true, go: () => openDirectory() },
   { id: 'social', icon: '📸', label: 'Social Media', desc: 'Job photos for our Facebook page', roles: ALL_ROLES, needsSocial: true, go: () => openSocial(),
@@ -6035,6 +6079,7 @@ const HOME_ACTIONS = [
   { id: 'bundlebuilder', icon: '🧰', label: 'Bundle builder', desc: 'See, build and edit our bundles (owners)', roles: ['owner'], needsBB: true, go: () => bbOpen() },
   { id: 'tasks', icon: '✅', label: 'Tasks', desc: 'Your tasks, lists and reminders', roles: ALL_ROLES, needsTasks: true, go: () => tkOpen('mine') },
   { id: 'users', icon: '👥', label: 'Manage users', desc: 'Add, change or remove people', roles: ['owner'], needsManage: true, go: () => openUsers() },
+  { id: 'reports', icon: '📊', label: 'Quote reports', desc: 'Quotes sent, won and lost', roles: ALL_ROLES, needsHub: true, go: () => openKiosk('results') },
   { id: 'problem', icon: '⚠️', label: 'Report a problem', desc: 'Tell Matt what went wrong — it goes straight to him', roles: ALL_ROLES, go: () => openProblem() },
   { id: 'settings', icon: '⚙️', label: 'Settings', desc: 'Your login and app settings', roles: ALL_ROLES, go: () => goScreen('settings') },
 ];
@@ -6051,6 +6096,8 @@ function homeRole() { return (realRole() === 'owner' && homeViewAs) || realRole(
 function homeStarKey() { return 'ipd_home_stars_' + (CURRENT_USER ? CURRENT_USER.id : 'device'); }
 function homeStars() { try { return JSON.parse(localStorage.getItem(homeStarKey()) || '[]'); } catch (e) { return []; } }
 function homeAllowed(a) {
+  if (a.needsHub && !(typeof hubOn === 'function' && hubOn())) return false;
+  if (typeof hubTileOk === 'function' && !hubTileOk(a.id)) return false;   // STAFF_HUB: only what their access ticks allow
   if (!a.roles.includes(homeRole() === 'admin' ? 'owner' : homeRole())) return false;
   if (a.needsManage) return canManage() && !homeViewAs;
   if (a.needsTasks) return typeof tkOn === 'function' && tkOn();
@@ -6074,7 +6121,7 @@ function smRender() {
   const sv = document.getElementById('sm-ver'); if (sv) sv.textContent = 'App version ' + APP_VERSION;
   document.body.classList.toggle('sm-on', on);
   const list = document.getElementById('sm-list'); if (!list || !on) return;
-  const items = HOME_ACTIONS.filter(homeAllowed).filter(a => !HOME5.includes(a.id));
+  const tl = homeTiles(), items = HOME_ACTIONS.filter(homeAllowed).filter(a => !tl.includes(a.id));
   const row = a => '<button class="sm-item" data-sm="' + a.id + '"><span class="sm-item-icon">' + (a.img ? '<img src="' + a.img + '" alt="">' : a.icon) + '</span><span class="sm-item-text"><span>' + escHtml(a.label) + (a.badge && a.badge() ? ' <span class="home-tile-badge">' + escHtml(a.badge()) + '</span>' : '') + '</span><span class="sm-item-desc">' + escHtml(a.desc) + '</span></span></button>';
   list.innerHTML = '<button class="sm-item" data-sm="home"><span class="sm-item-icon">🏠</span><span class="sm-item-text"><span>Home</span></span></button>' +
     items.map(row).join('') + (realRole() === 'owner' ? '<div class="sm-sec">Owners</div><button class="sm-item" data-sm="health"><span class="sm-item-icon">🩺</span><span class="sm-item-text"><span>Systems health</span><span class="sm-item-desc">Is everything working?</span></span></button>' : '');
@@ -6119,8 +6166,10 @@ function renderHome() {
     '<span class="home-tile-icon">' + (a.img ? '<img class="om-tile" src="' + a.img + '" width="120" height="176" alt="" loading="lazy" decoding="async">' : a.icon) + '</span><span class="home-tile-text"><span class="home-tile-label">' + escHtml(a.label) + (a.badge && a.badge() ? '<span class="home-tile-badge">' + escHtml(a.badge()) + '</span>' : '') + '</span>' +
     (small ? '' : '<span class="home-tile-desc">' + escHtml(a.desc) + '</span>') + '</span>' +
     '<button class="home-star' + (stars.includes(a.id) ? ' on' : '') + '" data-star="' + a.id + '" aria-label="' + (stars.includes(a.id) ? 'Unpin' : 'Pin') + ' ' + escHtml(a.label) + '">' + (stars.includes(a.id) ? '★' : '☆') + '</button></div>';
-  const big = a => '<div class="home-big" data-act="' + a.id + '" role="button" tabindex="0"><span class="home-big-icon">' + (a.img ? '<img src="' + a.img + '" alt="">' : a.icon) + '</span><span><span class="home-big-label">' + escHtml(HOME5_TEXT[a.id][0]) + (a.badge && a.badge() ? ' <span class="home-tile-badge">' + escHtml(a.badge()) + '</span>' : '') + '</span><br><span class="home-big-desc">' + escHtml(HOME5_TEXT[a.id][1]) + '</span></span></div>';
-  el('home-want').innerHTML = h5 ? HOME5.map(id => allowed.find(a => a.id === id)).filter(Boolean).map(big).join('') : allowed.map(a => tile(a, false)).join('');
+  const big = a => '<div class="home-big" data-act="' + a.id + '" role="button" tabindex="0"><span class="home-big-icon">' + (a.img ? '<img src="' + a.img + '" alt="">' : a.icon) + '</span><span><span class="home-big-label">' + escHtml((HOME5_TEXT[a.id] || [a.label, a.desc])[0]) + (a.badge && a.badge() ? ' <span class="home-tile-badge">' + escHtml(a.badge()) + '</span>' : '') + '</span><br><span class="home-big-desc">' + escHtml((HOME5_TEXT[a.id] || [a.label, a.desc])[1]) + '</span></span></div>';
+  el('home-want').innerHTML = h5 ? homeTiles().map(id => allowed.find(a => a.id === id)).filter(Boolean).map(big).join('') : allowed.map(a => tile(a, false)).join('');
+  { let he = el('hub-home-edit'); if (!he) { el('home-want').insertAdjacentHTML('afterend', '<button class="hub-home-edit" id="hub-home-edit" type="button" hidden>✏️ Edit my Home page</button>'); he = el('hub-home-edit'); he.onclick = () => hubEditMyHome(); }
+    he.hidden = !(typeof hubOn === 'function' && hubOn()) || !!homeViewAs; }
   const starred = allowed.filter(a => stars.includes(a.id));
   el('home-stars-wrap').hidden = !starred.length;
   el('home-stars').innerHTML = starred.map(a => tile(a, true)).join('');
@@ -6190,6 +6239,301 @@ function setupHome() {
   renderHome();
 }
 
+// ── STAFF HUB (STAFF_HUB=on, logged in) ──────────────────────────────────────────────────────────────────────
+// The Staff Kiosk as the Owner's hub: People (add, invite, profile with access ticks, role, switch off) and Quote results
+// (your won / lost notes, and reports for those ticked). Each person's own Home page (pick and order the tiles). The
+// server checks every tick; the screens only follow it. Off (or the shared PIN app) = exactly as before.
+function hubOn() { return !!(CURRENT_USER && typeof cqFeat !== 'undefined' && cqFeat && cqFeat.staffHub); }
+function hubAcc(k) { return !hubOn() || !!(CURRENT_USER.access && CURRENT_USER.access[k]); }
+// every request to our server carries the login (so the server can check the ticks), unless it already has one
+function hubAuth(url, init) {
+  try {
+    if (typeof cqFeat === 'undefined' || !cqFeat || !cqFeat.staffHub || !String(url).startsWith(PROXY)) return init;
+    const t = localStorage.getItem(AUTH_TOKEN_KEY); if (!t) return init;
+    const h = init && init.headers;
+    if (h && (typeof h.has === 'function' ? h.has('Authorization') : (h.Authorization || h.authorization))) return init;
+    if (h && typeof h.set === 'function') { h.set('Authorization', 'Bearer ' + t); return init; }
+    return { ...(init || {}), headers: { ...(h || {}), Authorization: 'Bearer ' + t } };
+  } catch (e) { return init; }
+}
+const HUB_TILE_KEY = { quote: 'quote', search: 'search', ask: 'ask', social: 'social', stock: 'stock', review: 'stockReview', labour: 'labour', standards: 'standards', kb: 'kb',
+  kiosk: 'kiosk', guide: 'guide', suppliers: 'suppliers', tasks: 'tasks', bundlebuilder: 'bundleBuilder', users: 'manageUsers', reports: ['reports', 'reportsOwn'] };
+function hubTileOk(id) { if (!hubOn()) return true; const k = HUB_TILE_KEY[id]; if (!k) return true; return (Array.isArray(k) ? k : [k]).some(x => CURRENT_USER.access && CURRENT_USER.access[x]); }
+const HUB_ROLE = { owner: 'Owner', admin: 'Admin', tech: 'Staff', office: 'Staff (office)' };
+let hubHome = null, hubAlertsNow = { alerts: [], unread: 0 };
+function hubInit() {
+  if (!hubOn()) return;
+  accApply();
+  hubHomeLoad(); hubAlertsLoad();
+}
+const hubHomeKey = () => 'ipd_hub_home_' + (CURRENT_USER ? CURRENT_USER.id : '');
+async function hubHomeLoad() {
+  if (!hubOn()) { hubHome = null; return; }
+  try { hubHome = await authFetch('/hub/home'); try { localStorage.setItem(hubHomeKey(), JSON.stringify(hubHome)); } catch (e) {} }
+  catch (e) { try { hubHome = JSON.parse(localStorage.getItem(hubHomeKey()) || 'null'); } catch (e2) {} }
+  if (typeof renderHome === 'function') renderHome();
+}
+async function hubAlertsLoad() { if (!hubOn()) return; try { hubAlertsNow = await authFetch('/hub/alerts'); } catch (e) {} if (typeof renderHome === 'function') renderHome(); }
+// the person's Home buttons: their own choice, else the role's default (from the server), else today's five
+function homeTiles() {
+  const base = hubOn() && hubHome && Array.isArray(hubHome.tiles) ? hubHome.tiles : HOME5;
+  return base.filter(id => HOME_ACTIONS.some(a => a.id === id && homeAllowed(a)));
+}
+// ── the sheet (a full-screen panel used by the profile and the Home editor) ──
+function hubSheet(html) {
+  let s = document.getElementById('hub-sheet');
+  if (!s) { s = document.createElement('div'); s.id = 'hub-sheet'; s.className = 'hub-sheet'; s.setAttribute('role', 'dialog'); s.setAttribute('aria-modal', 'true'); document.body.appendChild(s); }
+  s.innerHTML = '<div class="hub-sheet-in">' + html + '</div>'; s.hidden = false; s.scrollTop = 0; document.body.classList.add('hub-sheet-open');
+  return s;
+}
+function hubSheetClose() { const s = document.getElementById('hub-sheet'); if (s) { s.hidden = true; s.innerHTML = ''; } document.body.classList.remove('hub-sheet-open'); }
+
+// ── Home page editor (everyone) and the default for each role (owners) ──
+function hubTileRow(a, on, i, n) {
+  return '<div class="hub-tile-row' + (on ? ' on' : '') + '" data-tile="' + a.id + '"><label><input type="checkbox" data-tick' + (on ? ' checked' : '') + '><span class="hub-ti">' + (a.img ? '<img src="' + a.img + '" alt="">' : a.icon) + '</span><span>' + escHtml(a.label) + '</span></label>'
+    + (on ? '<span class="hub-arrows"><button type="button" data-up aria-label="Move ' + escHtml(a.label) + ' up"' + (i === 0 ? ' disabled' : '') + '>▲</button><button type="button" data-down aria-label="Move ' + escHtml(a.label) + ' down"' + (i === n - 1 ? ' disabled' : '') + '>▼</button></span>' : '') + '</div>';
+}
+function hubHomeEditor(opts) {
+  // opts: { title, tiles (chosen, in order), offer (ids that may be ticked), onSave(tiles), onReset(), note }
+  let chosen = opts.tiles.filter(id => opts.offer.includes(id));
+  const act = id => HOME_ACTIONS.find(a => a.id === id);
+  const draw = () => {
+    const rest = opts.offer.filter(id => !chosen.includes(id) && act(id));
+    hubSheet('<div class="hub-sh-head"><button class="k-btn ghost" data-close>✕ Close</button><b>' + escHtml(opts.title) + '</b></div>'
+      + '<div class="hub-note">' + escHtml(opts.note) + '</div>'
+      + '<div class="k-sub">On the Home page, in this order (▲ ▼ to move, or drag)</div><div class="hub-tiles" id="hub-chosen">' + (chosen.length ? chosen.map((id, i) => hubTileRow(act(id), true, i, chosen.length)).join('') : '<div class="k-empty">Nothing ticked yet. Tick at least one below.</div>') + '</div>'
+      + '<div class="k-sub">Not on the Home page (still in the ☰ menu)</div><div class="hub-tiles">' + (rest.length ? rest.map(id => hubTileRow(act(id), false)).join('') : '<div class="k-empty">Everything is on.</div>') + '</div>'
+      + '<div class="hub-sh-btns"><button class="k-btn big" data-save' + (chosen.length ? '' : ' disabled') + '>Save my Home page</button><button class="k-btn ghost" data-reset>Reset to the default</button></div>'
+      + '<div class="k-msg" id="hub-home-msg"></div>');
+    const s = document.getElementById('hub-sheet');
+    s.onclick = async e => {
+      const t = e.target;
+      if (t.closest('[data-close]')) return hubSheetClose();
+      const row = t.closest('[data-tile]'), id = row && row.dataset.tile;
+      if (t.closest('[data-up]')) { const i = chosen.indexOf(id); if (i > 0) { chosen.splice(i, 1); chosen.splice(i - 1, 0, id); draw(); } return; }
+      if (t.closest('[data-down]')) { const i = chosen.indexOf(id); if (i >= 0 && i < chosen.length - 1) { chosen.splice(i, 1); chosen.splice(i + 1, 0, id); draw(); } return; }
+      if (t.matches('[data-tick]')) { chosen = t.checked ? chosen.concat(id) : chosen.filter(x => x !== id); draw(); return; }
+      if (t.closest('[data-save]')) { t.disabled = true; try { await opts.onSave(chosen); hubSheetClose(); showToast('Home page saved'); } catch (err) { document.getElementById('hub-home-msg').textContent = err.message; t.disabled = false; } return; }
+      if (t.closest('[data-reset]')) { try { await opts.onReset(); hubSheetClose(); showToast('Back to the default'); } catch (err) { document.getElementById('hub-home-msg').textContent = err.message; } }
+    };
+    // drag to reorder (finger or mouse): hold a ticked row and move it up or down
+    const list = document.getElementById('hub-chosen');
+    list.querySelectorAll('.hub-tile-row.on').forEach(r => {
+      r.addEventListener('pointerdown', e => {
+        if (e.target.closest('button,input')) return;
+        const id = r.dataset.tile, y0 = e.clientY, h = r.getBoundingClientRect().height || 52; let moved = 0;
+        r.setPointerCapture(e.pointerId); r.classList.add('drag');
+        const mv = ev => { r.style.transform = 'translateY(' + (ev.clientY - y0) + 'px)'; moved = Math.round((ev.clientY - y0) / h); };
+        const up = () => { r.removeEventListener('pointermove', mv); r.classList.remove('drag'); r.style.transform = '';
+          if (moved) { const i = chosen.indexOf(id), j = Math.max(0, Math.min(chosen.length - 1, i + moved)); chosen.splice(i, 1); chosen.splice(j, 0, id); draw(); } };
+        r.addEventListener('pointermove', mv); r.addEventListener('pointerup', up, { once: true }); r.addEventListener('pointercancel', up, { once: true });
+      });
+    });
+  };
+  draw();
+}
+function hubEditMyHome() {
+  if (!hubOn()) return;
+  const offer = HOME_ACTIONS.filter(homeAllowed).map(a => a.id);
+  hubHomeEditor({ title: 'Edit my Home page', tiles: homeTiles(), offer,
+    note: 'Tick what you want on your Home page and put it in your order. Only what your access allows is offered. It follows you on your phone and iPad.',
+    onSave: async tiles => { const j = await authFetch('/hub/home', { method: 'POST', body: JSON.stringify({ tiles }) }); hubHome = { ...(hubHome || {}), tiles: j.tiles, custom: true }; try { localStorage.setItem(hubHomeKey(), JSON.stringify(hubHome)); } catch (e) {} renderHome(); },
+    onReset: async () => { const j = await authFetch('/hub/home', { method: 'POST', body: JSON.stringify({ reset: true }) }); hubHome = { ...(hubHome || {}), tiles: j.tiles, custom: false }; try { localStorage.setItem(hubHomeKey(), JSON.stringify(hubHome)); } catch (e) {} renderHome(); } });
+}
+async function hubRoleDefaults() {
+  let d; try { d = await authFetch('/hub/home-defaults'); } catch (e) { return showToast(e.message); }
+  const pick = role => hubHomeEditor({ title: 'Default Home page: ' + (HUB_ROLE[role] || role), tiles: d.defaults[role] || [], offer: d.tiles.filter(id => HOME_ACTIONS.some(a => a.id === id)),
+    note: 'What a new ' + (HUB_ROLE[role] || role) + ' sees on their Home page (until they change their own). Tiles they have no access to are left off for them automatically.',
+    onSave: async tiles => { await authFetch('/hub/home-defaults', { method: 'POST', body: JSON.stringify({ role, tiles }) }); },
+    onReset: async () => { await authFetch('/hub/home-defaults', { method: 'POST', body: JSON.stringify({ role, reset: true }) }); } });
+  hubSheet('<div class="hub-sh-head"><button class="k-btn ghost" data-close>✕ Close</button><b>Default Home page for each role</b></div><div class="hub-note">Pick a role. Each person can still change their own.</div>'
+    + ['owner', 'admin', 'tech', 'office'].map(r => '<button class="k-btn hub-wide" data-role="' + r + '">' + HUB_ROLE[r] + '<small>' + (d.defaults[r] || []).map(id => (HOME_ACTIONS.find(a => a.id === id) || {}).label).filter(Boolean).join(', ') + '</small></button>').join(''));
+  document.getElementById('hub-sheet').onclick = e => { if (e.target.closest('[data-close]')) return hubSheetClose(); const b = e.target.closest('[data-role]'); if (b) pick(b.dataset.role); };
+}
+
+// ── People (owners, and admins ticked "Manage people") ──
+let hubPeopleNow = null;
+const hubDay = t => (t ? new Date(t).toLocaleDateString('en-AU', { day: 'numeric', month: 'short', year: 'numeric' }) : '');
+function hubStatus(p) { return p.status === 'removed' ? ['off', 'Switched off'] : p.status === 'invited' ? ['inv', 'Invited'] : ['act', 'Active']; }
+function hubInviteLine(p) {
+  const i = p.invite; if (p.status !== 'invited') return '';
+  if (!i) return 'No invite yet';
+  if (i.expired) return 'Invite expired ' + hubDay(i.expiresAt);
+  return (i.held ? 'Invite ready, not emailed yet' : 'Invite emailed ' + hubDay(i.sentAt)) + ' · expires ' + hubDay(i.expiresAt);
+}
+async function hubPeople() {
+  const el = document.getElementById('k-people-list'); if (!el) return;
+  el.innerHTML = '<div class="k-empty">Loading…</div>';
+  try { hubPeopleNow = await authFetch('/hub/people'); } catch (e) { el.innerHTML = '<div class="k-empty">' + escHtml(e.message) + '</div>'; return; }
+  const P = hubPeopleNow.people, order = { invited: 0, active: 1, removed: 2 };
+  el.innerHTML = (hubPeopleNow.inviteEmails ? '' : '<div class="hub-note">Invite emails are on hold: "Send invite" gets the join link and email ready, and nothing is emailed until Matt switches invite emails on.</div>')
+    + P.slice().sort((a, b) => order[a.status] - order[b.status] || a.name.localeCompare(b.name)).map(p => { const [c, t] = hubStatus(p);
+      return '<button class="k-card hub-person" data-person="' + p.id + '"><span class="k-row"><b>' + escHtml(p.name) + '</b><span class="hub-pill ' + c + '">' + t + '</span></span>'
+        + '<span class="k-line">' + escHtml(HUB_ROLE[p.role] || p.role) + (p.title ? ' · ' + escHtml(p.title) : '') + (p.canManageUsers ? ' · main account' : '') + '</span>'
+        + (hubInviteLine(p) ? '<span class="k-line">' + escHtml(hubInviteLine(p)) + '</span>' : '') + '</button>'; }).join('');
+}
+async function hubAddPerson() {
+  const v = id => document.getElementById(id).value.trim(), msg = document.getElementById('hub-add-msg');
+  const body = { name: v('hub-add-name'), login: v('hub-add-email'), role: document.getElementById('hub-add-role').value };
+  msg.textContent = '';
+  try {
+    const j = await authFetch('/admin/users', { method: 'POST', body: JSON.stringify(body) });
+    ['hub-add-name', 'hub-add-email'].forEach(id => (document.getElementById(id).value = ''));
+    msg.textContent = 'Added ' + j.user.name + ' (invited). Open them below and tap Send invite.';
+    hubPeople();
+  } catch (e) { msg.textContent = e.message; }
+}
+async function hubProfile(id) {
+  if (!hubPeopleNow) await hubPeople();
+  let all; try { all = await authFetch('/admin/users'); } catch (e) { return showToast(e.message); }
+  const p = all.users.find(x => x.id === id), meta = (hubPeopleNow.people.find(x => x.id === id) || {});
+  if (!p) return;
+  const [c, t] = hubStatus(p), self = p.id === CURRENT_USER.id, fixed = p.role === 'owner' || p.canManageUsers;
+  const groups = []; for (const a of all.access) { const g = a.group || 'Access'; let G = groups.find(x => x.g === g); if (!G) groups.push(G = { g, items: [] }); G.items.push(a); }
+  const set = p.accessSet || {}, def = (all.roleDefaults || {})[p.role] || {};
+  const ch = p.accessChanged;
+  const ticks = groups.map(G => '<div class="hub-grp"><div class="k-sub">' + escHtml(G.g) + '</div>' + G.items.map(a => {
+    const on = !!p.access[a.key], own = typeof set[a.key] === 'boolean';
+    return '<label class="hub-acc"><input type="checkbox" data-acc="' + a.key + '"' + (on ? ' checked' : '') + (fixed || self ? ' disabled' : '') + '><span>' + escHtml(a.label) + (own && on !== !!def[a.key] ? ' <small class="hub-own">changed for ' + escHtml(p.name.split(' ')[0]) + '</small>' : '') + '</span></label>';
+  }).join('') + '</div>').join('');
+  hubSheet('<div class="hub-sh-head"><button class="k-btn ghost" data-close>✕ Close</button><b>' + escHtml(p.name) + '</b><span class="hub-pill ' + c + '">' + t + '</span></div>'
+    + '<div class="k-card"><div class="k-line">Email (only owners and managers see this): ' + escHtml(p.login) + '</div><div class="k-line">Added ' + hubDay(p.createdAt) + (p.removedAt ? ' · switched off ' + hubDay(p.removedAt) : '') + '</div>'
+    + (hubInviteLine(meta) ? '<div class="k-line">' + escHtml(hubInviteLine(meta)) + '</div>' : '')
+    + (self || p.canManageUsers ? '' : '<label class="k-label">Role<select class="k-input" id="hub-role">' + ['owner', 'admin', 'tech', 'office'].map(r => '<option value="' + r + '"' + (r === p.role ? ' selected' : '') + '>' + HUB_ROLE[r] + '</option>').join('') + '</select></label>')
+    + '<div class="hub-sh-btns">'
+    + (p.status === 'invited' ? '<button class="k-btn big" data-invite>' + (meta.invite ? 'Resend invite' : 'Send invite') + '</button>' : '')
+    + (!self && !p.canManageUsers ? (p.status === 'removed' ? '<button class="k-btn ghost" data-restore>Switch back on</button>' + (/removed\.invalid$/.test(p.login) ? '' : '<button class="k-btn ghost" data-forget>Clear their personal email (they have left)</button>') : '<button class="k-btn danger" data-disable>Disable this person</button>') : '')
+    + '</div><div class="k-msg" id="hub-p-msg"></div><div id="hub-invite-out"></div></div>'
+    + '<div class="k-card"><div class="k-row"><b>What ' + escHtml(p.name.split(' ')[0]) + ' can see and do</b></div>'
+    + (fixed ? '<div class="hub-note">' + (p.canManageUsers ? 'The main account always has everything.' : 'Owners always have everything.') + '</div>' : self ? '<div class="hub-note">You cannot change your own access.</div>' : '<div class="hub-note">Ticks take effect straight away and the server checks them.</div>')
+    + '<div class="hub-note">' + (ch ? 'Last changed by ' + escHtml(ch.byName || 'an owner') + ', ' + new Date(ch.at).toLocaleString('en-AU', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' }) + (ch.reset ? ' (reset to the role defaults)' : '') : 'Never changed: the ' + escHtml(HUB_ROLE[p.role] || p.role) + ' defaults.') + '</div>'
+    + ticks + (fixed || self ? '' : '<button class="k-btn ghost" data-resetacc>Reset to role defaults</button>') + '</div>'
+    + '<div class="k-card"><div class="k-row"><b>History</b></div><div id="hub-p-audit" class="k-line">Loading…</div></div>');
+  const msg = () => document.getElementById('hub-p-msg');
+  const s = document.getElementById('hub-sheet');
+  authFetch('/hub/audit?person=' + encodeURIComponent(id)).then(j => { const el = document.getElementById('hub-p-audit'); if (el) el.innerHTML = j.audit.length ? j.audit.slice(0, 20).map(a => '<div>' + hubDay(a.at) + ' · ' + escHtml(a.action) + (a.by ? ' (by ' + escHtml(a.by) + ')' : '') + '</div>').join('') : 'Nothing yet.'; }).catch(() => {});
+  const roleSel = document.getElementById('hub-role');
+  if (roleSel) roleSel.onchange = async () => { try { await authFetch('/admin/users/' + id + '/role', { method: 'POST', body: JSON.stringify({ role: roleSel.value }) }); showToast('Role changed'); hubPeople(); hubProfile(id); } catch (e) { msg().textContent = e.message; roleSel.value = p.role; } };
+  s.onchange = async e => {
+    const cb = e.target.closest('[data-acc]'); if (!cb) return;
+    try { await authFetch('/admin/users/' + id + '/access', { method: 'POST', body: JSON.stringify({ access: { [cb.dataset.acc]: cb.checked } }) }); showToast('Saved: ' + (cb.checked ? 'ticked' : 'unticked')); hubProfile(id); }
+    catch (err) { cb.checked = !cb.checked; msg().textContent = err.message; }
+  };
+  s.onclick = async e => {
+    const t = e.target;
+    if (t.closest('[data-close]')) { hubSheetClose(); hubPeople(); return; }
+    if (t.closest('[data-resetacc]')) { if (!confirm('Put ' + p.name + "'s ticks back to the " + (HUB_ROLE[p.role] || p.role) + ' defaults?')) return;
+      try { await authFetch('/admin/users/' + id + '/access', { method: 'POST', body: JSON.stringify({ reset: true, access: Object.fromEntries(all.access.map(a => [a.key, null])) }) }); showToast('Back to the role defaults'); hubProfile(id); } catch (err) { msg().textContent = err.message; } return; }
+    if (t.closest('[data-invite]')) {
+      try { const j = await authFetch('/hub/people/' + id + '/invite', { method: 'POST', body: '{}' });
+        document.getElementById('hub-invite-out').innerHTML = j.held
+          ? '<div class="hub-note">Not emailed (invite emails are on hold until Matt says). The link works once and expires ' + hubDay(j.expiresAt) + '.</div><div class="hub-link">' + escHtml(j.link) + '</div><button class="k-btn ghost" data-copylink="' + escHtml(j.link) + '">Copy the join link</button><details class="hub-mail"><summary>The email that will go</summary><b>' + escHtml(j.email.subject) + '</b><pre>' + escHtml(j.email.body) + '</pre></details>'
+          : '<div class="hub-note">Invite emailed from info@innovationplumbing.com.au. It works once and expires ' + hubDay(j.expiresAt) + '.</div>';
+        hubPeople(); } catch (err) { msg().textContent = err.message; } return; }
+    const cl = t.closest('[data-copylink]'); if (cl) { try { await navigator.clipboard.writeText(cl.dataset.copylink); showToast('Join link copied'); } catch (err) { showToast('Copy did not work: hold the link to copy it'); } return; }
+    if (t.closest('[data-disable]')) { if (!confirm('Disable ' + p.name + '? They are logged out at once. Nothing they made is deleted, and you can switch them back on.')) return;
+      try { await authFetch('/admin/users/' + id + '/remove', { method: 'POST', body: '{}' }); showToast(p.name + ' switched off'); hubPeople(); hubProfile(id); } catch (err) { msg().textContent = err.message; } return; }
+    if (t.closest('[data-restore]')) { try { await authFetch('/admin/users/' + id + '/restore', { method: 'POST', body: '{}' }); showToast(p.name + ' switched back on'); hubPeople(); hubProfile(id); } catch (err) { msg().textContent = err.message; } return; }
+    if (t.closest('[data-forget]')) { if (!confirm("Clear " + p.name + "'s personal email? Use this when they have left. Their name and their quotes stay.")) return;
+      try { await authFetch('/hub/people/' + id + '/forget-email', { method: 'POST', body: '{}' }); showToast('Personal email cleared'); hubPeople(); hubProfile(id); } catch (err) { msg().textContent = err.message; } }
+  };
+}
+
+// ── Quote results: your won / lost notes, and the reports (if ticked) ──
+let hubRep = { period: 'month', from: '', to: '', who: '' };
+const hubMoney = v => (v == null ? '—' : '$' + Math.round(Number(v)).toLocaleString('en-AU'));
+const HUB_OUT = { won: ['won', 'Won'], lost: ['lost', 'Lost'], open: ['open', 'Open'] };
+async function hubResults() {
+  const el = document.getElementById('k-results-body'); if (!el) return;
+  await hubAlertsLoad();
+  const al = hubAlertsNow.alerts || [];
+  const canRep = hubAcc('reports') || hubAcc('reportsOwn') || (CURRENT_USER && CURRENT_USER.role === 'owner');
+  el.innerHTML = '<div class="k-card"><div class="k-row"><b>Your quote results</b>' + (hubAlertsNow.unread ? '<span class="hub-pill inv">' + hubAlertsNow.unread + ' new</span>' : '') + '</div>'
+    + (al.length ? al.slice(0, 15).map(a => '<div class="hub-alert' + (a.read ? '' : ' unread') + '"><b>' + escHtml(a.title) + '</b><div class="k-line">' + escHtml(a.body).replace(/\n/g, '<br>') + '</div><div class="k-line">' + new Date(a.at).toLocaleString('en-AU', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' }) + '</div></div>').join('')
+      : '<div class="k-empty">Nothing yet. When a client accepts or declines one of your quotes, or the job is won or lost in ServiceM8, it shows here and you get an email.</div>') + '</div>'
+    + (canRep ? '<div id="hub-report"></div>' : '');
+  if (hubAlertsNow.unread) authFetch('/hub/alerts/read', { method: 'POST', body: '{}' }).then(() => { hubAlertsNow.unread = 0; renderHome(); }).catch(() => {});
+  if (canRep) hubReport();
+}
+function hubQs() { const q = new URLSearchParams({ period: hubRep.period }); if (hubRep.period === 'custom') { q.set('from', hubRep.from); q.set('to', hubRep.to); } if (hubRep.who) q.set('who', hubRep.who); return q.toString(); }
+function hubChart(series) {
+  if (!series.length) return '';
+  const W = 320, H = 140, pad = 22, n = series.length, max = Math.max(1, ...series.map(s => s.valueQuoted)), bw = Math.max(6, (W - pad) / n / 2.4);
+  const bars = series.map((s, i) => { const x = pad + i * (W - pad) / n + 2, hq = (H - 30) * s.valueQuoted / max, hw = (H - 30) * s.valueWon / max;
+    return '<rect x="' + x + '" y="' + (H - 18 - hq) + '" width="' + bw + '" height="' + hq + '" class="hub-bq"><title>Quoted ' + hubMoney(s.valueQuoted) + '</title></rect>'
+      + '<rect x="' + (x + bw + 1) + '" y="' + (H - 18 - hw) + '" width="' + bw + '" height="' + hw + '" class="hub-bw"><title>Won ' + hubMoney(s.valueWon) + '</title></rect>'
+      + (n <= 14 ? '<text x="' + (x + bw) + '" y="' + (H - 4) + '" text-anchor="middle">' + escHtml(s.from.slice(5)) + '</text>' : ''); }).join('');
+  return '<svg class="hub-chart" viewBox="0 0 ' + W + ' ' + H + '" role="img" aria-label="Dollars quoted and won over time">' + bars + '<text x="2" y="12">' + hubMoney(max) + '</text></svg>'
+    + '<div class="hub-legend"><span class="hub-kq"></span> Quoted <span class="hub-kw"></span> Won</div>';
+}
+async function hubReport() {
+  const el = document.getElementById('hub-report'); if (!el) return;
+  el.innerHTML = '<div class="k-empty">Loading the report…</div>';
+  let r; try { r = await authFetch('/hub/reports?' + hubQs()); } catch (e) { el.innerHTML = '<div class="k-empty">' + escHtml(e.message) + '</div>'; return; }
+  const T = r.total, P = ['week', 'month', 'quarter', 'fy', 'all', 'custom'], PL = { week: 'This week', month: 'This month', quarter: 'This quarter', fy: 'Financial year', all: 'All', custom: 'Custom' };
+  const canMark = !r.own, who = hubRep.who && r.people.find(p => p.id === hubRep.who);
+  const card = (l, v) => '<div class="hub-stat"><b>' + v + '</b><span>' + l + '</span></div>';
+  el.innerHTML = '<div class="k-card"><div class="k-row"><b>' + (r.own ? 'Your quote numbers' : 'Quote reports') + '</b><button class="k-btn ghost" data-csv>⬇ CSV</button></div>'
+    + '<div class="hub-chips">' + P.map(p => '<button class="hub-chip' + (hubRep.period === p ? ' on' : '') + '" data-period="' + p + '">' + PL[p] + '</button>').join('') + '</div>'
+    + (hubRep.period === 'custom' ? '<div class="k-two"><input class="k-input" type="date" id="hub-from" value="' + escHtml(hubRep.from) + '"><input class="k-input" type="date" id="hub-to" value="' + escHtml(hubRep.to) + '"></div><button class="k-btn ghost" data-custom>Show</button>' : '')
+    + '<div class="k-line">' + escHtml(r.period.label) + (who ? ' · ' + escHtml(who.name) + ' <button class="k-btn ghost hub-mini" data-who="">Everyone</button>' : '') + '</div>'
+    + '<div class="hub-stats">' + card('Quotes sent', T.sent) + card('Won', T.won) + card('Lost', T.lost) + card('Open', T.open) + card('Win rate', T.winRate == null ? '—' : T.winRate + '%')
+    + card('Quoted', hubMoney(T.valueQuoted)) + card('Won $', hubMoney(T.valueWon)) + card('Lost $', hubMoney(T.valueLost)) + card('Open $', hubMoney(T.valueOpen)) + card('Average quote', hubMoney(T.avgQuote)) + card('Average GP', T.avgGp == null ? '—' : T.avgGp + '%') + '</div>'
+    + '<div class="hub-note">Win rate = won out of the quotes with a result (won + lost). One job counts once, however many times it was revised. Results come from ServiceM8 first (Work Order or Completed = won, Unsuccessful = lost), then the client accepting or saying no thanks online.</div>'
+    + hubChart(r.series)
+    + (!r.own && r.people.length ? '<div class="k-sub">By person (tap to see their quotes)</div><div class="hub-table-wrap"><table class="hub-table"><thead><tr><th>Person</th><th>Sent</th><th>Won</th><th>Lost</th><th>Open</th><th>Win %</th><th>Quoted</th><th>Won $</th><th>Avg GP</th></tr></thead><tbody>'
+      + r.people.map(p => '<tr data-who="' + p.id + '"' + (p.id === hubRep.who ? ' class="on"' : '') + '><td>' + escHtml(p.name) + '</td><td>' + p.sent + '</td><td>' + p.won + '</td><td>' + p.lost + '</td><td>' + p.open + '</td><td>' + (p.winRate == null ? '—' : p.winRate + '%') + '</td><td>' + hubMoney(p.valueQuoted) + '</td><td>' + hubMoney(p.valueWon) + '</td><td>' + (p.avgGp == null ? '—' : p.avgGp + '%') + '</td></tr>').join('') + '</tbody></table></div>' : '')
+    + '<div class="k-sub">' + (who || r.own ? 'Quotes' : 'All quotes') + ' (' + r.quotes.length + ')</div>'
+    + (r.quotes.length ? r.quotes.map(q => { const [c, t] = HUB_OUT[q.outcome];
+      return '<details class="hub-q"><summary><span class="k-row"><b>#' + escHtml(q.jobNumber) + (q.client ? ' · ' + escHtml(q.client) : '') + '</b><span class="hub-pill ' + c + '">' + t + '</span></span><span class="k-line">' + hubMoney(q.outcome === 'won' ? q.wonValue : q.value) + (q.gp && q.gp.pct != null ? ' · GP ' + q.gp.pct + '%' : '') + ' · ' + escHtml(q.byName) + ' · ' + hubDay(q.firstSentAt) + (q.versions > 1 ? ' · ' + q.versions + ' versions' : '') + '</span></summary>'
+        + (q.source ? '<div class="k-line">Result from: ' + escHtml(q.source) + (q.resultAt ? ', ' + hubDay(q.resultAt) : '') + '</div>' : '')
+        + (q.reason ? '<div class="k-line">Lost reason: ' + escHtml(q.reason) + (q.reasonBy ? ' (' + escHtml(q.reasonBy) + ')' : '') + '</div>' : '')
+        + '<div class="k-line">History: ' + q.history.map(h => hubDay(h.at) + ' ' + (h.kind === 'link' ? 'client link' : 'ServiceM8') + ' ' + hubMoney(h.totalInc) + (h.gpPct != null ? ' (GP ' + h.gpPct + '%)' : '') + (h.accepted ? ', accepted' : '') + (h.declined ? ', declined' : '')).join('; ') + '</div>'
+        + (q.outcome === 'lost' ? '<label class="k-label">Why was it lost?<select class="k-input" data-reason="' + escHtml(q.jobNumber) + '"><option value="">Choose…</option>' + r.reasons.map(x => '<option' + (x === q.reason ? ' selected' : '') + '>' + escHtml(x) + '</option>').join('') + '</select></label>' : '')
+        + (canMark ? '<label class="k-label">Mark the result by hand (ServiceM8 still wins)<select class="k-input" data-mark="' + escHtml(q.jobNumber) + '">' + ['open', 'won', 'lost'].map(o => '<option value="' + o + '"' + (o === q.outcome ? ' selected' : '') + '>' + HUB_OUT[o][1] + '</option>').join('') + '</select></label>' : '') + '</details>'; }).join('')
+      : '<div class="k-empty">No quotes sent in this period.</div>') + '</div>';
+  el.onclick = async e => {
+    const t = e.target, pb = t.closest('[data-period]'); if (pb) { hubRep.period = pb.dataset.period; if (hubRep.period === 'custom' && !hubRep.from) { const d = new Date(); hubRep.to = d.toISOString().slice(0, 10); hubRep.from = new Date(d - 30 * 864e5).toISOString().slice(0, 10); } return hubReport(); }
+    if (t.closest('[data-custom]')) { hubRep.from = document.getElementById('hub-from').value; hubRep.to = document.getElementById('hub-to').value; return hubReport(); }
+    const w = t.closest('[data-who]'); if (w) { hubRep.who = w.dataset.who === hubRep.who ? '' : w.dataset.who; return hubReport(); }
+    if (t.closest('[data-csv]')) {
+      try { const res = await fetch(PROXY + '/hub/reports.csv?' + hubQs(), { headers: authHeaders() }); if (!res.ok) throw new Error('HTTP ' + res.status);
+        const blob = await res.blob(), name = (/filename="([^"]+)"/.exec(res.headers.get('Content-Disposition') || '') || [])[1] || 'ipd-quotes.csv';
+        const file = new File([blob], name, { type: 'text/csv' });
+        if (navigator.canShare && navigator.canShare({ files: [file] })) { await navigator.share({ files: [file], title: name }); return; }
+        const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name; document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 2000);
+      } catch (err) { if (err && err.name !== 'AbortError') showToast('CSV not ready: ' + err.message); } }
+  };
+  el.onchange = async e => {
+    const rs = e.target.closest('[data-reason]'), mk = e.target.closest('[data-mark]');
+    try {
+      if (rs) { await authFetch('/hub/quotes/' + encodeURIComponent(rs.dataset.reason) + '/reason', { method: 'POST', body: JSON.stringify({ reason: rs.value }) }); showToast('Reason saved'); }
+      if (mk) { const j = await authFetch('/hub/quotes/' + encodeURIComponent(mk.dataset.mark) + '/outcome', { method: 'POST', body: JSON.stringify({ outcome: mk.value }) }); showToast('Result: ' + j.outcome + (j.source ? ' (' + j.source + ')' : '')); hubReport(); }
+    } catch (err) { showToast(err.message); }
+  };
+}
+
+// ── joining from an invite link (?invite=…): the person sets up their own login ──
+async function hubJoin(tok) {
+  document.getElementById('login-overlay').hidden = false;
+  const box = document.getElementById('login-join'), s1 = document.getElementById('login-step1'), s2 = document.getElementById('login-step2');
+  s1.hidden = true; s2.hidden = true; box.hidden = false;
+  const done = () => { try { const u = new URL(location.href); u.searchParams.delete('invite'); history.replaceState(null, '', u.pathname + u.search + u.hash); } catch (e) {} };
+  const fallBack = m => { box.innerHTML = '<div class="login-msg">' + escHtml(m) + '</div>'; s1.hidden = false; done(); };
+  let chk; try { const r = await fetch(PROXY + '/auth/invite?t=' + encodeURIComponent(tok)); chk = await r.json(); if (!r.ok) throw new Error(chk.error || 'This invite link does not work'); } catch (e) { return fallBack(e.message); }
+  box.innerHTML = '<div class="pin-sub">Welcome, ' + escHtml(String(chk.name).split(' ')[0]) + '! Tap below to join the IPD App on this phone or iPad.</div><button class="login-btn" id="login-join-btn">Join the IPD App</button>'
+    + '<div class="login-msg" id="login-join-msg">Next time, log in with your email: we email you a 6-digit code.</div>';
+  document.getElementById('login-join-btn').onclick = async () => {
+    const b = document.getElementById('login-join-btn'); b.disabled = true;
+    try {
+      const r = await fetch(PROXY + '/auth/invite', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ t: tok, device: (navigator.platform || '') + ' ' + (navigator.userAgent.match(/iPhone|iPad|Android/) || [''])[0] }) });
+      const j = await r.json(); if (!r.ok) throw new Error(j.error || 'Could not join');
+      localStorage.setItem(AUTH_TOKEN_KEY, j.token); done(); box.hidden = true; setUser(j.user);
+      showToast('Welcome to the IPD App! Add it to your Home Screen: Share, then Add to Home Screen.');
+    } catch (e) { document.getElementById('login-join-msg').textContent = e.message; b.disabled = false; }
+  };
+}
+
 // ── STAFF KIOSK (time off, notices, calendar; owners: pending, notices, dates) ──
 let kTab = 'timeoff', kSummary = null, kCalMonth = null, kNoticeDates = [];
 const K_STATUS = { pending: 'Waiting', approved: 'Approved', declined: 'Declined', withdrawn: 'Withdrawn' };
@@ -6204,8 +6548,17 @@ async function kioskRefreshSummary() {
 function openKiosk(tab) { goScreen('kiosk'); setKTab(tab || kTab); }
 function setKTab(t) {
   if (t === 'owner' && !(kSummary && kSummary.isOwner)) t = 'timeoff';
+  const hubP = typeof hubOn === 'function' && hubOn() && canManage(), hubR = typeof hubOn === 'function' && hubOn();
+  if ((t === 'people' && !hubP) || (t === 'results' && !hubR)) t = 'timeoff';
+  if (hubR && !hubAcc('kiosk') && ['timeoff', 'notices', 'calendar', 'owner'].includes(t)) t = hubP ? 'people' : 'results';   // no Kiosk tick: only their results (and people, if they manage them)
   kTab = t;
-  document.querySelectorAll('#k-tabs [data-ktab]').forEach(b => { b.classList.toggle('on', b.dataset.ktab === t); if (b.dataset.ktab === 'owner') b.hidden = !(kSummary && kSummary.isOwner); });
+  document.querySelectorAll('#k-tabs [data-ktab]').forEach(b => { b.classList.toggle('on', b.dataset.ktab === t); if (b.dataset.ktab === 'owner') b.hidden = !(kSummary && kSummary.isOwner);
+    if (b.dataset.ktab === 'people') b.hidden = !hubP; if (b.dataset.ktab === 'results') b.hidden = !hubR;
+    if (hubR && !hubAcc('kiosk') && ['timeoff', 'notices', 'calendar', 'owner'].includes(b.dataset.ktab)) b.hidden = true; });
+  if (t === 'people') { hubPeople(); const ab = document.getElementById('hub-add-btn'); if (ab && !ab.dataset.on) { ab.dataset.on = '1'; ab.onclick = hubAddPerson; document.getElementById('hub-defaults-btn').onclick = hubRoleDefaults;
+    document.getElementById('k-people-list').onclick = e => { const b = e.target.closest('[data-person]'); if (b) hubProfile(b.dataset.person); };
+    const ro = document.querySelector('#hub-add-role option[value="owner"]'); if (ro) ro.hidden = !(CURRENT_USER && CURRENT_USER.canManageUsers); } }
+  if (t === 'results') hubResults();
   document.querySelectorAll('#screen-kiosk .k-panel').forEach(p => (p.hidden = p.id !== 'k-' + t));
   if (t === 'timeoff' || t === 'notices') kLoadMe();
   if (t === 'calendar') kLoadCalendar();
@@ -7129,7 +7482,7 @@ document.addEventListener('input', e => {
 // ── REPORT A PROBLEM ─────────────────────────────────────────────────────────
 // Logged-in staff only. Their words plus what the app knows (screen, version, phone, recent errors and — if
 // ticked — the job number and quote lines). Saved on our server and emailed to Matt. Never to ServiceM8.
-const APP_VERSION = '2026-12-05a pilot';   // bump on every release: logged-in phones see the change and refresh (nvCheck)
+const APP_VERSION = '2026-12-05b pilot';   // bump on every release: logged-in phones see the change and refresh (nvCheck)
 const RP_ERRORS = [];
 window.addEventListener('error', e => { RP_ERRORS.push(new Date().toISOString().slice(11, 19) + ' ' + String(e.message || 'error').slice(0, 200) + (e.filename ? ' @' + String(e.filename).split('/').pop() + ':' + e.lineno : '')); if (RP_ERRORS.length > 20) RP_ERRORS.shift(); });
 window.addEventListener('unhandledrejection', e => { RP_ERRORS.push(new Date().toISOString().slice(11, 19) + ' ' + String((e.reason && e.reason.message) || e.reason || 'rejected').slice(0, 200)); if (RP_ERRORS.length > 20) RP_ERRORS.shift(); });
@@ -7505,8 +7858,8 @@ async function cqBody() {
 // ── EMAIL THE QUOTE (QUOTE_EMAIL, logged in) ────────────────────────────────────────────────────────────────
 // After the client's link is made: an email ready to go. To: the job's main contact from ServiceM8 (ticked), any other
 // contacts with an email (tick to add), and a box to add or change addresses; a subject; a short friendly message with
-// the link, signed with the company name and phone. Staff can change all of it, then it opens in their own email app
-// (from their own mailbox, so the client's reply comes to them) to send. Nothing is sent by the app itself.
+// the link, signed with the company name and phone. Staff can change all of it, then the SERVER sends it from
+// info@innovationplumbing.com.au (From and reply-to): never from the person's own email (Matt, 5 Dec).
 const QE_CO = { name: 'Innovation Plumbing + Design', phone: '07 3073 2666' };
 function qeOn() { return !!(CURRENT_USER && typeof cqFeat !== 'undefined' && cqFeat && cqFeat.quoteEmail); }
 function qeDraft(job, link, client) {
@@ -7519,16 +7872,16 @@ function qeDraft(job, link, client) {
     + '\n\nIf you have any questions, please get in touch.\n\nKind regards,\n' + QE_CO.name + '\n' + QE_CO.phone;
   return { cts, subject, body };
 }
-function qeHtml(job, link, client) {
+function qeHtml(job, link, client, qid) {
   const d = qeDraft(job, link, client);
-  return '<div class="qe-box" id="qe-box"><div class="qe-h">✉️ Email it to the client</div>'
+  return '<div class="qe-box" id="qe-box" data-qid="' + escHtml(qid || '') + '"><div class="qe-h">✉️ Email it to the client</div>'
     + '<div class="qe-lab">To</div>' + (d.cts.length ? d.cts.map((c, i) => '<label class="qe-to"><input type="checkbox" data-qeto="' + escHtml(c.email.trim()) + '"' + (i ? '' : ' checked') + '> ' + escHtml(c.name || (i ? 'Contact' : 'Main contact')) + ' <small>' + escHtml(c.email.trim()) + (i ? '' : ' · main contact') + '</small></label>').join('') : '<div class="qe-none">No email for this client in ServiceM8. Type it below.</div>')
     + '<input id="qe-more" type="email" inputmode="email" autocomplete="off" placeholder="' + (d.cts.length ? 'Add another email (or change it)' : 'Client\'s email') + '">'
     + '<div class="qe-lab">Subject</div><input id="qe-subj" type="text" value="' + escHtml(d.subject) + '">'
     + '<div class="qe-lab">Message</div><textarea id="qe-body" rows="10">' + escHtml(d.body) + '</textarea>'
     + '<div class="qe-warn" id="qe-warn" role="status"></div>'
-    + '<a class="q-btn primary qe-open" id="qe-open" href="#">✉️ Open in my email to send</a>'
-    + '<div class="eq-small">Opens your email app with all of this filled in, from your own email. Check it there and tap Send. ServiceM8 is not changed.</div></div>';
+    + '<button type="button" class="q-btn primary qe-open" id="qe-open">✉️ Send the email</button>'
+    + '<div class="eq-small">Sent from info@innovationplumbing.com.au, so the client sees the company (never your own email) and replies go to info@. A copy is in info@ Sent Items. ServiceM8 is not changed.</div></div>';
 }
 function qeAddrs() {
   const box = document.getElementById('qe-box'); if (!box) return { ok: [], bad: [] };
@@ -7536,16 +7889,21 @@ function qeAddrs() {
   const seen = new Set(), ok = [], bad = []; for (const a of list) { const k = a.toLowerCase(); if (seen.has(k)) continue; seen.add(k); (CQ_EMAIL.test(a) ? ok : bad).push(a); }
   return { ok, bad };
 }
-function qeHref() {
-  const { ok } = qeAddrs(), enc = s => encodeURIComponent(String(s).replace(/\r?\n/g, '\r\n'));
-  return 'mailto:' + ok.join(',') + '?subject=' + enc(document.getElementById('qe-subj').value) + '&body=' + enc(document.getElementById('qe-body').value);
-}
 function qeBind() {
   const box = document.getElementById('qe-box'); if (!box) return;
-  const upd = () => { const { ok, bad } = qeAddrs(), w = document.getElementById('qe-warn'), a = document.getElementById('qe-open');
-    w.textContent = bad.length ? 'Check this email: ' + bad.join(', ') : !ok.length ? 'Tick or type at least one email.' : ''; a.href = qeHref(); a.classList.toggle('off', !ok.length || !!bad.length); };
+  const btn = document.getElementById('qe-open');
+  const upd = () => { const { ok, bad } = qeAddrs(), w = document.getElementById('qe-warn');
+    w.textContent = bad.length ? 'Check this email: ' + bad.join(', ') : !ok.length ? 'Tick or type at least one email.' : ''; if (!btn.dataset.sent) btn.classList.toggle('off', !ok.length || !!bad.length); };
   box.addEventListener('input', upd); box.addEventListener('change', upd);
-  document.getElementById('qe-open').addEventListener('click', e => { upd(); const { ok, bad } = qeAddrs(); if (!ok.length || bad.length) { e.preventDefault(); return; } if (typeof sgLearn === 'function') sgLearn('email'); });
+  btn.addEventListener('click', async () => {
+    upd(); const { ok, bad } = qeAddrs(); if (!ok.length || bad.length || btn.dataset.sent) return;
+    btn.disabled = true; btn.textContent = 'Sending…';
+    try {
+      const j = await authFetch('/hub/quote-email', { method: 'POST', body: JSON.stringify({ quoteId: box.dataset.qid, to: ok, subject: document.getElementById('qe-subj').value, body: document.getElementById('qe-body').value }) });
+      btn.dataset.sent = '1'; btn.textContent = j.practice ? '✓ Practice only, nothing was sent' : '✓ Sent to ' + ok.join(', ');
+      if (typeof sgLearn === 'function') sgLearn('email');
+    } catch (e) { btn.disabled = false; btn.textContent = '✉️ Send the email'; document.getElementById('qe-warn').textContent = 'Not sent: ' + e.message + ' (Copy or Share the link instead.)'; }
+  });
   upd();
 }
 async function cqSend() {
@@ -7553,6 +7911,7 @@ async function cqSend() {
   const { job, client } = built;
   const btn = document.getElementById('cq-send'); btn.disabled = true; btn.textContent = 'Making the link…';
   try {
+    if (typeof hubOn === 'function' && hubOn()) try { const g = calcGP(); if (g.sellEx > 0) built.body.gp = { pct: Math.round((g.sellEx - g.cost) / g.sellEx * 1000) / 10, profitEx: Math.round((g.sellEx - g.cost) * 100) / 100, complete: !g.hasBundle && !g.noCost }; } catch (e) {}
     const j = await authFetch('/client-quote', { method: 'POST', body: JSON.stringify(built.body) });
     const preview = j.link.replace('/quote.html#', '/quote.html?staff=1#');
     try { localStorage.setItem('ipd_cq_last_' + job, JSON.stringify({ link: j.link, expiresAt: j.expiresAt, at: Date.now() })); } catch (e) {}
@@ -7561,7 +7920,7 @@ async function cqSend() {
       + '<div class="cq-link" id="cq-link">' + escHtml(j.link) + '</div>'
       + '<div class="cq-row"><button type="button" id="cq-copy">📋 Copy</button>' + (navigator.share ? '<button type="button" id="cq-share">📤 Share</button>' : '') + '<a class="q-btn" style="flex:1 1 90px;display:flex;align-items:center;justify-content:center;min-height:40px;text-decoration:none" href="' + escHtml(preview) + '" target="_blank" rel="noopener">👁 Preview</a></div>'
       + '<div class="qt-inv-hint">Send this link to the client by text or email. Preview doesn\'t count as the client opening it. Nothing was written to ServiceM8.' + (cqFeat.alerts ? ' You (and the owners) get a notification when the client first opens it and when they sign.' : '') + '</div></div>';
-    if (qeOn()) { out.querySelector('.cq-result').insertAdjacentHTML('beforeend', qeHtml(job, j.link, client)); qeBind(); }
+    if (qeOn()) { out.querySelector('.cq-result').insertAdjacentHTML('beforeend', qeHtml(job, j.link, client, j.id)); qeBind(); }
     document.getElementById('cq-copy').onclick = async () => { try { await navigator.clipboard.writeText(j.link); showToast('Link copied'); } catch (e) { const r = document.createRange(); r.selectNodeContents(document.getElementById('cq-link')); const s2 = getSelection(); s2.removeAllRanges(); s2.addRange(r); showToast('Link selected — tap Copy'); } };
     const sh = document.getElementById('cq-share'); if (sh) sh.onclick = () => navigator.share({ title: 'Your quote from Innovation Plumbing and Design', url: j.link }).catch(() => {});
     out.scrollIntoView({ behavior: 'smooth', block: 'center' });
