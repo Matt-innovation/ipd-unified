@@ -7174,7 +7174,7 @@ async function vrBeforeSend() {
   if (!vrOn()) return true;
   let info; try { info = await authFetch('/quote-versions/' + qdJob); } catch (e) { return true; }
   const s = info.lastSm8Send;
-  if (info.recentSm8Send && s) return confirm('Job ' + qdJob + ' was already sent to ServiceM8 from the app by ' + (s.byName || 'someone') + ' on ' + qdWhen(Date.parse(s.at)) + '.\n\nSending again ADDS these lines to the job again (it does not replace them). Send anyway?');
+  if (info.recentSm8Send && s) return confirm('Job ' + qdJob + ' was already sent to ServiceM8 from the app by ' + (s.byName || 'someone') + ' on ' + qdWhen(Date.parse(s.at)) + '.\n\n' + (cqFeat && cqFeat.acceptSync ? 'Sending again REPLACES the lines the app sent last time (they are kept but marked "REPLACED BY A NEWER QUOTE" with quantity 0, so nothing is doubled). Lines added in ServiceM8 by hand are not touched. Send the new version?' : 'Sending again ADDS these lines to the job again (it does not replace them). Send anyway?'));
   return true;
 }
 async function vrAfterSend(kind, linkId) {
