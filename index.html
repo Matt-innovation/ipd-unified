@@ -1899,6 +1899,7 @@ body.sm-on .top-logo-mark{width:26px;height:26px;font-size:14px}
           <button data-ktab="owner" hidden>Owner</button>
           <button data-ktab="people" hidden>People</button>
           <button data-ktab="results" hidden>Quote results</button>
+          <button data-ktab="quotes" hidden>Quotes</button>
         </div>
         <div class="k-panels">
           <div class="k-panel" id="k-timeoff">
@@ -1916,6 +1917,7 @@ body.sm-on .top-logo-mark{width:26px;height:26px;font-size:14px}
             <div class="k-card k-pushcard" id="k-push"></div>
           </div>
           <div class="k-panel" id="k-notices" hidden><div id="k-notice-list"></div></div>
+          <div class="k-panel" id="k-quotes" hidden><div id="k-quotes-in"></div></div>
           <div class="k-panel" id="k-people" hidden>
             <div class="k-card">
               <div class="k-h">Add person</div>
@@ -3769,6 +3771,8 @@ function exportQuote() {
   const blob=new Blob([lines.join('\n')],{type:'text/plain'});const url=URL.createObjectURL(blob);
   const a=document.createElement('a');a.href=url;a.download='IPD_Quote_'+new Date().toISOString().slice(0,10)+'.txt';a.click();URL.revokeObjectURL(url);
 }
+// the Send to ServiceM8 body (also kept with a client link when ACCEPT_AUTO is on)
+function sm8SendBody(totalInc,jobNumber,jobDescription,invoiceDescription,diaryNote,sbT){return {quoteItems:(typeof usCur==='function'&&usCur()?quote.filter(i=>i.id!=='uplift'):quote).map(i=>({name:i.name,qty:i.qty,price:typeof qp==='function'?Math.round(qp(i)*100)/100:i.price,...(typeof usShare==='function'&&usShare(i)?{basePrice:Number(i.price),upliftInc:Math.round(usShare(i)*100)/100}:{}),cost:quoteLineCost(i),code:i.code||'',type:i.type||'reece',uuid:i.type==='bundle'?i.id:'',...(i.type==='bundle'&&i.mod&&typeof bmOn==='function'&&bmOn()?{bundleMod:i.mod.parts.filter(p=>Number(p.qty)>0).map(p=>{const o=(i.mod.orig||[]).find(x=>x.uuid&&x.uuid===p.uuid);return {uuid:p.uuid||'',code:p.code||'',name:p.name,qty:Number(p.qty),sell:Number(p.sell)||0,cost:Number(p.cost)||0,...(typeof blabOn==='function'&&blabOn()&&o&&Math.abs((Number(o.sell)||0)-(Number(p.sell)||0))>0.004?{ownSell:Number(p.sell)||0}:{})};})}:{}),...(i.type==='labour'?{lineKind:lineKindOf(i)}:{})})),totalInc,jobNumber,...(jobDescription?{jobDescription}:{}),...(invoiceDescription?{invoiceDescription}:{}),...(diaryNote?{diaryNote}:{}),...(sbT&&sbT.scopeBilling?{scopeBilling:sbT.scopeBilling}:{})};}
 async function sendQuoteToSM8() {
   if(!quote.length){showToast('Nothing to send');return;}
   // Never send a null/NaN price or quantity — stop and say which line instead.
@@ -3785,7 +3789,7 @@ async function sendQuoteToSM8() {
   if (typeof soConfirmJobDesc==='function' && jobNumber && !soConfirmJobDesc(jobNumber, jobDescription)) jobDescription='';   // keep ServiceM8's
   showToast('Sending to ServiceM8...');
   try {
-    const res=await fetch(PROXY+'/send-quote',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({quoteItems:(typeof usCur==='function'&&usCur()?quote.filter(i=>i.id!=='uplift'):quote).map(i=>({name:i.name,qty:i.qty,price:typeof qp==='function'?Math.round(qp(i)*100)/100:i.price,...(typeof usShare==='function'&&usShare(i)?{basePrice:Number(i.price),upliftInc:Math.round(usShare(i)*100)/100}:{}),cost:quoteLineCost(i),code:i.code||'',type:i.type||'reece',uuid:i.type==='bundle'?i.id:'',...(i.type==='bundle'&&i.mod&&typeof bmOn==='function'&&bmOn()?{bundleMod:i.mod.parts.filter(p=>Number(p.qty)>0).map(p=>{const o=(i.mod.orig||[]).find(x=>x.uuid&&x.uuid===p.uuid);return {uuid:p.uuid||'',code:p.code||'',name:p.name,qty:Number(p.qty),sell:Number(p.sell)||0,cost:Number(p.cost)||0,...(typeof blabOn==='function'&&blabOn()&&o&&Math.abs((Number(o.sell)||0)-(Number(p.sell)||0))>0.004?{ownSell:Number(p.sell)||0}:{})};})}:{}),...(i.type==='labour'?{lineKind:lineKindOf(i)}:{})})),totalInc,jobNumber,...(jobDescription?{jobDescription}:{}),...(invoiceDescription?{invoiceDescription}:{}),...(diaryNote?{diaryNote}:{}),...(sbT&&sbT.scopeBilling?{scopeBilling:sbT.scopeBilling}:{})})});
+    const res=await fetch(PROXY+'/send-quote',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(sm8SendBody(totalInc,jobNumber,jobDescription,invoiceDescription,diaryNote,sbT))});
     const data=await res.json();
     if(res.ok&&data.success){
       showToast(data.practice ? '🎓 Practice only, nothing was sent' : '✅ Quote sent to ServiceM8!');
@@ -6141,6 +6145,7 @@ const HOME_ACTIONS = [
   { id: 'bundlebuilder', icon: '🧰', label: 'Bundle builder', desc: 'See, build and edit our bundles (owners)', roles: ['owner'], needsBB: true, go: () => bbOpen() },
   { id: 'tasks', icon: '✅', label: 'Tasks', desc: 'Your tasks, lists and reminders', roles: ALL_ROLES, needsTasks: true, go: () => tkOpen('mine') },
   { id: 'users', icon: '👥', label: 'Manage users', desc: 'Add, change or remove people', roles: ['owner'], needsManage: true, go: () => openUsers() },
+  { id: 'quotes', icon: '🗂', label: 'Quotes', desc: 'Find any quote, its versions and status', roles: ALL_ROLES, needsQuotes: true, go: () => qpOpen() },
   { id: 'reports', icon: '📊', label: 'Quote reports', desc: 'Quotes sent, won and lost', roles: ALL_ROLES, needsHub: true, go: () => openKiosk('results') },
   { id: 'problem', icon: '⚠️', label: 'Report a problem', desc: 'Tell Matt what went wrong — it goes straight to him', roles: ALL_ROLES, go: () => openProblem() },
   { id: 'settings', icon: '⚙️', label: 'Settings', desc: 'Your login and app settings', roles: ALL_ROLES, go: () => goScreen('settings') },
@@ -6158,6 +6163,7 @@ function homeRole() { return (realRole() === 'owner' && homeViewAs) || realRole(
 function homeStarKey() { return 'ipd_home_stars_' + (CURRENT_USER ? CURRENT_USER.id : 'device'); }
 function homeStars() { try { return JSON.parse(localStorage.getItem(homeStarKey()) || '[]'); } catch (e) { return []; } }
 function homeAllowed(a) {
+  if (a.needsQuotes && !(typeof qpOn === 'function' && qpOn())) return false;
   if (a.needsHub && !(typeof hubOn === 'function' && hubOn())) return false;
   if (typeof hubTileOk === 'function' && !hubTileOk(a.id)) return false;   // STAFF_HUB: only what their access ticks allow
   if (!a.roles.includes(homeRole() === 'admin' ? 'owner' : homeRole())) return false;
@@ -6338,7 +6344,8 @@ async function hubHomeLoad() {
 async function hubAlertsLoad() { if (!hubOn()) return; try { hubAlertsNow = await authFetch('/hub/alerts'); } catch (e) {} if (typeof renderHome === 'function') renderHome(); }
 // the person's Home buttons: their own choice, else the role's default (from the server), else today's five
 function homeTiles() {
-  const base = hubOn() && hubHome && Array.isArray(hubHome.tiles) ? hubHome.tiles : HOME5;
+  let base = hubOn() && hubHome && Array.isArray(hubHome.tiles) ? hubHome.tiles : HOME5;
+  if (typeof qpOn === 'function' && qpOn() && !(hubHome && hubHome.custom) && !base.includes('quotes')) { const k = base.indexOf('quote'); base = k >= 0 ? [...base.slice(0, k + 1), 'quotes', ...base.slice(k + 1)] : ['quotes', ...base]; }   // QUOTES_PAGE: on Home under Build a quote
   return base.filter(id => HOME_ACTIONS.some(a => a.id === id && homeAllowed(a)));
 }
 // ── the sheet (a full-screen panel used by the profile and the Home editor) ──
@@ -6612,15 +6619,17 @@ function setKTab(t) {
   if (t === 'owner' && !(kSummary && kSummary.isOwner)) t = 'timeoff';
   const hubP = typeof hubOn === 'function' && hubOn() && canManage(), hubR = typeof hubOn === 'function' && hubOn();
   if ((t === 'people' && !hubP) || (t === 'results' && !hubR)) t = 'timeoff';
+  const qpK = typeof qpOn === 'function' && qpOn() && qpOwner(); if (t === 'quotes' && !qpK) t = 'timeoff';
   if (hubR && !hubAcc('kiosk') && ['timeoff', 'notices', 'calendar', 'owner'].includes(t)) t = hubP ? 'people' : 'results';   // no Kiosk tick: only their results (and people, if they manage them)
   kTab = t;
   document.querySelectorAll('#k-tabs [data-ktab]').forEach(b => { b.classList.toggle('on', b.dataset.ktab === t); if (b.dataset.ktab === 'owner') b.hidden = !(kSummary && kSummary.isOwner);
-    if (b.dataset.ktab === 'people') b.hidden = !hubP; if (b.dataset.ktab === 'results') b.hidden = !hubR;
+    if (b.dataset.ktab === 'people') b.hidden = !hubP; if (b.dataset.ktab === 'results') b.hidden = !hubR; if (b.dataset.ktab === 'quotes') b.hidden = !qpK;
     if (hubR && !hubAcc('kiosk') && ['timeoff', 'notices', 'calendar', 'owner'].includes(b.dataset.ktab)) b.hidden = true; });
   if (t === 'people') { hubPeople(); const ab = document.getElementById('hub-add-btn'); if (ab && !ab.dataset.on) { ab.dataset.on = '1'; ab.onclick = hubAddPerson; document.getElementById('hub-defaults-btn').onclick = hubRoleDefaults;
     document.getElementById('k-people-list').onclick = e => { const b = e.target.closest('[data-person]'); if (b) hubProfile(b.dataset.person); };
     const ro = document.querySelector('#hub-add-role option[value="owner"]'); if (ro) ro.hidden = !(CURRENT_USER && CURRENT_USER.canManageUsers); } }
   if (t === 'results') hubResults();
+  if (t === 'quotes') qpRender(document.getElementById('k-quotes-in'));
   document.querySelectorAll('#screen-kiosk .k-panel').forEach(p => (p.hidden = p.id !== 'k-' + t));
   if (t === 'timeoff' || t === 'notices') kLoadMe();
   if (t === 'calendar') kLoadCalendar();
@@ -8031,6 +8040,7 @@ async function cqSend() {
   const btn = document.getElementById('cq-send'); btn.disabled = true; btn.textContent = 'Making the link…';
   try {
     if (typeof hubOn === 'function' && hubOn()) try { const g = calcGP(); if (g.sellEx > 0) built.body.gp = { pct: Math.round((g.sellEx - g.cost) / g.sellEx * 1000) / 10, profitEx: Math.round((g.sellEx - g.cost) * 100) / 100, complete: !g.hasBundle && !g.noCost }; } catch (e) {}
+    if (typeof qpBeforeLink === 'function' && !(await qpBeforeLink(job, built.body))) { btn.disabled = false; btn.textContent = '🔗 Send to client'; return; }
     const j = await authFetch('/client-quote', { method: 'POST', body: JSON.stringify(built.body) });
     const preview = j.link.replace('/quote.html#', '/quote.html?staff=1#');
     try { localStorage.setItem('ipd_cq_last_' + job, JSON.stringify({ link: j.link, expiresAt: j.expiresAt, at: Date.now() })); } catch (e) {}
@@ -8039,6 +8049,7 @@ async function cqSend() {
       + '<div class="cq-link" id="cq-link">' + escHtml(j.link) + '</div>'
       + '<div class="cq-row"><button type="button" id="cq-copy">📋 Copy</button>' + (navigator.share ? '<button type="button" id="cq-share">📤 Share</button>' : '') + '<a class="q-btn" style="flex:1 1 90px;display:flex;align-items:center;justify-content:center;min-height:40px;text-decoration:none" href="' + escHtml(preview) + '" target="_blank" rel="noopener">👁 Preview</a></div>'
       + '<div class="qt-inv-hint">Send this link to the client by text or email. Preview doesn\'t count as the client opening it. Nothing was written to ServiceM8.' + (cqFeat.alerts ? ' You (and the owners) get a notification when the client first opens it and when they sign.' : '') + '</div></div>';
+    if (j.replaced && j.replaced.length) out.querySelector('.cq-result').insertAdjacentHTML('beforeend', '<div class="qt-inv-hint">The earlier version is now ' + (j.replaced[0].how === 'discard' ? 'discarded (hidden; an owner can restore it)' : 'listed as Superseded') + '. The client\'s old link now says "This quote has been replaced" and points to this one.</div>');
     if (qeOn()) { out.querySelector('.cq-result').insertAdjacentHTML('beforeend', qeHtml(job, j.link, client, j.id)); qeBind(); }
     if (npOn() && npState() !== 'on') { out.querySelector('.cq-result').insertAdjacentHTML('beforeend', '<div class="qt-inv-hint np-remind">🔔 Want a notification on this ' + (/iPad/.test(navigator.userAgent) ? 'iPad' : 'phone') + ' when the client accepts or declines? <button type="button" class="q-btn" id="np-remind-go">Turn on notifications</button></div>');
       document.getElementById('np-remind-go').onclick = () => { if (npState() === 'off') npTurnOn().then(() => { const r = document.querySelector('.np-remind'); if (r && npState() === 'on') r.textContent = '✅ Notifications are on for this device.'; }); else goScreen('settings'); }; }
@@ -8048,7 +8059,7 @@ async function cqSend() {
     showToast('✅ Client quote link made');
     if (typeof qdMark === 'function') qdMark('linkAt');
     if (typeof vrAfterSend === 'function') vrAfterSend('link', j.id);
-    if (document.getElementById('gq-bar')) out.insertAdjacentHTML('beforeend', '<div class="gq-sent"><b>Sent.</b> The client\'s link shows this version of the quote. Need a change? <button type="button" class="gq-big alt" data-gqresend>✏️ Edit and resend</button><div class="eq-small">Edit and resend makes a NEW link and a new saved version. The old link keeps showing this version, so send the client the new link.</div></div>');
+    if (document.getElementById('gq-bar')) out.insertAdjacentHTML('beforeend', '<div class="gq-sent"><b>Sent.</b> The client\'s link shows this version of the quote. Need a change? <button type="button" class="gq-big alt" data-gqresend>✏️ Edit and resend</button><div class="eq-small">' + (typeof qpOn === 'function' && qpOn() ? 'Edit and resend makes a NEW link and a new saved version. You choose to keep or discard this one, and its link will point the client to the new one.' : 'Edit and resend makes a NEW link and a new saved version. The old link keeps showing this version, so send the client the new link.') + '</div></div>');
   } catch (e) { out.innerHTML = '<div class="cq-result" style="background:rgba(220,38,38,.08);border-color:rgba(220,38,38,.3)">❌ ' + escHtml(e.message) + '</div>'; }
   btn.disabled = false; btn.textContent = '🔗 Send to client';
 }
@@ -10988,6 +10999,121 @@ function trGuideFix() {
 function trOnScreen() { trGuideFix(); if (CURRENT_USER && PILOT_UI && !trCourse) trInit(); else trRenderBox(); }
 
 window.addEventListener('load',init);
+// ── QUOTES PAGE (QUOTES_PAGE, logged in; Matt 7 Dec) ─────────────────────────────────────────────────────────────
+// Every quote in one place: search (client, address, job number, staff member, quote number), status filter, newest or
+// oldest first. The CURRENT version of each job on top, older ones under "Earlier versions". Staff see their own quotes,
+// owners see all (and can show and restore discarded versions). Sending a quote again asks: keep the old version as well,
+// or discard it. ACCEPT_AUTO: the link also carries what Send to ServiceM8 would send, so an accepted quote goes into
+// ServiceM8 by itself; the Quotes page shows how that went (and Retry). Off (or the shared PIN app) = exactly as before.
+function qpOn() { return !!(CURRENT_USER && typeof cqFeat !== 'undefined' && cqFeat && cqFeat.quotesPage); }
+function qpOwner() { return !!(CURRENT_USER && (CURRENT_USER.role === 'owner' || CURRENT_USER.canManageUsers)); }
+const QP_PILL = { Draft: 'draft', Sent: 'sent', Viewed: 'viewed', Accepted: 'acc', Declined: 'dec', Superseded: 'sup', Won: 'won', Lost: 'lost', Expired: 'exp', Discarded: 'dis' };
+const qpState = { q: '', status: '', sort: 'new', archived: false };
+const qpMoney = v => '$' + Number(v || 0).toLocaleString('en-AU', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+const qpDate = t => (t ? new Date(t).toLocaleString('en-AU', { day: 'numeric', month: 'short', year: 'numeric', hour: 'numeric', minute: '2-digit' }) : '');
+(function () {
+  const css = '.qp-tools{display:flex;flex-direction:column;gap:8px;margin:6px 0 10px}.qp-row{display:flex;gap:8px}.qp-row select{flex:1}.qp-chk{font-size:14px;display:flex;gap:8px;align-items:center}'
+    + '.qp-card{border:1px solid var(--border2);border-radius:12px;padding:10px 12px;margin:10px 0;background:var(--surface)}.qp-item{padding:6px 0}.qp-item+.qp-item{border-top:1px dashed var(--border2)}'
+    + '.qp-top{display:flex;justify-content:space-between;gap:8px;align-items:center;font-size:16px}.qp-cur{font-size:11px;font-weight:800;letter-spacing:.06em;background:#15803d;color:#fff;border-radius:6px;padding:2px 7px}'
+    + '.qp-addr{font-size:13px;color:var(--text-mid);margin-bottom:4px}.qp-line{font-size:14px;margin:3px 0;line-height:1.4}.qp-line.small{font-size:12px;color:var(--text-mid)}'
+    + '.qp-pill{display:inline-block;font-size:12px;font-weight:700;padding:2px 8px;border-radius:999px;background:var(--surface2);color:var(--text)}.qp-pill.acc,.qp-pill.won{background:#dcfce7;color:#14532d}'
+    + '.qp-pill.dec,.qp-pill.lost{background:#fee2e2;color:#7f1d1d}.qp-pill.viewed{background:#dbeafe;color:#1e3a8a}.qp-pill.sup,.qp-pill.dis,.qp-pill.exp{background:#e5e7eb;color:#374151}.qp-pill.draft{background:#fef9c3;color:#713f12}'
+    + '.qp-earlier summary{cursor:pointer;font-size:14px;font-weight:700;padding:6px 0;color:var(--text-mid)}.qp-earlier .qp-item{opacity:.85}'
+    + '.qp-btns{display:flex;gap:8px;flex-wrap:wrap;margin-top:6px}.qp-btns .k-btn{min-height:38px;font-size:14px;text-decoration:none;display:inline-flex;align-items:center}'
+    + '.qp-sm8{font-size:13px;margin:4px 0;padding:6px 8px;border-radius:8px;background:var(--surface2)}.qp-sm8.ok{background:#dcfce7;color:#14532d}.qp-sm8.bad{background:#fee2e2;color:#7f1d1d}.qp-sm8 .k-btn{min-height:32px;font-size:13px;margin-left:6px}'
+    + '.qp-ask .k-btn.alt{background:var(--surface2);color:var(--text);border:1px solid var(--border2)}';
+  const st = document.createElement('style'); st.textContent = css; document.head.appendChild(st);
+})();
+function qpOpen() {
+  if (!qpOn()) return;
+  hubSheet('<div class="hub-sh-head"><button class="k-btn ghost" data-close>✕ Close</button><b>Quotes</b></div><div id="qp-root"></div>');
+  document.getElementById('hub-sheet').onclick = e => { if (e.target.closest('[data-close]')) hubSheetClose(); };
+  qpRender(document.getElementById('qp-root'));
+}
+function qpRender(root) {
+  if (!root) return;
+  const sts = ['Draft', 'Sent', 'Viewed', 'Accepted', 'Declined', 'Superseded', 'Won', 'Lost', 'Expired'].concat(qpOwner() ? ['Discarded'] : []);
+  root.innerHTML = '<div class="qp-tools"><input class="k-input" id="qp-q" type="search" placeholder="Search: client, address, job no., staff, quote no." value="' + escHtml(qpState.q) + '" autocomplete="off">'
+    + '<div class="qp-row"><select class="k-input" id="qp-status" aria-label="Status"><option value="">All statuses</option>' + sts.map(x => '<option' + (qpState.status === x ? ' selected' : '') + '>' + x + '</option>').join('') + '</select>'
+    + '<select class="k-input" id="qp-sort" aria-label="Sort"><option value="new"' + (qpState.sort === 'new' ? ' selected' : '') + '>Newest first</option><option value="old"' + (qpState.sort === 'old' ? ' selected' : '') + '>Oldest first</option></select></div>'
+    + (qpOwner() ? '<label class="qp-chk"><input type="checkbox" id="qp-arch"' + (qpState.archived ? ' checked' : '') + '> Show discarded versions</label>' : '')
+    + '<div class="eq-small">' + (qpOwner() ? 'Owners see every quote.' : 'You see the quotes you made.') + ' Each job shows its CURRENT version; tap "Earlier versions" for the rest.</div></div><div id="qp-list"><div class="k-empty">Loading…</div></div>';
+  let t = null; const go = () => qpLoad(root);
+  root.querySelector('#qp-q').addEventListener('input', e => { qpState.q = e.target.value; clearTimeout(t); t = setTimeout(go, 250); });
+  root.querySelector('#qp-status').addEventListener('change', e => { qpState.status = e.target.value; go(); });
+  root.querySelector('#qp-sort').addEventListener('change', e => { qpState.sort = e.target.value; go(); });
+  const ar = root.querySelector('#qp-arch'); if (ar) ar.addEventListener('change', e => { qpState.archived = e.target.checked; go(); });
+  root.querySelector('#qp-list').addEventListener('click', e => qpClick(e, root));
+  go();
+}
+async function qpLoad(root) {
+  const el = root.querySelector('#qp-list'); if (!el) return;
+  const qs = new URLSearchParams({ q: qpState.q, status: qpState.status, sort: qpState.sort, ...(qpState.archived ? { archived: '1' } : {}) });
+  let r; try { r = await authFetch('/quotes?' + qs); } catch (e) { el.innerHTML = '<div class="k-empty">' + escHtml(e.message) + '</div>'; return; }
+  if (!r.groups.length) { el.innerHTML = '<div class="k-empty">' + (qpState.q || qpState.status ? 'No quotes match.' : 'No quotes yet.') + '</div>'; return; }
+  el.innerHTML = '<div class="eq-small">' + r.total + ' job' + (r.total === 1 ? '' : 's') + (r.total > r.groups.length ? ' (first ' + r.groups.length + ' shown)' : '') + '</div>'
+    + r.groups.map(g => '<div class="qp-card" data-job="' + escHtml(g.jobNumber) + '">' + qpRow(g.current, true) + (g.earlier.length ? '<details class="qp-earlier"><summary>Earlier versions (' + g.earlier.length + ')</summary>' + g.earlier.map(x => qpRow(x, false)).join('') + '</details>' : '') + '</div>').join('');
+}
+function qpRow(r, cur) {
+  const pill = s => '<span class="qp-pill ' + (QP_PILL[s] || '') + '">' + escHtml(s) + '</span>';
+  const sm8 = !r.sm8 ? '' : r.sm8.status === 'done' ? '<div class="qp-sm8 ok">✓ In ServiceM8 by itself: lines, Work Order, PDF and diary note</div>'
+    : r.sm8.status === 'running' ? '<div class="qp-sm8">⏳ Going into ServiceM8…</div>'
+    : r.sm8.status === 'failed' ? '<div class="qp-sm8 bad">⚠ Not fully in ServiceM8: ' + escHtml(r.sm8.error || '') + ' <button type="button" class="k-btn" data-qpretry="' + r.id + '">Retry</button></div>' : '';
+  return '<div class="qp-item' + (cur ? ' cur' : '') + '">'
+    + (cur ? '<div class="qp-top"><b>' + escHtml(r.client || '(no client name)') + '</b><span class="qp-cur">CURRENT</span></div><div class="qp-addr">' + escHtml(r.address || '') + '</div>' : '')
+    + '<div class="qp-line">Job <b>' + escHtml(r.jobNumber) + '</b> · ' + (r.kind === 'draft' ? 'Draft (saved version ' + r.draftVersion + ', not sent yet)' : 'Quote ' + escHtml(r.quoteNo) + ' · version ' + r.version) + ' · <b>' + qpMoney(r.totalInc) + '</b></div>'
+    + '<div class="qp-line">' + pill(r.status) + (r.outcome ? ' ' + pill(r.outcome) : '') + ' ' + escHtml(r.byName ? (r.kind === 'draft' ? 'saved by ' : 'sent by ') + r.byName : '') + ' · ' + escHtml(qpDate(r.at)) + '</div>'
+    + (r.signedAt ? '<div class="qp-line small">Accepted by ' + escHtml(r.signedBy || '') + ' on ' + escHtml(qpDate(r.signedAt)) + (Math.abs(r.quotedInc - r.totalInc) > 0.004 ? ' (quoted ' + qpMoney(r.quotedInc) + ')' : '') + '</div>' : '')
+    + (r.supersededBy ? '<div class="qp-line small">Replaced by a newer version' + (r.supersededHow === 'discard' ? ' (discarded' + (r.archived ? '' : ', restored') + ')' : ' (kept)') + '. The client\'s old link points to the latest one.</div>' : '')
+    + sm8
+    + (r.kind === 'link' ? '<div class="qp-btns"><a class="k-btn ghost" target="_blank" rel="noopener" href="quote.html?staff=1#' + r.id + '">Open</a>'
+      + (cur && !r.supersededBy ? '<button type="button" class="k-btn ghost" data-qpcopy="' + r.id + '">Copy link</button>' : '')
+      + (r.archived && qpOwner() ? '<button type="button" class="k-btn" data-qprestore="' + r.id + '">Restore</button>' : '') + '</div>' : '')
+    + '</div>';
+}
+async function qpClick(e, root) {
+  const t = e.target;
+  const cp = t.closest('[data-qpcopy]');
+  if (cp) { const u = new URL('quote.html#' + cp.dataset.qpcopy, location.href).href; try { await navigator.clipboard.writeText(u); showToast('Link copied'); } catch (x) { showToast(u); } return; }
+  const rs = t.closest('[data-qprestore]');
+  if (rs) { rs.disabled = true; try { await authFetch('/quotes/' + rs.dataset.qprestore + '/restore', { method: 'POST', body: '{}' }); showToast('Restored: shown again as Superseded'); qpLoad(root); } catch (x) { rs.disabled = false; showToast(x.message); } return; }
+  const rt = t.closest('[data-qpretry]');
+  if (rt) { rt.disabled = true; rt.textContent = 'Trying…'; try { const j = await authFetch('/quotes/' + rt.dataset.qpretry + '/retry-sm8', { method: 'POST', body: '{}' }); showToast(j.ok ? '✅ Now in ServiceM8' : '⚠ Still not finished: ' + ((j.run && j.run.error) || '')); qpLoad(root); } catch (x) { rt.disabled = false; rt.textContent = 'Retry'; showToast(x.message); } }
+}
+// Before a client link is made: carry the ServiceM8 send (ACCEPT_AUTO), and ask Keep / Discard if the job already has a live link
+function sm8SendForLink(job) {
+  try {
+    const totalInc = quote.reduce((s, i) => s + qp(i) * i.qty, 0);
+    const sbT = typeof sbForSend === 'function' ? sbForSend() : null;
+    let invoiceDescription = typeof soInvoice === 'function' ? soInvoice() : ((document.getElementById('q-invoice-desc') || {}).value || '').trim();
+    if (sbT) invoiceDescription = '';
+    const b = sm8SendBody(totalInc, job, '', invoiceDescription, '', sbT);
+    return b && Array.isArray(b.quoteItems) && b.quoteItems.length ? b : null;
+  } catch (e) { return null; }
+}
+async function qpBeforeLink(job, body) {
+  if (typeof trPracticeOn === 'function' && trPracticeOn()) return true;
+  if (typeof cqFeat !== 'undefined' && cqFeat && cqFeat.acceptAuto) { const s = sm8SendForLink(job); if (s) body.sm8Send = s; }
+  if (!qpOn()) return true;
+  let live; try { live = (await authFetch('/quotes/job/' + encodeURIComponent(job) + '/live')).live || []; } catch (e) { return true; }
+  if (!live.length) return true;
+  const mode = await qpAsk(job, live);
+  if (!mode) return false;
+  body.replaceMode = mode; return true;
+}
+function qpAsk(job, live) {
+  return new Promise(resolve => {
+    const v = live.map(x => 'version ' + x.version + ' (' + qpMoney(x.totalInc) + ', sent ' + qpDate(x.issuedAt) + (x.byName ? ' by ' + x.byName : '') + ')').join(' and ');
+    hubSheet('<div class="hub-sh-head"><b>Job ' + escHtml(job) + ' already has a quote</b></div>'
+      + '<div class="hub-note">The client has ' + escHtml(v) + '. This new quote becomes the CURRENT version. The client\'s old link will say "This quote has been replaced" and point to the new one, so there are never two live versions.</div>'
+      + '<div class="k-sub">Keep the old version as well, or discard it?</div>'
+      + '<div class="hub-sh-btns qp-ask"><button class="k-btn big" data-qpk="keep">Keep it (listed as Superseded under the new one)</button>'
+      + '<button class="k-btn big alt" data-qpk="discard">Discard it (hidden from the list; nothing is deleted, an owner can restore it)</button>'
+      + '<button class="k-btn ghost" data-qpk="">Cancel (don\'t send yet)</button></div>');
+    document.getElementById('hub-sheet').onclick = e => { const b = e.target.closest('[data-qpk]'); if (!b) return; hubSheetClose(); resolve(b.dataset.qpk || null); };
+  });
+}
+
 </script>
 <div id="side-menu" aria-hidden="true"><div class="sm-back" onclick="smClose()"></div><nav class="sm-panel" aria-label="Menu"><div class="sm-hd"><span>Menu</span><button class="sm-close" onclick="smClose()" aria-label="Close menu">✕</button></div><div class="sm-list" id="sm-list"></div><div class="sm-ver" id="sm-ver"></div></nav></div>
 </body>
