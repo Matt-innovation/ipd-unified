@@ -7554,7 +7554,7 @@ document.addEventListener('input', e => {
 // ── REPORT A PROBLEM ─────────────────────────────────────────────────────────
 // Logged-in staff only. Their words plus what the app knows (screen, version, phone, recent errors and — if
 // ticked — the job number and quote lines). Saved on our server and emailed to Matt. Never to ServiceM8.
-const APP_VERSION = '2026-12-07a pilot';   // bump on every release: logged-in phones see the change and refresh (nvCheck)
+const APP_VERSION = '2026-12-07b pilot';   // bump on every release: logged-in phones see the change and refresh (nvCheck)
 const RP_ERRORS = [];
 window.addEventListener('error', e => { RP_ERRORS.push(new Date().toISOString().slice(11, 19) + ' ' + String(e.message || 'error').slice(0, 200) + (e.filename ? ' @' + String(e.filename).split('/').pop() + ':' + e.lineno : '')); if (RP_ERRORS.length > 20) RP_ERRORS.shift(); });
 window.addEventListener('unhandledrejection', e => { RP_ERRORS.push(new Date().toISOString().slice(11, 19) + ' ' + String((e.reason && e.reason.message) || e.reason || 'rejected').slice(0, 200)); if (RP_ERRORS.length > 20) RP_ERRORS.shift(); });
@@ -7984,6 +7984,8 @@ function npRender() {
 
 function qeOn() { return !!(CURRENT_USER && typeof cqFeat !== 'undefined' && cqFeat && cqFeat.quoteEmail); }
 function qeInfo() { return !!(typeof cqFeat !== 'undefined' && cqFeat && cqFeat.quoteEmailInfo); }
+// 'info@' (Microsoft 365) or 'google' (CLIENT_MAIL_GOOGLE: the app's Google route, shown as the company, replies to info@)
+function qeVia() { return (typeof cqFeat !== 'undefined' && cqFeat && cqFeat.quoteEmailVia) || (qeInfo() ? 'info@' : ''); }
 function qeMailto(to, subject, body) { return 'mailto:' + to.map(encodeURIComponent).join(',') + '?subject=' + encodeURIComponent(subject) + '&body=' + encodeURIComponent(body.replace(/\r?\n/g, '\r\n')); }
 function qeDraft(job, link, client) {
   const cd = typeof cqClientGet === 'function' ? cqClientGet(job) : null, addr = String((cd && cd.sm8 && cd.sm8.address) || (client && client.address) || '').replace(/\s+/g, ' ').trim();
@@ -8004,7 +8006,7 @@ function qeHtml(job, link, client, qid) {
     + '<div class="qe-lab">Message</div><textarea id="qe-body" rows="10">' + escHtml(d.body) + '</textarea>'
     + '<div class="qe-warn" id="qe-warn" role="status"></div>'
     + (qeInfo() ? '<button type="button" class="q-btn primary qe-open" id="qe-open">✉️ Send the email</button>'
-    + '<div class="eq-small">Sent from info@innovationplumbing.com.au, so the client sees the company (never your own email) and replies go to info@. A copy is in info@ Sent Items. ServiceM8 is not changed.</div></div>'
+    + '<div class="eq-small">' + (qeVia() === 'google' ? 'Sent by the app as <b>Innovation Plumbing + Design</b> (never your own email). When the client replies, it goes to info@innovationplumbing.com.au, and info@ gets a copy of what was sent. ServiceM8 is not changed.' : 'Sent from info@innovationplumbing.com.au, so the client sees the company (never your own email) and replies go to info@. A copy is in info@ Sent Items. ServiceM8 is not changed.') + '</div></div>'
       : '<button type="button" class="q-btn primary qe-open" id="qe-open">✉️ Open in Mail, ready to send</button>'
     + '<div class="eq-small">Opens your Mail app with the client\'s email, the subject and the message filled in: check it and tap Send. If info@innovationplumbing.com.au is on this phone, tap the From line and choose it. (Once info@ sending is set up for the app, this button sends it from info@ for you.) ServiceM8 is not changed.</div></div>');
 }
