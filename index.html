@@ -1481,6 +1481,7 @@ body.sm-on .top-logo-mark{width:26px;height:26px;font-size:14px}
 
     <!-- QUOTE -->
     <div class="screen" id="screen-quote">
+      <div class="qf-bar" id="qf-bar" hidden><div class="qf-cur" id="qf-cur"></div><button type="button" class="qf-open" data-qfopen>🔎 Open an earlier quote</button></div>
       <div class="quote-wrap">
         <div class="gp-panel" id="gp-panel"></div>
         <div class="gp-discount" id="gp-discount" style="display:none">
@@ -6126,7 +6127,7 @@ async function addUser() {
 // "view as" switch for owners. View-as only changes what this screen shows — never what anyone may do.
 const ALL_ROLES = ['owner', 'office', 'tech'];
 const HOME_ACTIONS = [
-  { id: 'quote', icon: '📋', label: 'Build a quote', desc: 'Price a job and send it to ServiceM8', roles: ALL_ROLES, go: () => goScreen('quote') },
+  { id: 'quote', icon: '📋', label: 'Build a quote', desc: 'Price a job and send it to ServiceM8', roles: ALL_ROLES, go: () => (typeof qfBuild === 'function' ? qfBuild() : goScreen('quote')) },
   { id: 'search', icon: '🔍', label: 'Find a product', desc: 'Reece products and our bundles', roles: ALL_ROLES, go: () => goScreen('search') },
   { id: 'labour', icon: '⏱', label: 'Work out labour', desc: 'Rates, hours and adjustments', roles: ALL_ROLES, go: () => goScreen('labour') },
   { id: 'stock', icon: '📦', label: 'Count and order van stock', desc: 'Check what is on the van', roles: ['owner', 'tech'], go: () => goScreen('stock') },
@@ -7557,7 +7558,7 @@ document.addEventListener('input', e => {
 // ── REPORT A PROBLEM ─────────────────────────────────────────────────────────
 // Logged-in staff only. Their words plus what the app knows (screen, version, phone, recent errors and — if
 // ticked — the job number and quote lines). Saved on our server and emailed to Matt. Never to ServiceM8.
-const APP_VERSION = '2026-12-08b pilot';   // bump on every release: logged-in phones see the change and refresh (nvCheck)
+const APP_VERSION = '2026-12-08c pilot';   // bump on every release: logged-in phones see the change and refresh (nvCheck)
 const RP_ERRORS = [];
 window.addEventListener('error', e => { RP_ERRORS.push(new Date().toISOString().slice(11, 19) + ' ' + String(e.message || 'error').slice(0, 200) + (e.filename ? ' @' + String(e.filename).split('/').pop() + ':' + e.lineno : '')); if (RP_ERRORS.length > 20) RP_ERRORS.shift(); });
 window.addEventListener('unhandledrejection', e => { RP_ERRORS.push(new Date().toISOString().slice(11, 19) + ' ' + String((e.reason && e.reason.message) || e.reason || 'rejected').slice(0, 200)); if (RP_ERRORS.length > 20) RP_ERRORS.shift(); });
@@ -7613,6 +7614,116 @@ function openProblem() {
   };
   setTimeout(() => ta.focus(), 50);
 }
+
+// ── BUILD A QUOTE ALWAYS STARTS BLANK (QUOTE_FRESH=on, Matt 8 Dec) ─────────────────────────────────────────────
+// Logged-in staff only (the shared PIN app is unchanged). Build a quote on Home opens a fresh, empty quote every time;
+// what was on the screen stays saved (on this phone, and on our server as a saved version). "🔎 Open an earlier quote"
+// at the top of the quote screen finds any quote or draft (client, address or job number; status and date) and opens
+// it, and the line next to it always says which job, client and version is open. Changing the job number of a quote
+// that already has lines asks first, so a quote cannot slip onto the wrong job. Off = as before.
+function qfOn() { return !!(CURRENT_USER && PILOT_UI && typeof cqFeat !== 'undefined' && cqFeat && cqFeat.quoteFresh && !(typeof trPracticeOn === 'function' && trPracticeOn())); }
+let qfInfo = null;   // what was opened: { job, client, address, version, status }
+function qfBuild() {
+  if (!qfOn()) return goScreen('quote');
+  if (qdOn()) {
+    if (qdHas(qdSnap())) { qdSaveNow(); if (typeof vrOn === 'function' && vrOn()) vrPush(); }   // the quote on screen stays saved
+    const st = qdRead(); st.current = '';
+    if (st.drafts['']) { st.drafts['x' + st.drafts[''].savedAt] = { ...st.drafts[''], kept: 'replaced' }; delete st.drafts['']; }
+    qdWrite(st);
+  }
+  qdClearScreen(); qfInfo = null;
+  const b = document.getElementById('qd-banner'); if (b) b.hidden = true;
+  const w = document.getElementById('vr-warn'); if (w) w.hidden = true;
+  qdRenderList();
+  goScreen('quote');
+  if (typeof gqGo === 'function' && document.getElementById('gq-bar')) gqGo('job');
+  qfRender();
+}
+function qfRender() {
+  let bar = document.getElementById('qf-bar');
+  if (!bar && qfOn()) { const scr = document.getElementById('screen-quote'); if (!scr) return;   // the guided quote rebuilds the screen: put the bar back at the top
+    bar = document.createElement('div'); bar.className = 'qf-bar'; bar.id = 'qf-bar'; bar.innerHTML = '<div class="qf-cur" id="qf-cur"></div><button type="button" class="qf-open" data-qfopen>🔎 Open an earlier quote</button>'; scr.prepend(bar); }
+  if (!bar) return;
+  bar.hidden = !qfOn(); if (bar.hidden) return;
+  const client = (typeof gqClientLine === 'function' && gqClientLine()) || (qfInfo && qfInfo.job === qdJob ? qfInfo.client : '');
+  const ver = qfInfo && qfInfo.job === qdJob && qfInfo.version ? ' · version ' + qfInfo.version + (qfInfo.status ? ' (' + qfInfo.status + ')' : '') : '';
+  document.getElementById('qf-cur').innerHTML = qdJob ? '📋 <b>Job ' + escHtml(qdJob) + '</b>' + (client ? ' · ' + escHtml(client) : '') + escHtml(ver) : (quote.length ? '📋 <b>New quote</b> · no job number yet' : '📋 <b>New quote</b>');
+}
+// Changing the job number of a quote that has lines: ask first (true = go ahead)
+function qfMoveOk(nj) {
+  if (!qfOn() || !qdJob || !nj || !qdHas(qdSnap())) return true;
+  const client = (typeof gqClientLine === 'function' && gqClientLine()) || '';
+  const ok = confirm('This quote is for job ' + qdJob + (client ? ' (' + client + ')' : '') + '.\n\nMove it to job ' + nj + '?\n\nOnly do this if the quote was started under the wrong job number. To quote job ' + nj + ' separately, tap Cancel, then Build a quote on Home for a fresh quote.');
+  if (!ok) { const jn = document.getElementById('job-number-input'); if (jn) jn.value = qdJob; }
+  return ok;
+}
+async function qfSheet() {
+  if (!qfOn()) return;
+  const old = document.getElementById('qf-back'); if (old) old.remove();
+  const back = document.createElement('div'); back.className = 'rp-back'; back.id = 'qf-back';
+  back.innerHTML = '<div class="rp-card" role="dialog" aria-modal="true"><h3>🔎 Open an earlier quote</h3><input class="k-input" id="qf-q" type="search" placeholder="Client, address or job number" autocomplete="off"><div id="qf-list" class="qf-list"><div class="rp-small">Loading…</div></div><div class="rp-row"><button type="button" id="qf-close">Close</button></div></div>';
+  document.body.appendChild(back);
+  back.addEventListener('click', e => { if (e.target === back) back.remove(); });
+  document.getElementById('qf-close').onclick = () => back.remove();
+  let t = null; const q = document.getElementById('qf-q');
+  q.addEventListener('input', () => { clearTimeout(t); t = setTimeout(() => qfList(q.value), 250); });
+  document.getElementById('qf-list').onclick = e => { const o = e.target.closest('[data-qfjob],[data-qfdraft]'); if (o) qfOpen(o.dataset.qfjob ? { job: o.dataset.qfjob, link: o.dataset.qflink || '', client: o.dataset.qfclient || '', address: o.dataset.qfaddr || '', status: o.dataset.qfstatus || '' } : { draft: o.dataset.qfdraft }); };
+  qfList('');
+  setTimeout(() => q.focus(), 50);
+}
+async function qfList(text) {
+  const el = document.getElementById('qf-list'); if (!el) return;
+  const words = String(text || '').trim().toLowerCase().split(/\s+/).filter(Boolean);
+  let groups = [];
+  if (cqFeat && cqFeat.quotesPage) { try { groups = (await authFetch('/quotes?' + new URLSearchParams({ q: text || '', sort: 'new', limit: '40' }))).groups || []; } catch (e) {} }
+  const onServer = new Set(groups.map(g => String(g.jobNumber)));
+  const st = qdOn() ? qdRead() : { drafts: {} };
+  const drafts = Object.entries(st.drafts).filter(([k, d]) => qdHas(d) && !(d.job && onServer.has(String(d.job)) && k === d.job)).filter(([k, d]) => !words.length || words.every(w => String(d.job || 'no job number').toLowerCase().includes(w.replace(/^#/, ''))))
+    .sort((a, b) => b[1].savedAt - a[1].savedAt).slice(0, 20);
+  const pill = s => '<span class="qp-pill ' + ((typeof QP_PILL !== 'undefined' && QP_PILL[s]) || '') + '">' + escHtml(s) + '</span>';
+  el.innerHTML = (groups.length ? groups.map(g => { const c = g.current;
+      return '<button type="button" class="qf-item" data-qfjob="' + escHtml(g.jobNumber) + '" data-qflink="' + escHtml(c.kind === 'link' ? c.id : '') + '" data-qfclient="' + escHtml(g.client || '') + '" data-qfaddr="' + escHtml(g.address || '') + '" data-qfstatus="' + escHtml(c.status) + '">'
+        + '<b>Job ' + escHtml(g.jobNumber) + '</b>' + (g.client ? ' · ' + escHtml(g.client) : '') + '<div class="qf-sub">' + escHtml(g.address || '') + '</div>'
+        + '<div class="qf-sub">' + pill(c.status) + (c.outcome ? ' ' + pill(c.outcome) : '') + ' ' + escHtml(c.kind === 'draft' ? 'draft' : 'version ' + c.version) + ' · ' + escHtml(qpDate ? qpDate(c.at) : c.at) + (c.byName ? ' · ' + escHtml(c.byName) : '') + '</div></button>'; }).join('') : '')
+    + (drafts.length ? '<div class="k-sub">Only on this phone</div>' + drafts.map(([k, d]) => '<button type="button" class="qf-item" data-qfdraft="' + escHtml(k) + '"><b>' + (d.job ? 'Job ' + escHtml(d.job) : 'No job number') + '</b>' + (d.kept ? ' · ' + (d.kept === 'cleared' ? 'cleared copy' : 'earlier copy') : '') + '<div class="qf-sub">' + (d.lines || []).length + ' lines · $' + qdTotal(d).toFixed(2) + ' · saved ' + escHtml(qdWhen(d.savedAt)) + '</div></button>').join('') : '')
+    || '<div class="rp-small">' + (words.length ? 'No quotes match.' : 'No earlier quotes yet.') + '</div>';
+}
+// open a quote from the list: the newest saved version of that job (the one behind its current link if there is one)
+async function qfOpen(o) {
+  if (qdHas(qdSnap())) { qdSaveNow(); if (typeof vrOn === 'function' && vrOn()) vrPush(); }   // what is on the screen stays saved
+  if (o.draft) { qdOpen(o.draft); const d = qdRead().drafts[qdJob]; qfInfo = { job: qdJob, client: '', version: d && d.serverVersion || null, status: '' }; qfDone(); return; }
+  const job = o.job;
+  let full = null;
+  if (cqFeat && cqFeat.versions) {
+    try { const info = await authFetch('/quote-versions/' + job), vs = info.versions || [];
+      const pick = (o.link && vs.find(v => v.linkId === o.link)) || vs[0];
+      if (pick) full = await authFetch('/quote-versions/' + job + '/' + pick.version);
+    } catch (e) { showToast(e.message); }
+  }
+  if (!full) { const d = qdRead().drafts[job]; if (qdHas(d)) { qdOpen(job); qfInfo = { job, client: o.client, address: o.address, version: d.serverVersion || null, status: o.status }; qfDone(); return; }
+    showToast('That quote has no saved version the app can open. Open it from the Quotes page instead.'); return; }
+  qdStash('replaced');
+  qdApply({ job, lines: full.draft.lines, jobType: full.draft.jobType, discountPct: full.draft.discountPct, texts: full.draft.texts, swms: full.draft.swms });
+  qdSaveNow(); vrBaseSet(job, full.version);
+  qfInfo = { job, client: o.client, address: o.address, version: full.version, status: o.status };
+  qdBanner({ job, lines: full.draft.lines, savedAt: Date.parse(full.savedAt) }, 'opened');
+  qfDone();
+}
+function qfDone() {
+  const back = document.getElementById('qf-back'); if (back) back.remove();
+  qdRenderList(); qfRender(); goScreen('quote');
+  if (typeof gqGo === 'function' && document.getElementById('gq-bar')) gqGo('review');
+  if (typeof vrCheck === 'function') vrCheck(qdJob);
+  const i = qfInfo || {};
+  showToast('Opened job ' + (i.job || qdJob || '') + (i.client ? ' · ' + i.client : '') + (i.version ? ' · version ' + i.version : ''));
+}
+document.addEventListener('click', e => { if (e.target.closest && e.target.closest('[data-qfopen]')) qfSheet(); });
+(function () {
+  const css = '.qf-bar[hidden]{display:none}.qf-bar{display:flex;gap:8px;align-items:center;justify-content:space-between;padding:6px 12px;background:var(--surface);border-bottom:1px solid var(--border2);font-size:14px;position:sticky;top:0;z-index:5}'
+    + '.qf-cur{flex:1;min-width:0;line-height:1.3;overflow-wrap:anywhere}.qf-open{flex:none;min-height:36px;border-radius:9px;border:1px solid var(--border2);background:var(--surface2);color:var(--text);font-weight:700;font-size:13px;padding:0 10px}'
+    + '.qf-list{max-height:60vh;overflow:auto;margin-top:8px}.qf-item{display:block;width:100%;text-align:left;padding:9px 10px;margin:6px 0;border:1px solid var(--border2);border-radius:10px;background:var(--surface);color:var(--text);font-size:15px}.qf-sub{font-size:12px;color:var(--text-mid);margin-top:2px}';
+  const st = document.createElement('style'); st.textContent = css; document.head.appendChild(st);
+})();
 
 // ── QUOTE DRAFTS ON THIS PHONE (Step A) ─────────────────────────────────────
 // Logged-in staff only (the shared PIN app is unchanged). Every change to the quote is saved on this phone,
@@ -7698,6 +7809,7 @@ function qdJobChanged(raw) {
   if (!qdOn()) return;
   const nj = String(raw || '').trim(); if (nj && !/^\d{1,8}$/.test(nj)) return;
   if (nj === qdJob) return;
+  if (typeof qfMoveOk === 'function' && !qfMoveOk(nj)) return;   // QUOTE_FRESH: ask before a quote moves to another job
   const st = qdRead(), cur = qdSnap(), target = st.drafts[nj];
   if (qdHas(target) && (!qdHas(cur) || qdBody(target) !== qdBody(cur))) {
     const msg = 'Job ' + nj + ' already has a saved quote on this phone (' + (target.lines || []).length + ' lines, $' + qdTotal(target).toFixed(2) + ', saved ' + qdWhen(target.savedAt) + ').\n\nOK = open that saved quote' + (qdHas(cur) ? ' (the lines on screen stay saved under ' + (qdJob ? 'job ' + qdJob : '"no job number"') + ')' : '') + '.\nCancel = keep the lines on screen for job ' + nj + ' (the older one is kept in Drafts).';
@@ -7739,6 +7851,7 @@ async function qdPriceCheck(d) {
 }
 function qdRenderList() {
   if (typeof vrRenderBar === 'function') vrRenderBar();
+  if (typeof qfRender === 'function') qfRender();
   const box = document.getElementById('qd-drafts'); if (!box) return;
   if (!qdOn()) { box.hidden = true; return; }
   const st = qdRead(), list = Object.entries(st.drafts).filter(([k, d]) => !(k === qdJob && k === st.current && qdBody(d) === qdBody(qdSnap()))).sort((a, b) => b[1].savedAt - a[1].savedAt);
@@ -11027,6 +11140,8 @@ const qpDate = t => (t ? new Date(t).toLocaleString('en-AU', { day: 'numeric', m
     + '.qp-btns{display:flex;gap:8px;flex-wrap:wrap;margin-top:6px}.qp-btns .k-btn{min-height:38px;font-size:14px;text-decoration:none;display:inline-flex;align-items:center}'
     + '.qp-sm8{font-size:13px;margin:4px 0;padding:6px 8px;border-radius:8px;background:var(--surface2)}.qp-sm8.ok{background:#dcfce7;color:#14532d}.qp-sm8.bad{background:#fee2e2;color:#7f1d1d}.qp-sm8 .k-btn{min-height:32px;font-size:13px;margin-left:6px}'
     + '.qp-ask .k-btn.alt{background:var(--surface2);color:var(--text);border:1px solid var(--border2)}'
+    + '#qt-back{z-index:9500}#qt-back .rp-card{max-height:88vh;overflow-y:auto}#qf-back .rp-card{max-height:88vh;overflow-y:auto}'
+    + '.qt-item{align-items:flex-start;padding:6px 0;border-bottom:1px dashed var(--border2)}.qt-item small{color:var(--text-mid)}'
     + '.qp-pill.call{background:#ffedd5;color:#7c2d12}.qp-fu{font-size:13px;margin:6px 0;padding:6px 8px;border-radius:8px;background:var(--surface2)}.qp-fu .qp-chk{font-size:13px}.qp-fu .k-btn{min-height:34px;font-size:13px;margin-top:4px}';
   const st = document.createElement('style'); st.textContent = css; document.head.appendChild(st);
 })();
@@ -11043,6 +11158,7 @@ function qpRender(root) {
     + '<div class="qp-row"><select class="k-input" id="qp-status" aria-label="Status"><option value="">All statuses</option>' + sts.map(x => '<option' + (qpState.status === x ? ' selected' : '') + '>' + x + '</option>').join('') + '</select>'
     + '<select class="k-input" id="qp-sort" aria-label="Sort"><option value="new"' + (qpState.sort === 'new' ? ' selected' : '') + '>Newest first</option><option value="old"' + (qpState.sort === 'old' ? ' selected' : '') + '>Oldest first</option></select></div>'
     + (qpOwner() ? '<label class="qp-chk"><input type="checkbox" id="qp-arch"' + (qpState.archived ? ' checked' : '') + '> Show discarded versions</label>' : '')
+    + (qpOwner() && cqFeat && cqFeat.quoteTidy ? '<button type="button" class="k-btn ghost" data-qptidy>🧹 Tidy up old quotes</button>' : '')
     + '<div class="eq-small">' + (qpOwner() ? 'Owners see every quote.' : 'You see the quotes you made.') + ' Each job shows its CURRENT version; tap "Earlier versions" for the rest.</div></div><div id="qp-list"><div class="k-empty">Loading…</div></div>';
   let t = null; const go = () => qpLoad(root);
   root.querySelector('#qp-q').addEventListener('input', e => { qpState.q = e.target.value; clearTimeout(t); t = setTimeout(go, 250); });
@@ -11050,6 +11166,7 @@ function qpRender(root) {
   root.querySelector('#qp-sort').addEventListener('change', e => { qpState.sort = e.target.value; go(); });
   const ar = root.querySelector('#qp-arch'); if (ar) ar.addEventListener('change', e => { qpState.archived = e.target.checked; go(); });
   root.querySelector('#qp-list').addEventListener('click', e => qpClick(e, root));
+  const td = root.querySelector('[data-qptidy]'); if (td) td.addEventListener('click', () => qpTidy(root));
   go();
 }
 async function qpLoad(root) {
@@ -11073,6 +11190,7 @@ function qpRow(r, cur) {
     + (r.supersededBy ? '<div class="qp-line small">Replaced by a newer version' + (r.supersededHow === 'discard' ? ' (discarded' + (r.archived ? '' : ', restored') + ')' : ' (kept)') + '. The client\'s old link points to the latest one.</div>' : '')
     + sm8
     + (cur && r.followup ? fuBlock(r) : '')
+    + (r.kind === 'draft' && r.archived && qpOwner() ? '<div class="qp-btns"><button type="button" class="k-btn" data-qprestore="' + r.id + '">Restore</button></div>' : '')
     + (r.kind === 'link' ? '<div class="qp-btns"><a class="k-btn ghost" target="_blank" rel="noopener" href="quote.html?staff=1#' + r.id + '">Open</a>'
       + (cur && !r.supersededBy ? '<button type="button" class="k-btn ghost" data-qpcopy="' + r.id + '">Copy link</button>' : '')
       + (r.archived && qpOwner() ? '<button type="button" class="k-btn" data-qprestore="' + r.id + '">Restore</button>' : '') + '</div>' : '')
@@ -11087,6 +11205,32 @@ async function qpClick(e, root) {
   if (rs) { rs.disabled = true; try { await authFetch('/quotes/' + rs.dataset.qprestore + '/restore', { method: 'POST', body: '{}' }); showToast('Restored: shown again as Superseded'); qpLoad(root); } catch (x) { rs.disabled = false; showToast(x.message); } return; }
   const rt = t.closest('[data-qpretry]');
   if (rt) { rt.disabled = true; rt.textContent = 'Trying…'; try { const j = await authFetch('/quotes/' + rt.dataset.qpretry + '/retry-sm8', { method: 'POST', body: '{}' }); showToast(j.ok ? '✅ Now in ServiceM8' : '⚠ Still not finished: ' + ((j.run && j.run.error) || '')); qpLoad(root); } catch (x) { rt.disabled = false; rt.textContent = 'Retry'; showToast(x.message); } }
+}
+// QUOTE_TIDY (owners): a list of old abandoned drafts, test quotes and superseded versions, all ticked; untick any to
+// keep, then Archive. Archived = hidden, never deleted; "Show discarded versions" + Restore brings one back.
+async function qpTidy(root) {
+  const old = document.getElementById('qt-back'); if (old) old.remove();
+  const back = document.createElement('div'); back.className = 'rp-back'; back.id = 'qt-back';
+  back.innerHTML = '<div class="rp-card" role="dialog" aria-modal="true"><h3>🧹 Tidy up old quotes</h3><div id="qt-list"><div class="rp-small">Loading…</div></div><div class="rp-row"><button type="button" id="qt-go" disabled>Archive</button><button type="button" id="qt-close">Close</button></div></div>';
+  document.body.appendChild(back);
+  back.addEventListener('click', e => { if (e.target === back) back.remove(); });
+  document.getElementById('qt-close').onclick = () => back.remove();
+  let r; try { r = await authFetch('/quotes/tidy'); } catch (e) { document.getElementById('qt-list').innerHTML = '<div class="cq-warn">' + escHtml(e.message) + '</div>'; return; }
+  const el = document.getElementById('qt-list'), go = document.getElementById('qt-go');
+  if (!r.list.length) { el.innerHTML = '<div class="rp-small">Nothing to tidy: no old drafts (' + r.draftDays + ' days or more, never sent), test quotes or replaced versions.</div>'; return; }
+  const G = { draft: 'Old drafts, never sent', test: 'Test quotes (job ' + r.testJobs.join(', ') + ' or TEST lines)', superseded: 'Replaced by a newer version' };
+  el.innerHTML = '<div class="rp-small">Untick anything you want to keep. Archived quotes are hidden, never deleted: tick "Show discarded versions" on the Quotes page to see them and Restore any of them. Accepted quotes and each job\'s current quote are never on this list.</div>'
+    + ['draft', 'test', 'superseded'].filter(k => r.list.some(x => x.why === k)).map(k => '<div class="k-sub">' + G[k] + ' (' + r.list.filter(x => x.why === k).length + ')</div>'
+      + r.list.filter(x => x.why === k).map(x => '<label class="qp-chk qt-item"><input type="checkbox" data-qtid="' + x.id + '" checked><span><b>Job ' + escHtml(x.jobNumber) + '</b>' + (x.client ? ' · ' + escHtml(x.client) : '') + ' · ' + qpMoney(x.totalInc) + '<br><small>' + escHtml(x.words) + ' · ' + escHtml(qpDate(x.at)) + (x.byName ? ' · ' + escHtml(x.byName) : '') + '</small></span></label>').join('')).join('');
+  const count = () => { const n = el.querySelectorAll('[data-qtid]:checked').length; go.disabled = !n; go.textContent = 'Archive ' + n; return n; };
+  el.addEventListener('change', count); count();
+  go.onclick = async () => {
+    const ids = [...el.querySelectorAll('[data-qtid]:checked')].map(x => x.dataset.qtid);
+    if (!ids.length || !confirm('Archive these ' + ids.length + ' quotes? They are hidden, not deleted, and can be restored.')) return;
+    go.disabled = true; go.textContent = 'Archiving…';
+    try { const j = await authFetch('/quotes/tidy', { method: 'POST', body: JSON.stringify({ ids, confirm: true }) }); showToast('🧹 Archived ' + j.archived + (j.skipped ? ' (' + j.skipped + ' had changed, so left alone)' : '')); back.remove(); qpLoad(root); }
+    catch (e) { showToast(e.message); count(); }
+  };
 }
 // QUOTE_FOLLOWUP: each live quote shows its follow-ups (sent 0, 1 or 2, when the next is due, or why they stopped), a
 // Follow-ups on/off tick and Send a follow-up now. Two sent and no answer = "Needs a follow-up call". Off = nothing shown.
