@@ -7790,7 +7790,7 @@ async function cqRefresh() {
   cqRender(); if (PILOT_UI && typeof renderQuote === 'function') renderQuote();
   if (PILOT_UI && typeof renderHome === 'function') renderHome();
   if (typeof bcRender === 'function') bcRender();
-  if (typeof qsBuild === 'function') qsBuild();
+  if (typeof qsBuild === 'function') { const op = document.querySelector('#qs-steps .qs-step.open'), keep = op ? +op.id.replace('qs-', '') : 0; qsBuild(); if (keep && typeof qsOpen === 'function' && document.getElementById('qs-' + keep)) qsOpen(keep, true); }   // the step open when the switches arrive stays open
   if (typeof scSync === 'function') scSync();
   if (typeof eqLoad === 'function') eqLoad();
   if (typeof tkStart === 'function') tkStart();
