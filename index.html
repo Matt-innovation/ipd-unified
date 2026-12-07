@@ -415,6 +415,12 @@ body.mk-open{overflow:hidden}
 .mk-col{width:36px;height:36px;border-radius:50%;border:2px solid #555;cursor:pointer;padding:0}
 .mk-col.on{outline:3px solid #fff;outline-offset:2px}
 .mk-del{margin-left:8px}
+.ph-sm8-h{margin-top:12px}.ph-sm8-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:10px;margin-top:6px}
+.ph-sm8-item{display:flex;flex-direction:column;gap:4px;background:var(--surface);border:1px solid var(--border2);border-radius:12px;padding:6px}
+.ph-sm8-img{padding:0;border:0;background:#e5e7eb;border-radius:8px;overflow:hidden;aspect-ratio:4/3;cursor:zoom-in}.ph-sm8-img img{width:100%;height:100%;object-fit:cover;display:block}
+.ph-sm8-badge{align-self:flex-start;font:700 11px var(--font);padding:2px 8px;border-radius:999px;background:#e0f2fe;color:#075985}
+.ph-sm8-view{position:fixed;inset:0;z-index:9500;background:rgba(0,0,0,.92);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;padding:max(12px,env(safe-area-inset-top)) 12px max(16px,env(safe-area-inset-bottom))}
+.ph-sm8-view[hidden]{display:none}.ph-sm8-view img{max-width:100%;max-height:82vh;object-fit:contain}.ph-sm8-load{color:#fff;font:600 15px var(--font)}
 .cq-st.ok{color:#16a34a}.cq-st.bad{color:#dc2626}.cq-st.wait{color:var(--text-mid)}
 .cq-mock{font-size:12px;color:#b45309}
 .cq-jobpick{display:grid;grid-template-columns:repeat(auto-fill,minmax(72px,1fr));gap:6px}
@@ -429,6 +435,7 @@ body.mk-open{overflow:hidden}
 .bm-row{display:flex;flex-wrap:wrap;align-items:center;gap:6px;padding:8px;border:1px solid var(--border);border-radius:10px;background:var(--surface)}
 .bm-row.off .bm-name{text-decoration:line-through;opacity:.6}.bm-row.sw{border-color:#f59e0b;background:#fffbeb}
 .bm-name{flex:1 1 180px;min-width:0;font:600 13.5px var(--font);overflow-wrap:anywhere}.bm-name small{display:block;font-weight:400;color:var(--text2);font-size:12px}
+.bm-hrs{font-size:13px;color:var(--text-mid)}.bm-rate{display:flex;align-items:center;gap:4px;font-size:13px;color:var(--text-mid)}.bm-rate input{width:76px;min-height:36px;text-align:center;font:600 16px var(--font);border:1px solid var(--border2);border-radius:8px}
 .bm-qty{display:flex;align-items:center;gap:4px}.bm-qty input{width:52px;min-height:36px;text-align:center;font:600 16px var(--font);border:1px solid var(--border2);border-radius:8px}
 .bm-b{min-height:36px;min-width:36px;padding:4px 10px;border:1px solid var(--border2);border-radius:8px;background:var(--surface2);font:600 13px var(--font);color:var(--text);cursor:pointer}.bm-x{color:#b91c1c}
 .bm-add input{width:100%;box-sizing:border-box;min-height:42px;font-size:16px;padding:6px 10px;border:1px solid var(--border2);border-radius:10px}
@@ -455,6 +462,13 @@ body.mk-open{overflow:hidden}
 .qs-discbtn:disabled{border-color:var(--border2);background:var(--surface2);color:var(--text-mid);cursor:default}
 .qs-discnow{font-weight:700;color:#b45309;font-size:14px}
 .qs-discbox{padding:10px;border:1px solid var(--border2);border-radius:12px;margin-bottom:8px}
+.od-card{margin:12px 0;padding:14px;border:2px solid #f59e0b;border-radius:14px;background:#fffbeb;color:#1f2937}
+.od-card .od-h{font:800 18px var(--font);margin-bottom:6px}.od-card .od-why{font-size:14px;line-height:1.45;margin-bottom:10px}
+.od-card .od-need{font-weight:700;margin:6px 0}.od-card .od-items summary{font-weight:700;cursor:pointer;padding:6px 0}
+.od-card .od-see{margin-top:10px;padding:10px;border-radius:10px;background:#fff;border:1px solid #fcd34d;font-size:14px;line-height:1.45}
+.od-card .ld .qs-same{font-weight:700;font-size:16px}
+#np-card .np-big{font-size:17px;padding:12px 16px;background:#f97316;color:#fff;border-color:#f97316}
+.np-remind{margin-top:10px}.np-remind .q-btn{margin-left:6px;padding:6px 10px;min-height:0}
 .q9-tabs{display:flex;gap:6px;margin:4px 0 8px;border-bottom:2px solid var(--border2)}
 .q9-tab{flex:1;min-height:46px;padding:6px 10px;border:0;border-bottom:3px solid transparent;margin-bottom:-2px;background:none;color:var(--text-mid);font:700 15px var(--font);cursor:pointer}
 .q9-tab.on{color:var(--text);border-bottom-color:#d97706}
@@ -555,6 +569,13 @@ body.dark .gq-step.on{background:#431407;color:#fed7aa}
 .gq-gp{flex:none;display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:4px 8px;padding:6px 10px;background:var(--surface);border-bottom:1px solid var(--border);position:relative;z-index:4}
 .gq-gp[hidden]{display:none!important}
 .gq-gp .qs-chip-gp{flex:none}
+.gq-each{order:4;flex:1 0 100%;font-size:13px;margin:2px 0 0}.gq-each>summary{cursor:pointer;font-weight:700;min-height:32px;display:flex;align-items:center;color:var(--text)}.gq-each.low>summary{color:#b91c1c}
+.scch-list{display:flex;flex-direction:column;gap:4px;padding:4px 0 6px}.scch-row{display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;border-top:1px solid var(--border);padding:4px 0}.scch-row b{white-space:nowrap}.scch-row.low,.scch-row.low b{color:#b91c1c}.scch-row small{font-weight:400;opacity:.8}
+.scch-gh{font-weight:800;margin-top:6px}.gq-each .scch-list{max-height:38vh;overflow-y:auto;-webkit-overflow-scrolling:touch;padding-right:4px}.gpo .scch-row{font-size:13px}
+.scch-pick{margin:10px 0;padding:10px;border:1px dashed var(--border2);border-radius:12px}.scch-pt{font-weight:700;margin-bottom:6px}.scch-pbs{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:6px}
+.scch-pb{min-height:40px;padding:0 12px;border-radius:999px;border:1px solid var(--border2);background:var(--surface);font:600 14px var(--font);color:var(--text)}.scch-pb.on{background:#1e3a5f;color:#fff;border-color:#1e3a5f}
+.sco-pickb{color:#1e3a5f}
+
 .gq-gphr{order:3;flex:1 0 100%;min-width:0;font-size:12px;line-height:1.25;opacity:.75;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .gq-gpdisc{flex:none;min-height:44px;padding:0 10px;border-radius:10px;border:1.5px solid #c2410c;background:#fff7ed;color:#9a3412;font:700 13px var(--font);white-space:nowrap;cursor:pointer}
 .gq-gpdisc:disabled{border-color:var(--border);background:var(--surface2);color:var(--text);opacity:.65;cursor:default}
@@ -589,6 +610,36 @@ body.dark .gq-hint{background:#064e3b;color:#d1fae5}
 .gq-big.alt{background:#1e293b}.gq-big.ghost{background:transparent;color:var(--text);border:1.5px solid var(--border)}.gq-big[hidden]{display:none}
 .gq-more{margin:10px 0 4px;border:1.5px dashed var(--border);border-radius:12px;padding:0 12px;background:var(--surface);order:20}
 .ss-box[hidden]{display:none!important}
+html.acc-nosm8 button[onclick="sendQuoteToSM8()"],html.acc-nocq #cq-send,html.acc-nocq .cq-send,html.acc-nogive .qs-discrow,html.acc-nogive #qs-discbox,html.acc-nobm .bm-btn,html.acc-nobm .sco-lines .bm-btn{display:none!important}
+.hub-home-edit{display:block;margin:10px auto 0;font:600 14px var(--font);background:none;border:1px dashed var(--border2);border-radius:12px;padding:10px 14px;color:var(--text);min-height:44px;cursor:pointer}
+.hub-sheet{position:fixed;inset:0;z-index:9000;background:#f3f3f1;color:#111827;--text-mid:#4b5563;overflow-y:auto;-webkit-overflow-scrolling:touch;padding:max(12px,env(safe-area-inset-top)) 12px max(24px,env(safe-area-inset-bottom))}
+.hub-sheet[hidden]{display:none}.hub-sheet-in{max-width:720px;margin:0 auto;display:flex;flex-direction:column;gap:10px}body.hub-sheet-open{overflow:hidden}
+.hub-sh-head{display:flex;align-items:center;gap:10px;flex-wrap:wrap;font-size:18px;position:sticky;top:0;background:#f3f3f1;padding:6px 0;z-index:1}
+.hub-sh-btns{display:flex;flex-direction:column;gap:8px;margin-top:6px}.hub-note{font-size:13px;color:var(--text-mid);line-height:1.4}
+.hub-tiles{display:flex;flex-direction:column;gap:6px}.hub-tile-row{display:flex;align-items:center;gap:8px;background:var(--surface);border:1px solid var(--border2);border-radius:12px;padding:6px 8px;min-height:52px;touch-action:pan-y;user-select:none}
+.hub-tile-row.on{border-color:var(--orange,#e8792b)}.hub-tile-row.drag{opacity:.85;box-shadow:0 6px 18px rgba(0,0,0,.18);position:relative;z-index:2}
+.hub-tile-row label{display:flex;align-items:center;gap:10px;flex:1;font:600 15px var(--font);min-height:40px}.hub-tile-row input{width:22px;height:22px}
+.hub-ti{font-size:22px;width:30px;text-align:center}.hub-ti img{width:24px;height:auto}.hub-arrows{display:flex;gap:4px}.hub-arrows button{min-width:44px;min-height:40px;border-radius:10px;border:1px solid var(--border2);background:var(--surface);font-size:16px}
+.hub-arrows button[disabled]{opacity:.3}.hub-wide{width:100%;display:flex;flex-direction:column;align-items:flex-start;text-align:left;margin-bottom:6px}.hub-wide small{font-weight:400;font-size:12px;color:var(--text-mid)}
+.hub-person{display:flex;flex-direction:column;align-items:stretch;gap:2px;width:100%;text-align:left;font:inherit;cursor:pointer}
+.hub-pill{font:700 12px var(--font);padding:2px 9px;border-radius:999px;white-space:nowrap}.hub-pill.act,.hub-pill.won{background:#dcfce7;color:#166534}.hub-pill.inv,.hub-pill.open{background:#fef3c7;color:#92400e}.hub-pill.off,.hub-pill.lost{background:#fee2e2;color:#991b1b}
+.hub-grp{margin:8px 0}.hub-acc{display:flex;align-items:flex-start;gap:10px;min-height:40px;padding:4px 0;font-size:15px;line-height:1.35}.hub-acc input{width:22px;height:22px;flex-shrink:0}.hub-own{color:#b45309}
+.hub-link{font:12px monospace;overflow-wrap:anywhere;background:rgba(127,127,127,.12);padding:6px 8px;border-radius:8px}.hub-mail pre{white-space:pre-wrap;font:13px/1.4 var(--font)}
+.k-btn.danger{background:#b91c1c;color:#fff;border-color:#b91c1c}
+.hub-alert{border-top:1px solid var(--border2);padding:8px 0}.hub-alert.unread b{color:var(--orange,#e8792b)}
+.hub-chips{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0}.hub-chip{font:600 13px var(--font);border:1px solid var(--border2);background:var(--surface);border-radius:999px;padding:7px 12px;min-height:36px}.hub-chip.on{background:var(--btn-bg,#1f2937);color:var(--btn-text,#fff)}
+.hub-stats{display:grid;grid-template-columns:repeat(auto-fill,minmax(96px,1fr));gap:6px;margin:8px 0}.hub-stat{background:rgba(127,127,127,.08);border-radius:10px;padding:8px;display:flex;flex-direction:column}.hub-stat b{font-size:18px}.hub-stat span{font-size:12px;color:var(--text-mid)}
+.hub-chart{width:100%;max-width:560px;height:auto;display:block;margin:6px 0}.hub-chart text{font:9px var(--font);fill:var(--text-mid,#666)}.hub-bq{fill:#94a3b8}.hub-bw{fill:#16a34a}
+.hub-legend{font-size:12px;color:var(--text-mid);display:flex;align-items:center;gap:6px}.hub-kq,.hub-kw{display:inline-block;width:12px;height:12px;border-radius:3px;background:#94a3b8}.hub-kw{background:#16a34a}
+.hub-table-wrap{overflow-x:auto;-webkit-overflow-scrolling:touch}.hub-table{border-collapse:collapse;width:100%;font-size:13px;white-space:nowrap}.hub-table th,.hub-table td{padding:7px 8px;border-bottom:1px solid var(--border2);text-align:right}.hub-table th:first-child,.hub-table td:first-child{text-align:left}
+.hub-table tbody tr{cursor:pointer}.hub-table tr.on{background:rgba(232,121,43,.12)}.hub-q{border-top:1px solid var(--border2);padding:8px 0}.hub-q summary{cursor:pointer;list-style:none;display:flex;flex-direction:column;gap:2px}.hub-mini{padding:2px 8px;min-height:28px;font-size:12px}
+.login-box-join{display:flex;flex-direction:column;gap:12px}
+.qe-box{margin-top:12px;padding:12px;border:1px solid var(--border2);border-radius:14px;background:var(--surface);display:flex;flex-direction:column;gap:6px;text-align:left}
+.qe-h{font:800 16px var(--font)}.qe-lab{font:700 13px var(--font);color:var(--text2);margin-top:4px}
+.qe-to{display:flex;align-items:center;gap:8px;min-height:40px;font:600 15px var(--font)}.qe-to input{width:22px;height:22px}.qe-to small{font-weight:400;color:var(--text2);overflow-wrap:anywhere}
+.qe-box input[type=email],.qe-box input[type=text],.qe-box textarea{width:100%;box-sizing:border-box;font:16px/1.4 var(--font);padding:8px 10px;border:1px solid var(--border2);border-radius:10px;background:var(--surface);color:var(--text)}
+.qe-none{font-size:14px;color:#b45309}.qe-warn{font:600 13px var(--font);color:#b91c1c;min-height:0}.qe-warn:empty{display:none}
+.qe-open{display:flex;align-items:center;justify-content:center;min-height:48px;text-decoration:none;font-size:16px}.qe-open.off{opacity:.5}
 .ss-box textarea{width:100%;box-sizing:border-box;min-height:96px;font:16px/1.4 var(--font);padding:10px;border-radius:10px;border:1px solid var(--border);background:var(--surface);color:var(--text)}
 .ss-sub{font-size:13px;opacity:.75;margin:2px 0 8px}
 .ss-msg{font-size:13px;margin-top:4px;min-height:1em}
@@ -1223,6 +1274,7 @@ body.sm-on .top-logo-mark{width:26px;height:26px;font-size:14px}
     <div class="pin-sub">Log in with your work email</div>
     <div class="login-ver" id="login-ver"></div>
     <div class="login-cut" id="login-cut" hidden><b>Open the new app</b>The shared PIN has been replaced by your own login. Type your work email below, then the 6-digit code we send you. You only do this once on this phone.</div>
+    <div id="login-join" class="login-box-join" hidden></div>
     <div id="login-step1">
       <input class="login-input" id="login-id" type="email" inputmode="email" autocomplete="username" autocapitalize="off" spellcheck="false" placeholder="Your email">
       <div style="height:10px"></div>
@@ -1756,6 +1808,7 @@ body.sm-on .top-logo-mark{width:26px;height:26px;font-size:14px}
     <!-- SETTINGS -->
     <div class="screen" id="screen-settings">
       <div class="settings-wrap">
+        <div class="settings-card" id="np-card" hidden></div>
         <div class="settings-card" id="me-card" hidden>
           <div class="settings-card-hd">👤 Your login</div>
           <div class="settings-row">
@@ -1844,6 +1897,8 @@ body.sm-on .top-logo-mark{width:26px;height:26px;font-size:14px}
           <button data-ktab="notices">Notices <span class="k-count" id="kt-notices-count" hidden></span></button>
           <button data-ktab="calendar">Calendar</button>
           <button data-ktab="owner" hidden>Owner</button>
+          <button data-ktab="people" hidden>People</button>
+          <button data-ktab="results" hidden>Quote results</button>
         </div>
         <div class="k-panels">
           <div class="k-panel" id="k-timeoff">
@@ -1861,6 +1916,20 @@ body.sm-on .top-logo-mark{width:26px;height:26px;font-size:14px}
             <div class="k-card k-pushcard" id="k-push"></div>
           </div>
           <div class="k-panel" id="k-notices" hidden><div id="k-notice-list"></div></div>
+          <div class="k-panel" id="k-people" hidden>
+            <div class="k-card">
+              <div class="k-h">Add person</div>
+              <label class="k-label">Name<input class="k-input" id="hub-add-name" maxlength="60" autocomplete="off" placeholder="First and last name"></label>
+              <label class="k-label">Email (their login; only owners and managers see it)<input class="k-input" id="hub-add-email" type="email" inputmode="email" autocapitalize="off" autocomplete="off"></label>
+              <label class="k-label">Role<select class="k-input" id="hub-add-role"><option value="tech">Staff</option><option value="admin">Admin</option><option value="owner">Owner</option></select></label>
+              <button class="k-btn big" id="hub-add-btn">Add person</button>
+              <div class="k-msg" id="hub-add-msg"></div>
+            </div>
+            <button class="k-btn ghost hub-wide" id="hub-defaults-btn">🏠 Default Home page for each role</button>
+            <div class="k-h k-out">Staff list</div>
+            <div id="k-people-list"></div>
+          </div>
+          <div class="k-panel" id="k-results" hidden><div id="k-results-body"></div></div>
           <div class="k-panel" id="k-calendar" hidden>
             <div class="k-card">
               <div class="k-calhead"><button class="k-btn ghost" id="k-cal-prev" aria-label="Previous month">‹</button><b id="k-cal-title"></b><button class="k-btn ghost" id="k-cal-next" aria-label="Next month">›</button></div>
@@ -3008,6 +3077,7 @@ function init() {
 
 // ── NAVIGATION ────────────────────────────────────────────────────────────────
 function goScreen(name) {
+  if (name === 'settings' && typeof npRender === 'function') setTimeout(npRender, 0);
   document.body.classList.remove('hdr-hide');
   document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
   document.querySelectorAll('.nav-btn').forEach(b => b.classList.remove('active'));
@@ -3461,14 +3531,17 @@ function isGstFreeLine(i) {
   return i.type === 'reece' && i.markup !== undefined && i.markup !== null && i.markup !== '' && Number(i.markup) === 0;
 }
 function calcGP(opt) {
-  const all = !!(opt && opt.all), eq = !all && eqOn(), P = typeof usCur === 'function' ? usCur() : null;   // P: uplift in the prices
+  const all = !!(opt && opt.all), eq = !all && eqOn(), P = typeof usCur === 'function' ? usCur() : null;
+  const noD = !!(opt && opt.noDisc), perL = !noD && typeof scchPerLine === 'function' && scchPerLine(); let dI = 0, dE = 0;   // SCOPE_CHOICES: each part its own discount   // P: uplift in the prices
   let sellInc = 0, sellEx = 0, cost = 0, hasBundle = false, noCost = 0, bundlesNoCost = 0, eSellInc = 0, eSellEx = 0, eCost = 0, hours = 0;
   const equip = [];
   for (const i of quote) {
+    if (i.type === 'bundle' && typeof scchBundleHours === 'function') hours += scchBundleHours(i) * (Number(i.qty) || 1);
     if (i.type === 'labour' && i.id !== 'discount') hours += (Number(i.hours) || (/\((\d+(?:\.\d+)?)h\)/.exec(i.name || '') || [])[1] * 1 || 0) * (Number(i.qty) || 1);
     if (i.id === 'discount') continue;                // applied below as a % of the counted sell
     if (P && i.id === 'uplift') continue;             // already inside the line prices
     let lineInc = qpP(P, i) * i.qty;
+    const fullInc = lineInc, pf = perL ? scchF(i) : 0, addD = () => { if (pf > 0) { dI += pf * fullInc; dE += pf * (isGstFreeLine(i) ? fullInc : fullInc / 1.1); } };
     let lineCost;
     if (i.type === 'bundle') {
       const bc = bundleCosts && bundleCosts[i.id];
@@ -3491,15 +3564,16 @@ function calcGP(opt) {
       if (c <= 0) { noCost++; continue; }          // no cost known — leave out rather than show 100%
       lineCost = c * i.qty;
     }
-    if (eq && i.type !== 'bundle' && eqIsSet(i)) { eSellInc += lineInc; eSellEx += isGstFreeLine(i) ? lineInc : lineInc / 1.1; eCost += lineCost; equip.push({ name: i.name, id: i.id, inc: lineInc, cost: lineCost }); continue; }
-    sellInc += lineInc;
+    if (eq && i.type !== 'bundle' && eqIsSet(i)) { addD(); eSellInc += lineInc; eSellEx += isGstFreeLine(i) ? lineInc : lineInc / 1.1; eCost += lineCost; equip.push({ name: i.name, id: i.id, inc: lineInc, cost: lineCost }); continue; }
+    addD(); sellInc += lineInc;
     sellEx  += isGstFreeLine(i) ? lineInc : lineInc / 1.1;
     cost    += lineCost;
   }
   // Whole-quote discount reduces the sell of every counted line by the same %; cost is unchanged.
   // Major equipment set aside (GP_EQUIP=on): the whole discount comes out of the job, not the equipment.
-  const sellExFull = sellEx, d = discountFraction();
-  if (eq && equip.length) { sellInc -= d * (sellInc + eSellInc); sellEx -= d * (sellEx + eSellEx); }
+  const sellExFull = sellEx, d = noD ? 0 : discountFraction();
+  if (perL) { sellInc -= dI; sellEx -= dE; }
+  else if (eq && equip.length) { sellInc -= d * (sellInc + eSellInc); sellEx -= d * (sellEx + eSellEx); }
   else { sellInc *= (1 - d); sellEx *= (1 - d); }
   return { sellInc, sellEx, cost, hasBundle, noCost, sellExFull, bundlesNoCost, equip, eSellInc, eSellEx, eCost, hours };
 }
@@ -3577,6 +3651,7 @@ document.addEventListener('change', e => { const c = e.target.closest && e.targe
 
 // GP_EQUIP: discount offers only when the Job GP is above the target, and only up to the amount that keeps it there
 function dsMax() {   // largest discount (0–0.5) that keeps the Job GP at or above the target; null = no job type / no costs
+  if (quoteJobType && typeof scchHasOpts === 'function' && scchHasOpts()) { const r = scchRooms(); if (r) { const v = Object.values(r).filter(x => x != null); return v.length ? Math.max(...v) : null; } }
   if (!quoteJobType) return null; const t = GP_SETTINGS.targets[quoteJobType], g = calcGP();
   if (!(g.sellExFull > 0)) return null;
   const m = x => Math.max(0, Math.min(0.5, (x.sellExFull - x.cost / (1 - t)) / (x.sellExFull + (x.eSellEx || 0))));
@@ -3604,8 +3679,11 @@ function syncDiscountLine() {
   const d = discountFraction(); if (d <= 0) return;
   const base = quote.reduce((s, i) => s + qp(i) * i.qty, 0);
   if (base <= 0) return;
-  const amount = Math.round(base * d * 100) / 100;
-  quote.push({ id: 'discount', type: 'labour', name: 'Discount (' + fmtPct(quoteDiscountPct) + '%)', code: '', price: -amount, qty: 1, cost: 0, gpCost: 0 });
+  const per = typeof scchPerLine === 'function' && scchPerLine();   // SCOPE_CHOICES: each option its own discount, never below its base rate
+  const amount = per ? Math.round(quote.reduce((s, i) => s + qp(i) * i.qty * scchF(i), 0) * 100) / 100 : Math.round(base * d * 100) / 100;
+  if (per && !(amount > 0)) return;
+  const dname = per && quote.some(i => !scchSkip(i) && scchF(i) < d - 1e-9) ? 'Discount (' + fmtPct(quoteDiscountPct) + '% on the options above their base rate)' : 'Discount (' + fmtPct(quoteDiscountPct) + '%)';
+  quote.push({ id: 'discount', type: 'labour', name: dname, code: '', price: -amount, qty: 1, cost: 0, gpCost: 0 });
 }
 function setQuoteDiscount(pct) {
   quoteDiscountPct = Math.min(50, Math.max(0, Math.round((parseFloat(pct) || 0) * 10) / 10));
@@ -3701,11 +3779,13 @@ async function sendQuoteToSM8() {
   const totalInc=quote.reduce((s,i)=>s+qp(i)*i.qty,0);
   const jobNumber=(document.getElementById('job-number-input')?.value||'').trim();
   const qt=id=>(document.getElementById(id)?.value||'').trim();                            // logged-in Summary tab only
-  let jobDescription=qt('q-job-desc'); const invoiceDescription=(typeof soInvoice==='function'?soInvoice():qt('q-invoice-desc')), diaryNote=qt('q-diary-note');
+  let jobDescription=qt('q-job-desc'); let invoiceDescription=(typeof soInvoice==='function'?soInvoice():qt('q-invoice-desc')); const diaryNote=qt('q-diary-note');
+  const sbT = typeof sbForSend==='function' ? sbForSend() : null;   // SCOPE_BILLING: scopes to the Billing page, summary on the Details page
+  if (sbT) { jobDescription = sbT.jobDescription; invoiceDescription = ''; }
   if (typeof soConfirmJobDesc==='function' && jobNumber && !soConfirmJobDesc(jobNumber, jobDescription)) jobDescription='';   // keep ServiceM8's
   showToast('Sending to ServiceM8...');
   try {
-    const res=await fetch(PROXY+'/send-quote',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({quoteItems:(typeof usCur==='function'&&usCur()?quote.filter(i=>i.id!=='uplift'):quote).map(i=>({name:i.name,qty:i.qty,price:typeof qp==='function'?Math.round(qp(i)*100)/100:i.price,...(typeof usShare==='function'&&usShare(i)?{basePrice:Number(i.price),upliftInc:Math.round(usShare(i)*100)/100}:{}),cost:quoteLineCost(i),code:i.code||'',type:i.type||'reece',uuid:i.type==='bundle'?i.id:'',...(i.type==='bundle'&&i.mod&&typeof bmOn==='function'&&bmOn()?{bundleMod:i.mod.parts.filter(p=>Number(p.qty)>0).map(p=>({uuid:p.uuid||'',code:p.code||'',name:p.name,qty:Number(p.qty),sell:Number(p.sell)||0,cost:Number(p.cost)||0}))}:{}),...(i.type==='labour'?{lineKind:lineKindOf(i)}:{})})),totalInc,jobNumber,...(jobDescription?{jobDescription}:{}),...(invoiceDescription?{invoiceDescription}:{}),...(diaryNote?{diaryNote}:{})})});
+    const res=await fetch(PROXY+'/send-quote',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({quoteItems:(typeof usCur==='function'&&usCur()?quote.filter(i=>i.id!=='uplift'):quote).map(i=>({name:i.name,qty:i.qty,price:typeof qp==='function'?Math.round(qp(i)*100)/100:i.price,...(typeof usShare==='function'&&usShare(i)?{basePrice:Number(i.price),upliftInc:Math.round(usShare(i)*100)/100}:{}),cost:quoteLineCost(i),code:i.code||'',type:i.type||'reece',uuid:i.type==='bundle'?i.id:'',...(i.type==='bundle'&&i.mod&&typeof bmOn==='function'&&bmOn()?{bundleMod:i.mod.parts.filter(p=>Number(p.qty)>0).map(p=>{const o=(i.mod.orig||[]).find(x=>x.uuid&&x.uuid===p.uuid);return {uuid:p.uuid||'',code:p.code||'',name:p.name,qty:Number(p.qty),sell:Number(p.sell)||0,cost:Number(p.cost)||0,...(typeof blabOn==='function'&&blabOn()&&o&&Math.abs((Number(o.sell)||0)-(Number(p.sell)||0))>0.004?{ownSell:Number(p.sell)||0}:{})};})}:{}),...(i.type==='labour'?{lineKind:lineKindOf(i)}:{})})),totalInc,jobNumber,...(jobDescription?{jobDescription}:{}),...(invoiceDescription?{invoiceDescription}:{}),...(diaryNote?{diaryNote}:{}),...(sbT&&sbT.scopeBilling?{scopeBilling:sbT.scopeBilling}:{})})});
     const data=await res.json();
     if(res.ok&&data.success){
       showToast(data.practice ? '🎓 Practice only, nothing was sent' : '✅ Quote sent to ServiceM8!');
@@ -3717,8 +3797,8 @@ async function sendQuoteToSM8() {
       banner.style.cssText='padding:10px 14px;background:rgba(74,222,128,.1);font-size:12px;color:#16a34a;text-align:center;border-bottom:1px solid rgba(74,222,128,.2)';
       if (data.practice) { const b2 = document.createElement('button'); b2.type = 'button'; b2.setAttribute('data-trreal', ''); b2.textContent = 'Real job? Make it a real quote'; b2.style.cssText = 'display:block;margin:8px auto 0;padding:8px 12px;border-radius:8px;border:0;background:#111;color:#fff;font-weight:700;font-size:13px'; setTimeout(() => banner.appendChild(b2), 0); }
       if (data.practice) banner.style.cssText='margin:8px 0;padding:12px 14px;background:#fff;border:2px solid #15803d;border-radius:10px;font-size:14px;font-weight:600;line-height:1.4;color:#14532d;text-align:center';
-      const names={jobDescription:'Job description',invoiceDescription:'Invoice description',diaryNote:'Diary note'}, tx=data.texts||{};
-      banner.textContent=(data.practice?'🎓 ':'✅ ')+data.message+Object.keys(names).filter(k=>tx[k]).map(k=>' '+(tx[k].result==='saved'?'✓ '+names[k]+' saved'+(tx[k].replaced?' (old text archived)':''):'⚠ '+names[k]+' NOT saved — add it in ServiceM8')+'.').join('');
+      const names={jobDescription:'Job description',invoiceDescription:'Invoice description',scopeBilling:'Scopes on the Billing page',diaryNote:'Diary note'}, tx=data.texts||{};
+      banner.textContent=(data.practice?'🎓 ':'✅ ')+data.message+Object.keys(names).filter(k=>tx[k]).map(k=>' '+(tx[k].result==='saved'?'✓ '+names[k]+' saved'+(tx[k].appended?' (under the text already there)':tx[k].replaced?' (old text archived)':''):'⚠ '+names[k]+' NOT saved — add it in ServiceM8')+'.').join('');
       document.getElementById('quote-list').prepend(banner);
     } else showToast('❌ '+(data.error||'Could not send'));
   } catch(e){showToast('❌ Could not reach server');}
@@ -4485,7 +4565,8 @@ function renderQLabour() {
 }
 
 // sticky bar: total, GP % (same maths as the GP panel), Send
-function updateQuoteBar() {
+function updateQuoteBar() { updateQuoteBar0(); if (typeof scchBar === 'function') scchBar(); }
+function updateQuoteBar0() {
   const tot = document.getElementById('qbar-total'); if (!tot) return;
   const totalInc = quote.reduce((s, i) => s + qp(i) * i.qty, 0);
   tot.textContent = '$' + totalInc.toFixed(2);
@@ -4931,6 +5012,29 @@ function scoAssign() {
 }
 // the Scope of Work for ServiceM8 and the invoice tools: every scope's name and wording, in order
 function scoJoined() { const sm = typeof ssForSend === 'function' ? ssForSend() : ''; return (sm ? ['Scope Summary: ' + sm] : []).concat(secGet().map(x => { const d = String(x.desc || '').trim(), n = String(x.name || '').trim(); return n && d ? n + ': ' + d : n || d; })).filter(Boolean).join('\n\n'); }
+// ── SCOPES TO THE BILLING PAGE (SCOPE_BILLING=on) ──────────────────────────────────────────────────────────────
+// Send to ServiceM8: the Scope Summary, then each scope (name, then its Scope of Work, a blank line between) go to the
+// Billing page description (what ServiceM8's quote and invoice print), worded as a quote: "We will supply and install …".
+// The Details page Job Description gets only the short Scope Summary (or the scope names) so the office sees the job at
+// a glance. Text staff already typed in ServiceM8 is kept (the server puts the scopes under a heading below it).
+// After the job is won, "Write invoice description" still turns the scope into past tense as before.
+function sbOn() { return !!(CURRENT_USER && cqFeat && cqFeat.scopeBilling && typeof scoMode === 'function' && scoMode() && secGet().length); }
+const SB_VERBS = 'supply|install|remove|dispose|replace|reconnect|connect|disconnect|fit|refit|test|provide|cap|relocate|repair|clear|check|run|lay|seal|make|tidy|cut|core|excavate|backfill|pressure|commission|flush|isolate|adjust|upgrade|unblock|jet|inspect|camera|attend|carry|complete|apply|set|mount|hang|rough|patch|re-sheet|sheet|tile|waterproof|demolish|strip|prepare|prep|allow|leave|take|organise|arrange|book|obtain|lodge|issue|certify|pipe|extend|alter|modify|convert|swap|re-route|reroute|re-use|reuse|clean|vacuum|drain|fill|bleed|purge|charge|reinstate|restore|secure|fix|support|insulate|lag|bracket|clip|terminate|plumb|re-plumb|reposition|raise|lower|move|add|build|form|pour|bed|grout|silicone|caulk|paint|sand|trim|level|align|tighten|service|diagnose|locate|trace|expose|dig|trench|bore|drill|core-drill|hand|deliver|collect|return|cart|haul'.split('|');
+function sbFuture(text) {
+  return String(text || '').trim().split(/(?<=[.!?])\s+/).map(sen => {
+    const m = /^([A-Za-z][A-Za-z-]*)(\b[\s\S]*)$/.exec(sen); if (!m) return sen;
+    const w = m[1].toLowerCase(); if (!SB_VERBS.includes(w)) return sen;
+    return 'We will ' + w + m[2];
+  }).join(' ');
+}
+function sbForSend() {
+  if (!sbOn()) return null;
+  const sm = typeof ssForSend === 'function' ? ssForSend() : '';
+  const scopes = secGet().map(x => { const n = String(x.name || '').trim(), d = sbFuture(x.desc); return n && d ? n + '\n' + d : n || d; }).filter(Boolean);
+  const billing = (sm ? ['Scope Summary\n' + sm] : []).concat(scopes).join('\n\n');
+  const names = secGet().map(x => String(x.name || '').trim()).filter(Boolean);
+  return { scopeBilling: billing, jobDescription: sm || (names.length ? 'Quote: ' + names.join('; ') : '') };
+}
 function scoSyncDesc() {
   const jd = document.getElementById('q-job-desc'); if (!jd || !secGet().length) return;
   const t = scoJoined(); if (jd.value !== t) { jd.value = t; jd.dispatchEvent(new Event('input', { bubbles: true })); }
@@ -4961,18 +5065,20 @@ function scoHint() {
   const empty = S.find(x => !scoMem(x.id).length); if (empty) return 'Add labour, materials or a bundle to “' + (empty.name || 'the new scope') + '”.';
   const noname = S.find(x => !String(x.name || '').trim()); if (noname) return 'Give each scope a name the client will read (tap a suggestion, or ✨ Write with AI).';
   const nowords = S.find(x => !scoPlainBundle(x) && !String(x.desc || '').trim()); if (nowords) return 'Tap ✨ Write with AI on “' + nowords.name + '” for the wording the client reads.';
+  const lone = typeof scchLone === 'function' ? scchLone() : ''; if (lone) return lone;
   return 'Check the total, add photos, then tap Send to client.';
 }
 function scoCardHead(x) {
   const mem = scoMem(x.id), P = typeof usCur === 'function' ? usCur() : null, tot = mem.reduce((a, i) => a + qpP(P, i) * i.qty, 0), g = scoGp(mem);
   const fl = quoteJobType && GP_SETTINGS.targets[quoteJobType], opt = mem[0] && mem[0].optional;
   return '<span class="sco-chev" aria-hidden="true">▸</span><span class="sco-tt"><span class="sco-name">' + escHtml(String(x.name || '').trim() || 'New scope (no name yet)') + '</span>'
-    + '<span class="sco-meta">' + mem.length + ' line' + (mem.length === 1 ? '' : 's') + (opt ? ' · <b class="sco-optb">Optional</b>' : '') + (g ? ' · <span class="sco-gp ' + (fl && g.gp < fl - 1e-9 ? 'low' : 'ok') + '">GP ' + Math.round(g.gp * 100) + '%</span>' : '') + '</span></span>'
+    + '<span class="sco-meta">' + mem.length + ' line' + (mem.length === 1 ? '' : 's') + (opt ? ' · <b class="sco-optb">Optional</b>' : '') + (typeof scchScopeHead === 'function' && scchScopeHead(x, mem) != null ? scchScopeHead(x, mem) : g ? ' · <span class="sco-gp ' + (fl && g.gp < fl - 1e-9 ? 'low' : 'ok') + '">GP ' + Math.round(g.gp * 100) + '%</span>' : '') + '</span></span>'
     + '<span class="sco-price">' + scoMoney(tot) + '</span>';
 }
 function scoCardBody(x) {
   const plain = scoPlainBundle(x), key = plain ? String(x.fromBundle) : 'S:' + x.id, mem = scoMem(x.id);
-  const opt = mem[0] && mem[0].optional, optLab = !opt ? 'Required · tap to make it optional' : mem[0].defaultOn ? 'Optional · starts ticked for the client' : 'Optional · starts unticked for the client';
+  let opt = mem[0] && mem[0].optional, optLab = !opt ? 'Required · tap to make it optional' : mem[0].defaultOn ? 'Optional · starts ticked for the client' : 'Optional · starts unticked for the client';
+  if (opt && x.pick && typeof scchOn === 'function' && scchOn()) optLab = mem[0].defaultOn ? 'Group ' + x.pick + ' · starts chosen for the client' : 'Group ' + x.pick + ' · alternative (tap: start with this one chosen)';
   return '<label class="sco-l">Name the client reads<input class="sco-in" data-scof="name" maxlength="80" value="' + escHtml(x.name || '') + '" placeholder="e.g. Replace vanity and tapware" autocomplete="off"></label>'
     + (String(x.name || '').trim() ? '' : '<div class="sco-chips">' + SCO_NAMES.map(n => '<button type="button" class="sco-chip" data-sconame="' + escHtml(n) + '">' + escHtml(n) + '</button>').join('') + '</div>')
     + '<div class="sco-sug" data-scosug hidden></div>'
@@ -4981,12 +5087,14 @@ function scoCardBody(x) {
     + '<div class="sco-lines" data-scolines></div>'
     + '<div class="sco-adds"><button type="button" class="sco-add" data-scoadd="labour">＋ Labour</button><button type="button" class="sco-add" data-scoadd="mats">＋ Materials</button><button type="button" class="sco-add" data-scoadd="bundles">＋ Bundle</button></div>'
     + (mem.length ? '<button type="button" class="op-btn sco-opt' + (opt ? ' on' : '') + '" data-opt="' + escHtml(key) + '">' + optLab + '</button>' : '')
+    + (typeof scchPickHtml === 'function' ? scchPickHtml(x, mem) : '')
     + (mem.length && document.getElementById('gq-bar') ? '<label class="qs-same gq-opt"><input type="checkbox" data-gqopt' + (opt ? ' checked' : '') + '> Optional for the client (they can tick it or leave it)</label>' : '')
     + '<label class="qs-same sco-show"><input type="checkbox" data-scof="show"' + (x.show ? ' checked' : '') + '> Show this scope\'s materials and labour to the client</label>'
     + '<div class="sco-foot"><button type="button" class="sco-rm" data-scorm>🗑 Remove this scope</button><button type="button" class="sco-done" data-scoclose>Done ▴</button></div>';
 }
 function scoRender() {
   const box = document.getElementById('sco-list'); if (!box || !scoMode()) return;
+  if (typeof scchNorm === 'function') scchNorm();
   if (scoAssign()) return renderQuote();
   if (document.getElementById('gq-bar')) gqPickSub();   // GUIDED: the scope on this page is the open one          // lines just placed: draw again (this runs at the end of that)
   const S = secGet(), have = new Map([...box.querySelectorAll(':scope > .sco-card')].map(c => [c.dataset.sco, c]));
@@ -5011,7 +5119,7 @@ function scoRender() {
   scoSyncDesc(); if (typeof ssRender === 'function') ssRender();
   if (document.getElementById('gq-bar')) gqRefresh();
 }
-function scoBodyKey(x) { const m = scoMem(x.id); return [!!document.getElementById('gq-bar'), m.length, m[0] && m[0].optional, m[0] && m[0].defaultOn, !!String(x.name || '').trim(), scoPlainBundle(x)].join('|'); }
+function scoBodyKey(x) { const m = scoMem(x.id); return [x.pick || '', !!document.getElementById('gq-bar'), m.length, m[0] && m[0].optional, m[0] && m[0].defaultOn, !!String(x.name || '').trim(), scoPlainBundle(x)].join('|'); }
 function scoSetField(id, f, v) {
   const S = secGet().slice(), x = S.find(y => y.id === id); if (!x) return;
   if (f === 'show') x.show = !!v; else { x[f] = v; if (x.fromBundle) x.edited = true; }
@@ -5090,6 +5198,16 @@ document.addEventListener('click', async e => {
   } catch (err) { msg.textContent = 'The AI could not write it just now. Type it in, or try again in a minute. Nothing was lost.'; }
   btn.disabled = false; btn.textContent = '✨ Write with AI (from all the scopes)'; ssRender();
 });
+// The Scope Summary writes itself the first time the Review page (or Preview / Send) is reached with the scopes worded and
+// no summary yet (once for each set of scopes). Staff can change it, untick it, or write it again; it never overwrites their text.
+let ssAutoDone = '';
+function ssAuto() {
+  if (!ssOn() || typeof gqPage === 'undefined' || !['review', 'preview', 'send'].includes(gqPage)) return;
+  const o = ssGet(), b = ssBasis(); if (o.text.trim() || !o.show || ssAutoDone === b) return;
+  if (!secGet().some(x => String(x.desc || '').trim())) return;
+  const btn = document.getElementById('ss-ai'); if (!btn || btn.disabled) return;
+  ssAutoDone = b; btn.click();
+}
 async function scoAi(id, btn) {
   const x = secGet().find(y => y.id === id); if (!x) return;
   const mem = scoMem(id), note = btn.parentNode.querySelector('[data-scoainote]');
@@ -5203,7 +5321,7 @@ function gqHint() {
   const S = secGet(), x = S.find(y => y.id === gqSub);
   switch (gqPage) {
     case 'job': return !((document.getElementById('job-number-input') || {}).value || '').trim() ? 'Type the job number, then pick the job type.' : !quoteJobType ? 'Pick the job type, then tap Next.' : 'All set: tap Next.';
-    case 'photos': return 'Take or import photos (optional). Tick Show to client on the ones the client sees. Or tap Next to skip.';
+    case 'photos': return 'Take or import photos (optional)' + (typeof phSm8On === 'function' && phSm8On() ? ', or tick Use on this quote on the ones already in ServiceM8' : '') + '. Tick Show to client on the ones the client sees. Or tap Next to skip.';
     case 'scopes':
       if (gqSub === 'ask' || !x) return S.length ? 'Add another scope, or tap No to go to the price.' : 'Start your first scope: a part of the job the client reads as one line.';
       if (!String(x.name || '').trim()) return 'Name this scope (tap a suggestion), then add labour, materials or a bundle.';
@@ -5213,7 +5331,7 @@ function gqHint() {
     case 'price': return 'Check the total. Discount is only offered when the job is above the base rate.';
     case 'review': return 'Check everything. Tap Edit beside anything to fix it.' + (gqHasPreview() ? ' Then Next: the Preview.' : '');
     case 'preview': return 'Not sent yet: this is exactly what the client will see. Tap any part to change it, or Next to send.';
-    case 'send': return gqHasPreview() ? 'Tap Send to client to make the client’s link (you checked it on the Preview page). Then Copy or Share it.' : 'Tap Send to client to make the link, then Preview it before you share it.';
+    case 'send': return gqHasPreview() ? 'Tap Send to client to make the client’s link (you checked it on the Preview page). Then ' + (typeof qeOn === 'function' && qeOn() ? 'email it: the email is ready under the link.' : 'Copy or Share it.') : 'Tap Send to client to make the link, then Preview it before you share it.';
   }
   return '';
 }
@@ -5249,7 +5367,7 @@ function gqRenderScopes() {
   const S = secGet(); gqPickSub();
   document.querySelectorAll('#sco-list > .sco-card').forEach(c => { c.hidden = c.dataset.sco !== gqSub; });
   const hd = document.getElementById('gq-scohead'), k = S.findIndex(x => x.id === gqSub);
-  if (hd) { hd.hidden = k < 0; if (k >= 0) { const mem = scoMem(gqSub), P = typeof usCur === 'function' ? usCur() : null, tot = mem.reduce((a, i) => a + qpP(P, i) * i.qty, 0), g = scoGp(mem); hd.textContent = 'Scope ' + (k + 1) + ' of ' + S.length + ' · ' + scoMoney(tot) + (g && acc('gp') ? ' · GP ' + Math.round(g.gp * 100) + '% (staff only)' : ''); } }
+  if (hd) { hd.hidden = k < 0; if (k >= 0) { const mem = scoMem(gqSub), P = typeof usCur === 'function' ? usCur() : null, tot = mem.reduce((a, i) => a + qpP(P, i) * i.qty, 0), g = scoGp(mem); hd.textContent = 'Scope ' + (k + 1) + ' of ' + S.length + ' · ' + scoMoney(tot) + ((r9 => r9 && acc('gp') ? (r9.txt ? ' · ' + r9.txt + (r9.low ? ' ⚠ below the base rate' : '') + ' (staff only)' : '') + (S[k].pick ? ' · Client picks ONE: group ' + S[k].pick : '') : g && acc('gp') ? ' · GP ' + Math.round(g.gp * 100) + '% (staff only)' : '')(typeof scchScopeGp === 'function' ? scchScopeGp(S[k], mem) : null)); } }
   const ask = document.getElementById('gq-ask'); if (ask) { ask.hidden = gqSub !== 'ask'; ask.querySelector('.gq-ask-t').textContent = S.length ? 'Add another scope?' : 'Start your first scope'; ask.querySelector('[data-gqaskno]').hidden = !S.length; }
   gqScopeTabs();
 }
@@ -5278,7 +5396,7 @@ function gqGo(p, sub) {
   if (p === 'preview') { gqReturn = null; gqPreviewLoad(); }
   if (p === 'job' && typeof qnRender === 'function') qnRender();
 }
-function gqRefresh() { if (!document.getElementById('gq-bar')) return; gqRenderScopes(); if (typeof ssRender === 'function') ssRender(); gqShow(); gqRenderBar(); gqGpRender(); const c = document.getElementById('gq-client'); if (c) c.querySelector('.gq-cl-v').textContent = gqClientLine() || 'Comes from the ServiceM8 job when the job number is typed.'; if (gqPage === 'review') gqReview(); }
+function gqRefresh() { if (!document.getElementById('gq-bar')) return; if (typeof odSoon === 'function') odSoon(false); gqRenderScopes(); if (typeof ssRender === 'function') ssRender(); gqShow(); if (typeof ssAuto === 'function') setTimeout(ssAuto, 0); gqRenderBar(); gqGpRender(); const c = document.getElementById('gq-client'); if (c) c.querySelector('.gq-cl-v').textContent = gqClientLine() || 'Comes from the ServiceM8 job when the job number is typed.'; if (gqPage === 'review') gqReview(); }
 function gqNext() {
   if (gqReturn && gqPage !== gqReturn) { const r = gqReturn; gqReturn = null; return gqGo(r); }
   const i = GQ_PAGES.findIndex(([p]) => p === gqPage);
@@ -5358,7 +5476,8 @@ function gqBuild() {
 // GP per labour hour small, and 🏷 Discount with its limit (tap: the Price page with the discount open).
 const GQ_GP_PAGES = ['scopes', 'price', 'review', 'preview', 'send'];
 function gqGpOn() { return !!(CURRENT_USER && cqFeat && cqFeat.gpAll && acc('gp')); }
-function gqGpRender() {
+function gqGpRender() { gqGpRender0(); if (typeof scchChip === 'function') scchChip(); }
+function gqGpRender0() {
   const el = document.getElementById('gq-gp'); if (!el) return;
   const scr = document.getElementById('screen-quote'), lines = quote.filter(i => i.id !== 'discount');
   if (scr) scr.classList.toggle('gq-gpall', gqGpOn());
@@ -5735,6 +5854,7 @@ function acc(k) { return !accOn() || !!CURRENT_USER.access[k]; }
 function canManage() { return !!(CURRENT_USER && (CURRENT_USER.canManageUsers || (accOn() && CURRENT_USER.access.manageUsers))); }
 function accApply() {
   const h = document.documentElement; h.classList.toggle('acc-nogp', !acc('gp')); h.classList.toggle('acc-nodisc', !acc('discounts'));
+  if (typeof hubAcc === 'function') { h.classList.toggle('acc-nosm8', !hubAcc('sendSm8')); h.classList.toggle('acc-nocq', !hubAcc('sendClient')); h.classList.toggle('acc-nogive', !hubAcc('giveDiscount')); h.classList.toggle('acc-nobm', !hubAcc('bundleEdit')); }
   const ub = document.getElementById('me-users-btn'); if (ub && CURRENT_USER) ub.hidden = !canManage();
   const nr = document.getElementById('nu-role'); if (nr) { const has = !!nr.querySelector('option[value="admin"]'); if (accOn() && !has) nr.querySelector('option[value="owner"]').insertAdjacentHTML('beforebegin', '<option value="admin">Admin (everything except Manage users)</option>'); if (!accOn() && has) nr.querySelector('option[value="admin"]').remove(); }
   if (typeof renderHome === 'function' && CURRENT_USER) try { renderHome(); } catch (e) {}
@@ -5761,6 +5881,7 @@ const netMsg = 'The server is not answering right now. Your quote is saved on th
   const isOurs = url => url.startsWith(PROXY) || (typeof SHEET_URL === 'string' && SHEET_URL && url.startsWith(SHEET_URL.split('?')[0]));
   window.fetch = async function (input, init) {
     const url = typeof input === 'string' ? input : (input && input.url) || '';
+    if (typeof hubAuth === 'function') init = hubAuth(url, init);   // STAFF_HUB: the server checks the access ticks
     if (!netOn() || !isOurs(url)) return rawFetch(input, init);
     const method = String((init && init.method) || (input && input.method) || 'GET').toUpperCase(), read = method === 'GET' || method === 'HEAD';
     const tries = read ? 3 : 1, waits = [1200, 3000]; let last;
@@ -5832,6 +5953,7 @@ async function initLogin() {
   }
   const askedForPilot = IPD_NEW_ADDR;   // /?app=ipd (the Home Screen icon) or /?pilot=1
   if (!cfg.enabled && !cfg.pilot) return;                      // logins off: PIN as before
+  { const inv = new URLSearchParams(location.search).get('invite'); if (inv && /^[\w-]{20,60}$/.test(inv) && !token) { hubJoin(inv); return; } }   // STAFF_HUB: a new person's own join link
   // the cutover (AUTH_MODE=on): everyone logs in; an old PIN Home Screen icon gets the 'Open the new app' message
   if (cfg.enabled && !IPD_NEW_ADDR) { const lc = document.getElementById('login-cut'); if (lc) lc.hidden = false; }
   if (cfg.pilot && !token && !askedForPilot) return;           // pilot: everyone else keeps the PIN and today's app
@@ -5869,7 +5991,7 @@ function setUser(u) {
   if (typeof guideRefresh === 'function') guideRefresh();
   if (typeof socialRefresh === 'function') socialRefresh().then(() => sUploadLoop());
   if (typeof qnRefresh === 'function') qnRefresh().then(() => qnUploadLoop());
-  if (typeof cqRefresh === 'function') cqRefresh().then(() => cqUploadLoop());
+  if (typeof cqRefresh === 'function') cqRefresh().then(() => { cqUploadLoop(); if (typeof hubInit === 'function') hubInit(); });
   if (typeof trInit === 'function') trInit();
 }
 function signedOut() {
@@ -6008,7 +6130,7 @@ const HOME_ACTIONS = [
   { id: 'standards', icon: '📐', label: 'Check a standard', desc: 'AS 3500, AS 1428, AS 5601 and more', roles: ALL_ROLES, go: () => goScreen('standards') },
   { id: 'ask', icon: '✨', img: 'old-mate/old-mate-120.png', label: 'Ask Old Mate', desc: 'Standards, products, suppliers — with sources', roles: ALL_ROLES, go: () => goScreen('ai') },
   { id: 'kiosk', icon: '🗂️', label: 'Staff Kiosk', desc: 'Time off, notices and calendar', roles: ALL_ROLES, needsKiosk: true, go: () => openKiosk(),
-    badge: () => { if (!kSummary) return ''; const p = []; if (kSummary.unreadNotices) p.push(kSummary.unreadNotices + ' new'); if (kSummary.isOwner && kSummary.ownerPending) p.push(kSummary.ownerPending + ' waiting'); return p.join(' · '); } },
+    badge: () => { if (!kSummary) return ''; const p = []; if (kSummary.unreadNotices) p.push(kSummary.unreadNotices + ' new'); if (kSummary.isOwner && kSummary.ownerPending) p.push(kSummary.ownerPending + ' waiting'); if (typeof hubAlertsNow !== 'undefined' && hubOn() && hubAlertsNow.unread) p.push(hubAlertsNow.unread + ' quote result' + (hubAlertsNow.unread === 1 ? '' : 's')); return p.join(' · '); } },
   { id: 'guide', icon: '📐', label: 'Markup guide', desc: 'Markup by cost band, with a calculator', roles: ALL_ROLES, needsGuide: true, go: () => openGuide() },
   { id: 'suppliers', icon: '🤝', label: 'Our Suppliers and Business Partners', desc: 'Who we use — call, email or map them', roles: ALL_ROLES, needsDirectory: true, go: () => openDirectory() },
   { id: 'social', icon: '📸', label: 'Social Media', desc: 'Job photos for our Facebook page', roles: ALL_ROLES, needsSocial: true, go: () => openSocial(),
@@ -6019,6 +6141,7 @@ const HOME_ACTIONS = [
   { id: 'bundlebuilder', icon: '🧰', label: 'Bundle builder', desc: 'See, build and edit our bundles (owners)', roles: ['owner'], needsBB: true, go: () => bbOpen() },
   { id: 'tasks', icon: '✅', label: 'Tasks', desc: 'Your tasks, lists and reminders', roles: ALL_ROLES, needsTasks: true, go: () => tkOpen('mine') },
   { id: 'users', icon: '👥', label: 'Manage users', desc: 'Add, change or remove people', roles: ['owner'], needsManage: true, go: () => openUsers() },
+  { id: 'reports', icon: '📊', label: 'Quote reports', desc: 'Quotes sent, won and lost', roles: ALL_ROLES, needsHub: true, go: () => openKiosk('results') },
   { id: 'problem', icon: '⚠️', label: 'Report a problem', desc: 'Tell Matt what went wrong — it goes straight to him', roles: ALL_ROLES, go: () => openProblem() },
   { id: 'settings', icon: '⚙️', label: 'Settings', desc: 'Your login and app settings', roles: ALL_ROLES, go: () => goScreen('settings') },
 ];
@@ -6035,6 +6158,8 @@ function homeRole() { return (realRole() === 'owner' && homeViewAs) || realRole(
 function homeStarKey() { return 'ipd_home_stars_' + (CURRENT_USER ? CURRENT_USER.id : 'device'); }
 function homeStars() { try { return JSON.parse(localStorage.getItem(homeStarKey()) || '[]'); } catch (e) { return []; } }
 function homeAllowed(a) {
+  if (a.needsHub && !(typeof hubOn === 'function' && hubOn())) return false;
+  if (typeof hubTileOk === 'function' && !hubTileOk(a.id)) return false;   // STAFF_HUB: only what their access ticks allow
   if (!a.roles.includes(homeRole() === 'admin' ? 'owner' : homeRole())) return false;
   if (a.needsManage) return canManage() && !homeViewAs;
   if (a.needsTasks) return typeof tkOn === 'function' && tkOn();
@@ -6058,7 +6183,7 @@ function smRender() {
   const sv = document.getElementById('sm-ver'); if (sv) sv.textContent = 'App version ' + APP_VERSION;
   document.body.classList.toggle('sm-on', on);
   const list = document.getElementById('sm-list'); if (!list || !on) return;
-  const items = HOME_ACTIONS.filter(homeAllowed).filter(a => !HOME5.includes(a.id));
+  const tl = homeTiles(), items = HOME_ACTIONS.filter(homeAllowed).filter(a => !tl.includes(a.id));
   const row = a => '<button class="sm-item" data-sm="' + a.id + '"><span class="sm-item-icon">' + (a.img ? '<img src="' + a.img + '" alt="">' : a.icon) + '</span><span class="sm-item-text"><span>' + escHtml(a.label) + (a.badge && a.badge() ? ' <span class="home-tile-badge">' + escHtml(a.badge()) + '</span>' : '') + '</span><span class="sm-item-desc">' + escHtml(a.desc) + '</span></span></button>';
   list.innerHTML = '<button class="sm-item" data-sm="home"><span class="sm-item-icon">🏠</span><span class="sm-item-text"><span>Home</span></span></button>' +
     items.map(row).join('') + (realRole() === 'owner' ? '<div class="sm-sec">Owners</div><button class="sm-item" data-sm="health"><span class="sm-item-icon">🩺</span><span class="sm-item-text"><span>Systems health</span><span class="sm-item-desc">Is everything working?</span></span></button>' : '');
@@ -6103,8 +6228,10 @@ function renderHome() {
     '<span class="home-tile-icon">' + (a.img ? '<img class="om-tile" src="' + a.img + '" width="120" height="176" alt="" loading="lazy" decoding="async">' : a.icon) + '</span><span class="home-tile-text"><span class="home-tile-label">' + escHtml(a.label) + (a.badge && a.badge() ? '<span class="home-tile-badge">' + escHtml(a.badge()) + '</span>' : '') + '</span>' +
     (small ? '' : '<span class="home-tile-desc">' + escHtml(a.desc) + '</span>') + '</span>' +
     '<button class="home-star' + (stars.includes(a.id) ? ' on' : '') + '" data-star="' + a.id + '" aria-label="' + (stars.includes(a.id) ? 'Unpin' : 'Pin') + ' ' + escHtml(a.label) + '">' + (stars.includes(a.id) ? '★' : '☆') + '</button></div>';
-  const big = a => '<div class="home-big" data-act="' + a.id + '" role="button" tabindex="0"><span class="home-big-icon">' + (a.img ? '<img src="' + a.img + '" alt="">' : a.icon) + '</span><span><span class="home-big-label">' + escHtml(HOME5_TEXT[a.id][0]) + (a.badge && a.badge() ? ' <span class="home-tile-badge">' + escHtml(a.badge()) + '</span>' : '') + '</span><br><span class="home-big-desc">' + escHtml(HOME5_TEXT[a.id][1]) + '</span></span></div>';
-  el('home-want').innerHTML = h5 ? HOME5.map(id => allowed.find(a => a.id === id)).filter(Boolean).map(big).join('') : allowed.map(a => tile(a, false)).join('');
+  const big = a => '<div class="home-big" data-act="' + a.id + '" role="button" tabindex="0"><span class="home-big-icon">' + (a.img ? '<img src="' + a.img + '" alt="">' : a.icon) + '</span><span><span class="home-big-label">' + escHtml((HOME5_TEXT[a.id] || [a.label, a.desc])[0]) + (a.badge && a.badge() ? ' <span class="home-tile-badge">' + escHtml(a.badge()) + '</span>' : '') + '</span><br><span class="home-big-desc">' + escHtml((HOME5_TEXT[a.id] || [a.label, a.desc])[1]) + '</span></span></div>';
+  el('home-want').innerHTML = h5 ? homeTiles().map(id => allowed.find(a => a.id === id)).filter(Boolean).map(big).join('') : allowed.map(a => tile(a, false)).join('');
+  { let he = el('hub-home-edit'); if (!he) { el('home-want').insertAdjacentHTML('afterend', '<button class="hub-home-edit" id="hub-home-edit" type="button" hidden>✏️ Edit my Home page</button>'); he = el('hub-home-edit'); he.onclick = () => hubEditMyHome(); }
+    he.hidden = !(typeof hubOn === 'function' && hubOn()) || !!homeViewAs; }
   const starred = allowed.filter(a => stars.includes(a.id));
   el('home-stars-wrap').hidden = !starred.length;
   el('home-stars').innerHTML = starred.map(a => tile(a, true)).join('');
@@ -6174,6 +6301,301 @@ function setupHome() {
   renderHome();
 }
 
+// ── STAFF HUB (STAFF_HUB=on, logged in) ──────────────────────────────────────────────────────────────────────
+// The Staff Kiosk as the Owner's hub: People (add, invite, profile with access ticks, role, switch off) and Quote results
+// (your won / lost notes, and reports for those ticked). Each person's own Home page (pick and order the tiles). The
+// server checks every tick; the screens only follow it. Off (or the shared PIN app) = exactly as before.
+function hubOn() { return !!(CURRENT_USER && typeof cqFeat !== 'undefined' && cqFeat && cqFeat.staffHub); }
+function hubAcc(k) { return !hubOn() || !!(CURRENT_USER.access && CURRENT_USER.access[k]); }
+// every request to our server carries the login (so the server can check the ticks), unless it already has one
+function hubAuth(url, init) {
+  try {
+    if (typeof cqFeat === 'undefined' || !cqFeat || !cqFeat.staffHub || !String(url).startsWith(PROXY)) return init;
+    const t = localStorage.getItem(AUTH_TOKEN_KEY); if (!t) return init;
+    const h = init && init.headers;
+    if (h && (typeof h.has === 'function' ? h.has('Authorization') : (h.Authorization || h.authorization))) return init;
+    if (h && typeof h.set === 'function') { h.set('Authorization', 'Bearer ' + t); return init; }
+    return { ...(init || {}), headers: { ...(h || {}), Authorization: 'Bearer ' + t } };
+  } catch (e) { return init; }
+}
+const HUB_TILE_KEY = { quote: 'quote', search: 'search', ask: 'ask', social: 'social', stock: 'stock', review: 'stockReview', labour: 'labour', standards: 'standards', kb: 'kb',
+  kiosk: 'kiosk', guide: 'guide', suppliers: 'suppliers', tasks: 'tasks', bundlebuilder: 'bundleBuilder', users: 'manageUsers', reports: ['reports', 'reportsOwn'] };
+function hubTileOk(id) { if (!hubOn()) return true; const k = HUB_TILE_KEY[id]; if (!k) return true; return (Array.isArray(k) ? k : [k]).some(x => CURRENT_USER.access && CURRENT_USER.access[x]); }
+const HUB_ROLE = { owner: 'Owner', admin: 'Admin', tech: 'Staff', office: 'Staff (office)' };
+let hubHome = null, hubAlertsNow = { alerts: [], unread: 0 };
+function hubInit() {
+  if (!hubOn()) return;
+  accApply();
+  hubHomeLoad(); hubAlertsLoad();
+}
+const hubHomeKey = () => 'ipd_hub_home_' + (CURRENT_USER ? CURRENT_USER.id : '');
+async function hubHomeLoad() {
+  if (!hubOn()) { hubHome = null; return; }
+  try { hubHome = await authFetch('/hub/home'); try { localStorage.setItem(hubHomeKey(), JSON.stringify(hubHome)); } catch (e) {} }
+  catch (e) { try { hubHome = JSON.parse(localStorage.getItem(hubHomeKey()) || 'null'); } catch (e2) {} }
+  if (typeof renderHome === 'function') renderHome();
+}
+async function hubAlertsLoad() { if (!hubOn()) return; try { hubAlertsNow = await authFetch('/hub/alerts'); } catch (e) {} if (typeof renderHome === 'function') renderHome(); }
+// the person's Home buttons: their own choice, else the role's default (from the server), else today's five
+function homeTiles() {
+  const base = hubOn() && hubHome && Array.isArray(hubHome.tiles) ? hubHome.tiles : HOME5;
+  return base.filter(id => HOME_ACTIONS.some(a => a.id === id && homeAllowed(a)));
+}
+// ── the sheet (a full-screen panel used by the profile and the Home editor) ──
+function hubSheet(html) {
+  let s = document.getElementById('hub-sheet');
+  if (!s) { s = document.createElement('div'); s.id = 'hub-sheet'; s.className = 'hub-sheet'; s.setAttribute('role', 'dialog'); s.setAttribute('aria-modal', 'true'); document.body.appendChild(s); }
+  s.innerHTML = '<div class="hub-sheet-in">' + html + '</div>'; s.hidden = false; s.scrollTop = 0; document.body.classList.add('hub-sheet-open');
+  return s;
+}
+function hubSheetClose() { const s = document.getElementById('hub-sheet'); if (s) { s.hidden = true; s.innerHTML = ''; } document.body.classList.remove('hub-sheet-open'); }
+
+// ── Home page editor (everyone) and the default for each role (owners) ──
+function hubTileRow(a, on, i, n) {
+  return '<div class="hub-tile-row' + (on ? ' on' : '') + '" data-tile="' + a.id + '"><label><input type="checkbox" data-tick' + (on ? ' checked' : '') + '><span class="hub-ti">' + (a.img ? '<img src="' + a.img + '" alt="">' : a.icon) + '</span><span>' + escHtml(a.label) + '</span></label>'
+    + (on ? '<span class="hub-arrows"><button type="button" data-up aria-label="Move ' + escHtml(a.label) + ' up"' + (i === 0 ? ' disabled' : '') + '>▲</button><button type="button" data-down aria-label="Move ' + escHtml(a.label) + ' down"' + (i === n - 1 ? ' disabled' : '') + '>▼</button></span>' : '') + '</div>';
+}
+function hubHomeEditor(opts) {
+  // opts: { title, tiles (chosen, in order), offer (ids that may be ticked), onSave(tiles), onReset(), note }
+  let chosen = opts.tiles.filter(id => opts.offer.includes(id));
+  const act = id => HOME_ACTIONS.find(a => a.id === id);
+  const draw = () => {
+    const rest = opts.offer.filter(id => !chosen.includes(id) && act(id));
+    hubSheet('<div class="hub-sh-head"><button class="k-btn ghost" data-close>✕ Close</button><b>' + escHtml(opts.title) + '</b></div>'
+      + '<div class="hub-note">' + escHtml(opts.note) + '</div>'
+      + '<div class="k-sub">On the Home page, in this order (▲ ▼ to move, or drag)</div><div class="hub-tiles" id="hub-chosen">' + (chosen.length ? chosen.map((id, i) => hubTileRow(act(id), true, i, chosen.length)).join('') : '<div class="k-empty">Nothing ticked yet. Tick at least one below.</div>') + '</div>'
+      + '<div class="k-sub">Not on the Home page (still in the ☰ menu)</div><div class="hub-tiles">' + (rest.length ? rest.map(id => hubTileRow(act(id), false)).join('') : '<div class="k-empty">Everything is on.</div>') + '</div>'
+      + '<div class="hub-sh-btns"><button class="k-btn big" data-save' + (chosen.length ? '' : ' disabled') + '>Save my Home page</button><button class="k-btn ghost" data-reset>Reset to the default</button></div>'
+      + '<div class="k-msg" id="hub-home-msg"></div>');
+    const s = document.getElementById('hub-sheet');
+    s.onclick = async e => {
+      const t = e.target;
+      if (t.closest('[data-close]')) return hubSheetClose();
+      const row = t.closest('[data-tile]'), id = row && row.dataset.tile;
+      if (t.closest('[data-up]')) { const i = chosen.indexOf(id); if (i > 0) { chosen.splice(i, 1); chosen.splice(i - 1, 0, id); draw(); } return; }
+      if (t.closest('[data-down]')) { const i = chosen.indexOf(id); if (i >= 0 && i < chosen.length - 1) { chosen.splice(i, 1); chosen.splice(i + 1, 0, id); draw(); } return; }
+      if (t.matches('[data-tick]')) { chosen = t.checked ? chosen.concat(id) : chosen.filter(x => x !== id); draw(); return; }
+      if (t.closest('[data-save]')) { t.disabled = true; try { await opts.onSave(chosen); hubSheetClose(); showToast('Home page saved'); } catch (err) { document.getElementById('hub-home-msg').textContent = err.message; t.disabled = false; } return; }
+      if (t.closest('[data-reset]')) { try { await opts.onReset(); hubSheetClose(); showToast('Back to the default'); } catch (err) { document.getElementById('hub-home-msg').textContent = err.message; } }
+    };
+    // drag to reorder (finger or mouse): hold a ticked row and move it up or down
+    const list = document.getElementById('hub-chosen');
+    list.querySelectorAll('.hub-tile-row.on').forEach(r => {
+      r.addEventListener('pointerdown', e => {
+        if (e.target.closest('button,input')) return;
+        const id = r.dataset.tile, y0 = e.clientY, h = r.getBoundingClientRect().height || 52; let moved = 0;
+        r.setPointerCapture(e.pointerId); r.classList.add('drag');
+        const mv = ev => { r.style.transform = 'translateY(' + (ev.clientY - y0) + 'px)'; moved = Math.round((ev.clientY - y0) / h); };
+        const up = () => { r.removeEventListener('pointermove', mv); r.classList.remove('drag'); r.style.transform = '';
+          if (moved) { const i = chosen.indexOf(id), j = Math.max(0, Math.min(chosen.length - 1, i + moved)); chosen.splice(i, 1); chosen.splice(j, 0, id); draw(); } };
+        r.addEventListener('pointermove', mv); r.addEventListener('pointerup', up, { once: true }); r.addEventListener('pointercancel', up, { once: true });
+      });
+    });
+  };
+  draw();
+}
+function hubEditMyHome() {
+  if (!hubOn()) return;
+  const offer = HOME_ACTIONS.filter(homeAllowed).map(a => a.id);
+  hubHomeEditor({ title: 'Edit my Home page', tiles: homeTiles(), offer,
+    note: 'Tick what you want on your Home page and put it in your order. Only what your access allows is offered. It follows you on your phone and iPad.',
+    onSave: async tiles => { const j = await authFetch('/hub/home', { method: 'POST', body: JSON.stringify({ tiles }) }); hubHome = { ...(hubHome || {}), tiles: j.tiles, custom: true }; try { localStorage.setItem(hubHomeKey(), JSON.stringify(hubHome)); } catch (e) {} renderHome(); },
+    onReset: async () => { const j = await authFetch('/hub/home', { method: 'POST', body: JSON.stringify({ reset: true }) }); hubHome = { ...(hubHome || {}), tiles: j.tiles, custom: false }; try { localStorage.setItem(hubHomeKey(), JSON.stringify(hubHome)); } catch (e) {} renderHome(); } });
+}
+async function hubRoleDefaults() {
+  let d; try { d = await authFetch('/hub/home-defaults'); } catch (e) { return showToast(e.message); }
+  const pick = role => hubHomeEditor({ title: 'Default Home page: ' + (HUB_ROLE[role] || role), tiles: d.defaults[role] || [], offer: d.tiles.filter(id => HOME_ACTIONS.some(a => a.id === id)),
+    note: 'What a new ' + (HUB_ROLE[role] || role) + ' sees on their Home page (until they change their own). Tiles they have no access to are left off for them automatically.',
+    onSave: async tiles => { await authFetch('/hub/home-defaults', { method: 'POST', body: JSON.stringify({ role, tiles }) }); },
+    onReset: async () => { await authFetch('/hub/home-defaults', { method: 'POST', body: JSON.stringify({ role, reset: true }) }); } });
+  hubSheet('<div class="hub-sh-head"><button class="k-btn ghost" data-close>✕ Close</button><b>Default Home page for each role</b></div><div class="hub-note">Pick a role. Each person can still change their own.</div>'
+    + ['owner', 'admin', 'tech', 'office'].map(r => '<button class="k-btn hub-wide" data-role="' + r + '">' + HUB_ROLE[r] + '<small>' + (d.defaults[r] || []).map(id => (HOME_ACTIONS.find(a => a.id === id) || {}).label).filter(Boolean).join(', ') + '</small></button>').join(''));
+  document.getElementById('hub-sheet').onclick = e => { if (e.target.closest('[data-close]')) return hubSheetClose(); const b = e.target.closest('[data-role]'); if (b) pick(b.dataset.role); };
+}
+
+// ── People (owners, and admins ticked "Manage people") ──
+let hubPeopleNow = null;
+const hubDay = t => (t ? new Date(t).toLocaleDateString('en-AU', { day: 'numeric', month: 'short', year: 'numeric' }) : '');
+function hubStatus(p) { return p.status === 'removed' ? ['off', 'Switched off'] : p.status === 'invited' ? ['inv', 'Invited'] : ['act', 'Active']; }
+function hubInviteLine(p) {
+  const i = p.invite; if (p.status !== 'invited') return '';
+  if (!i) return 'No invite yet';
+  if (i.expired) return 'Invite expired ' + hubDay(i.expiresAt);
+  return (i.held ? 'Invite ready, not emailed yet' : 'Invite emailed ' + hubDay(i.sentAt)) + ' · expires ' + hubDay(i.expiresAt);
+}
+async function hubPeople() {
+  const el = document.getElementById('k-people-list'); if (!el) return;
+  el.innerHTML = '<div class="k-empty">Loading…</div>';
+  try { hubPeopleNow = await authFetch('/hub/people'); } catch (e) { el.innerHTML = '<div class="k-empty">' + escHtml(e.message) + '</div>'; return; }
+  const P = hubPeopleNow.people, order = { invited: 0, active: 1, removed: 2 };
+  el.innerHTML = (hubPeopleNow.inviteEmails ? '' : '<div class="hub-note">Invite emails are on hold: "Send invite" gets the join link and email ready, and nothing is emailed until Matt switches invite emails on.</div>')
+    + P.slice().sort((a, b) => order[a.status] - order[b.status] || a.name.localeCompare(b.name)).map(p => { const [c, t] = hubStatus(p);
+      return '<button class="k-card hub-person" data-person="' + p.id + '"><span class="k-row"><b>' + escHtml(p.name) + '</b><span class="hub-pill ' + c + '">' + t + '</span></span>'
+        + '<span class="k-line">' + escHtml(HUB_ROLE[p.role] || p.role) + (p.title ? ' · ' + escHtml(p.title) : '') + (p.canManageUsers ? ' · main account' : '') + '</span>'
+        + (hubInviteLine(p) ? '<span class="k-line">' + escHtml(hubInviteLine(p)) + '</span>' : '') + '</button>'; }).join('');
+}
+async function hubAddPerson() {
+  const v = id => document.getElementById(id).value.trim(), msg = document.getElementById('hub-add-msg');
+  const body = { name: v('hub-add-name'), login: v('hub-add-email'), role: document.getElementById('hub-add-role').value };
+  msg.textContent = '';
+  try {
+    const j = await authFetch('/admin/users', { method: 'POST', body: JSON.stringify(body) });
+    ['hub-add-name', 'hub-add-email'].forEach(id => (document.getElementById(id).value = ''));
+    msg.textContent = 'Added ' + j.user.name + ' (invited). Open them below and tap Send invite.';
+    hubPeople();
+  } catch (e) { msg.textContent = e.message; }
+}
+async function hubProfile(id) {
+  if (!hubPeopleNow) await hubPeople();
+  let all; try { all = await authFetch('/admin/users'); } catch (e) { return showToast(e.message); }
+  const p = all.users.find(x => x.id === id), meta = (hubPeopleNow.people.find(x => x.id === id) || {});
+  if (!p) return;
+  const [c, t] = hubStatus(p), self = p.id === CURRENT_USER.id, fixed = p.role === 'owner' || p.canManageUsers;
+  const groups = []; for (const a of all.access) { const g = a.group || 'Access'; let G = groups.find(x => x.g === g); if (!G) groups.push(G = { g, items: [] }); G.items.push(a); }
+  const set = p.accessSet || {}, def = (all.roleDefaults || {})[p.role] || {};
+  const ch = p.accessChanged;
+  const ticks = groups.map(G => '<div class="hub-grp"><div class="k-sub">' + escHtml(G.g) + '</div>' + G.items.map(a => {
+    const on = !!p.access[a.key], own = typeof set[a.key] === 'boolean';
+    return '<label class="hub-acc"><input type="checkbox" data-acc="' + a.key + '"' + (on ? ' checked' : '') + (fixed || self ? ' disabled' : '') + '><span>' + escHtml(a.label) + (own && on !== !!def[a.key] ? ' <small class="hub-own">changed for ' + escHtml(p.name.split(' ')[0]) + '</small>' : '') + '</span></label>';
+  }).join('') + '</div>').join('');
+  hubSheet('<div class="hub-sh-head"><button class="k-btn ghost" data-close>✕ Close</button><b>' + escHtml(p.name) + '</b><span class="hub-pill ' + c + '">' + t + '</span></div>'
+    + '<div class="k-card"><div class="k-line">Email (only owners and managers see this): ' + escHtml(p.login) + '</div><div class="k-line">Added ' + hubDay(p.createdAt) + (p.removedAt ? ' · switched off ' + hubDay(p.removedAt) : '') + '</div>'
+    + (hubInviteLine(meta) ? '<div class="k-line">' + escHtml(hubInviteLine(meta)) + '</div>' : '')
+    + (self || p.canManageUsers ? '' : '<label class="k-label">Role<select class="k-input" id="hub-role">' + ['owner', 'admin', 'tech', 'office'].map(r => '<option value="' + r + '"' + (r === p.role ? ' selected' : '') + '>' + HUB_ROLE[r] + '</option>').join('') + '</select></label>')
+    + '<div class="hub-sh-btns">'
+    + (p.status === 'invited' ? '<button class="k-btn big" data-invite>' + (meta.invite ? 'Resend invite' : 'Send invite') + '</button>' : '')
+    + (!self && !p.canManageUsers ? (p.status === 'removed' ? '<button class="k-btn ghost" data-restore>Switch back on</button>' + (/removed\.invalid$/.test(p.login) ? '' : '<button class="k-btn ghost" data-forget>Clear their personal email (they have left)</button>') : '<button class="k-btn danger" data-disable>Disable this person</button>') : '')
+    + '</div><div class="k-msg" id="hub-p-msg"></div><div id="hub-invite-out"></div></div>'
+    + '<div class="k-card"><div class="k-row"><b>What ' + escHtml(p.name.split(' ')[0]) + ' can see and do</b></div>'
+    + (fixed ? '<div class="hub-note">' + (p.canManageUsers ? 'The main account always has everything.' : 'Owners always have everything.') + '</div>' : self ? '<div class="hub-note">You cannot change your own access.</div>' : '<div class="hub-note">Ticks take effect straight away and the server checks them.</div>')
+    + '<div class="hub-note">' + (ch ? 'Last changed by ' + escHtml(ch.byName || 'an owner') + ', ' + new Date(ch.at).toLocaleString('en-AU', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' }) + (ch.reset ? ' (reset to the role defaults)' : '') : 'Never changed: the ' + escHtml(HUB_ROLE[p.role] || p.role) + ' defaults.') + '</div>'
+    + ticks + (fixed || self ? '' : '<button class="k-btn ghost" data-resetacc>Reset to role defaults</button>') + '</div>'
+    + '<div class="k-card"><div class="k-row"><b>History</b></div><div id="hub-p-audit" class="k-line">Loading…</div></div>');
+  const msg = () => document.getElementById('hub-p-msg');
+  const s = document.getElementById('hub-sheet');
+  authFetch('/hub/audit?person=' + encodeURIComponent(id)).then(j => { const el = document.getElementById('hub-p-audit'); if (el) el.innerHTML = j.audit.length ? j.audit.slice(0, 20).map(a => '<div>' + hubDay(a.at) + ' · ' + escHtml(a.action) + (a.by ? ' (by ' + escHtml(a.by) + ')' : '') + '</div>').join('') : 'Nothing yet.'; }).catch(() => {});
+  const roleSel = document.getElementById('hub-role');
+  if (roleSel) roleSel.onchange = async () => { try { await authFetch('/admin/users/' + id + '/role', { method: 'POST', body: JSON.stringify({ role: roleSel.value }) }); showToast('Role changed'); hubPeople(); hubProfile(id); } catch (e) { msg().textContent = e.message; roleSel.value = p.role; } };
+  s.onchange = async e => {
+    const cb = e.target.closest('[data-acc]'); if (!cb) return;
+    try { await authFetch('/admin/users/' + id + '/access', { method: 'POST', body: JSON.stringify({ access: { [cb.dataset.acc]: cb.checked } }) }); showToast('Saved: ' + (cb.checked ? 'ticked' : 'unticked')); hubProfile(id); }
+    catch (err) { cb.checked = !cb.checked; msg().textContent = err.message; }
+  };
+  s.onclick = async e => {
+    const t = e.target;
+    if (t.closest('[data-close]')) { hubSheetClose(); hubPeople(); return; }
+    if (t.closest('[data-resetacc]')) { if (!confirm('Put ' + p.name + "'s ticks back to the " + (HUB_ROLE[p.role] || p.role) + ' defaults?')) return;
+      try { await authFetch('/admin/users/' + id + '/access', { method: 'POST', body: JSON.stringify({ reset: true, access: Object.fromEntries(all.access.map(a => [a.key, null])) }) }); showToast('Back to the role defaults'); hubProfile(id); } catch (err) { msg().textContent = err.message; } return; }
+    if (t.closest('[data-invite]')) {
+      try { const j = await authFetch('/hub/people/' + id + '/invite', { method: 'POST', body: '{}' });
+        document.getElementById('hub-invite-out').innerHTML = j.held
+          ? '<div class="hub-note">Not emailed (invite emails are on hold until Matt says). The link works once and expires ' + hubDay(j.expiresAt) + '.</div><div class="hub-link">' + escHtml(j.link) + '</div><button class="k-btn ghost" data-copylink="' + escHtml(j.link) + '">Copy the join link</button><details class="hub-mail"><summary>The email that will go</summary><b>' + escHtml(j.email.subject) + '</b><pre>' + escHtml(j.email.body) + '</pre></details>'
+          : '<div class="hub-note">Invite emailed from info@innovationplumbing.com.au. It works once and expires ' + hubDay(j.expiresAt) + '.</div>';
+        hubPeople(); } catch (err) { msg().textContent = err.message; } return; }
+    const cl = t.closest('[data-copylink]'); if (cl) { try { await navigator.clipboard.writeText(cl.dataset.copylink); showToast('Join link copied'); } catch (err) { showToast('Copy did not work: hold the link to copy it'); } return; }
+    if (t.closest('[data-disable]')) { if (!confirm('Disable ' + p.name + '? They are logged out at once. Nothing they made is deleted, and you can switch them back on.')) return;
+      try { await authFetch('/admin/users/' + id + '/remove', { method: 'POST', body: '{}' }); showToast(p.name + ' switched off'); hubPeople(); hubProfile(id); } catch (err) { msg().textContent = err.message; } return; }
+    if (t.closest('[data-restore]')) { try { await authFetch('/admin/users/' + id + '/restore', { method: 'POST', body: '{}' }); showToast(p.name + ' switched back on'); hubPeople(); hubProfile(id); } catch (err) { msg().textContent = err.message; } return; }
+    if (t.closest('[data-forget]')) { if (!confirm("Clear " + p.name + "'s personal email? Use this when they have left. Their name and their quotes stay.")) return;
+      try { await authFetch('/hub/people/' + id + '/forget-email', { method: 'POST', body: '{}' }); showToast('Personal email cleared'); hubPeople(); hubProfile(id); } catch (err) { msg().textContent = err.message; } }
+  };
+}
+
+// ── Quote results: your won / lost notes, and the reports (if ticked) ──
+let hubRep = { period: 'month', from: '', to: '', who: '' };
+const hubMoney = v => (v == null ? '—' : '$' + Math.round(Number(v)).toLocaleString('en-AU'));
+const HUB_OUT = { won: ['won', 'Won'], lost: ['lost', 'Lost'], open: ['open', 'Open'] };
+async function hubResults() {
+  const el = document.getElementById('k-results-body'); if (!el) return;
+  await hubAlertsLoad();
+  const al = hubAlertsNow.alerts || [];
+  const canRep = hubAcc('reports') || hubAcc('reportsOwn') || (CURRENT_USER && CURRENT_USER.role === 'owner');
+  el.innerHTML = '<div class="k-card"><div class="k-row"><b>Your quote results</b>' + (hubAlertsNow.unread ? '<span class="hub-pill inv">' + hubAlertsNow.unread + ' new</span>' : '') + '</div>'
+    + (al.length ? al.slice(0, 15).map(a => '<div class="hub-alert' + (a.read ? '' : ' unread') + '"><b>' + escHtml(a.title) + '</b><div class="k-line">' + escHtml(a.body).replace(/\n/g, '<br>') + '</div><div class="k-line">' + new Date(a.at).toLocaleString('en-AU', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' }) + '</div></div>').join('')
+      : '<div class="k-empty">Nothing yet. When a client accepts or declines one of your quotes, or the job is won or lost in ServiceM8, it shows here and you get an email.</div>') + '</div>'
+    + (canRep ? '<div id="hub-report"></div>' : '');
+  if (hubAlertsNow.unread) authFetch('/hub/alerts/read', { method: 'POST', body: '{}' }).then(() => { hubAlertsNow.unread = 0; renderHome(); }).catch(() => {});
+  if (canRep) hubReport();
+}
+function hubQs() { const q = new URLSearchParams({ period: hubRep.period }); if (hubRep.period === 'custom') { q.set('from', hubRep.from); q.set('to', hubRep.to); } if (hubRep.who) q.set('who', hubRep.who); return q.toString(); }
+function hubChart(series) {
+  if (!series.length) return '';
+  const W = 320, H = 140, pad = 22, n = series.length, max = Math.max(1, ...series.map(s => s.valueQuoted)), bw = Math.max(6, (W - pad) / n / 2.4);
+  const bars = series.map((s, i) => { const x = pad + i * (W - pad) / n + 2, hq = (H - 30) * s.valueQuoted / max, hw = (H - 30) * s.valueWon / max;
+    return '<rect x="' + x + '" y="' + (H - 18 - hq) + '" width="' + bw + '" height="' + hq + '" class="hub-bq"><title>Quoted ' + hubMoney(s.valueQuoted) + '</title></rect>'
+      + '<rect x="' + (x + bw + 1) + '" y="' + (H - 18 - hw) + '" width="' + bw + '" height="' + hw + '" class="hub-bw"><title>Won ' + hubMoney(s.valueWon) + '</title></rect>'
+      + (n <= 14 ? '<text x="' + (x + bw) + '" y="' + (H - 4) + '" text-anchor="middle">' + escHtml(s.from.slice(5)) + '</text>' : ''); }).join('');
+  return '<svg class="hub-chart" viewBox="0 0 ' + W + ' ' + H + '" role="img" aria-label="Dollars quoted and won over time">' + bars + '<text x="2" y="12">' + hubMoney(max) + '</text></svg>'
+    + '<div class="hub-legend"><span class="hub-kq"></span> Quoted <span class="hub-kw"></span> Won</div>';
+}
+async function hubReport() {
+  const el = document.getElementById('hub-report'); if (!el) return;
+  el.innerHTML = '<div class="k-empty">Loading the report…</div>';
+  let r; try { r = await authFetch('/hub/reports?' + hubQs()); } catch (e) { el.innerHTML = '<div class="k-empty">' + escHtml(e.message) + '</div>'; return; }
+  const T = r.total, P = ['week', 'month', 'quarter', 'fy', 'all', 'custom'], PL = { week: 'This week', month: 'This month', quarter: 'This quarter', fy: 'Financial year', all: 'All', custom: 'Custom' };
+  const canMark = !r.own, who = hubRep.who && r.people.find(p => p.id === hubRep.who);
+  const card = (l, v) => '<div class="hub-stat"><b>' + v + '</b><span>' + l + '</span></div>';
+  el.innerHTML = '<div class="k-card"><div class="k-row"><b>' + (r.own ? 'Your quote numbers' : 'Quote reports') + '</b><button class="k-btn ghost" data-csv>⬇ CSV</button></div>'
+    + '<div class="hub-chips">' + P.map(p => '<button class="hub-chip' + (hubRep.period === p ? ' on' : '') + '" data-period="' + p + '">' + PL[p] + '</button>').join('') + '</div>'
+    + (hubRep.period === 'custom' ? '<div class="k-two"><input class="k-input" type="date" id="hub-from" value="' + escHtml(hubRep.from) + '"><input class="k-input" type="date" id="hub-to" value="' + escHtml(hubRep.to) + '"></div><button class="k-btn ghost" data-custom>Show</button>' : '')
+    + '<div class="k-line">' + escHtml(r.period.label) + (who ? ' · ' + escHtml(who.name) + ' <button class="k-btn ghost hub-mini" data-who="">Everyone</button>' : '') + '</div>'
+    + '<div class="hub-stats">' + card('Quotes sent', T.sent) + card('Won', T.won) + card('Lost', T.lost) + card('Open', T.open) + card('Win rate', T.winRate == null ? '—' : T.winRate + '%')
+    + card('Quoted', hubMoney(T.valueQuoted)) + card('Won $', hubMoney(T.valueWon)) + card('Lost $', hubMoney(T.valueLost)) + card('Open $', hubMoney(T.valueOpen)) + card('Average quote', hubMoney(T.avgQuote)) + card('Average GP', T.avgGp == null ? '—' : T.avgGp + '%') + '</div>'
+    + '<div class="hub-note">Win rate = won out of the quotes with a result (won + lost). One job counts once, however many times it was revised. Results come from ServiceM8 first (Work Order or Completed = won, Unsuccessful = lost), then the client accepting or saying no thanks online.</div>'
+    + hubChart(r.series)
+    + (!r.own && r.people.length ? '<div class="k-sub">By person (tap to see their quotes)</div><div class="hub-table-wrap"><table class="hub-table"><thead><tr><th>Person</th><th>Sent</th><th>Won</th><th>Lost</th><th>Open</th><th>Win %</th><th>Quoted</th><th>Won $</th><th>Avg GP</th></tr></thead><tbody>'
+      + r.people.map(p => '<tr data-who="' + p.id + '"' + (p.id === hubRep.who ? ' class="on"' : '') + '><td>' + escHtml(p.name) + '</td><td>' + p.sent + '</td><td>' + p.won + '</td><td>' + p.lost + '</td><td>' + p.open + '</td><td>' + (p.winRate == null ? '—' : p.winRate + '%') + '</td><td>' + hubMoney(p.valueQuoted) + '</td><td>' + hubMoney(p.valueWon) + '</td><td>' + (p.avgGp == null ? '—' : p.avgGp + '%') + '</td></tr>').join('') + '</tbody></table></div>' : '')
+    + '<div class="k-sub">' + (who || r.own ? 'Quotes' : 'All quotes') + ' (' + r.quotes.length + ')</div>'
+    + (r.quotes.length ? r.quotes.map(q => { const [c, t] = HUB_OUT[q.outcome];
+      return '<details class="hub-q"><summary><span class="k-row"><b>#' + escHtml(q.jobNumber) + (q.client ? ' · ' + escHtml(q.client) : '') + '</b><span class="hub-pill ' + c + '">' + t + '</span></span><span class="k-line">' + hubMoney(q.outcome === 'won' ? q.wonValue : q.value) + (q.gp && q.gp.pct != null ? ' · GP ' + q.gp.pct + '%' : '') + ' · ' + escHtml(q.byName) + ' · ' + hubDay(q.firstSentAt) + (q.versions > 1 ? ' · ' + q.versions + ' versions' : '') + '</span></summary>'
+        + (q.source ? '<div class="k-line">Result from: ' + escHtml(q.source) + (q.resultAt ? ', ' + hubDay(q.resultAt) : '') + '</div>' : '')
+        + (q.reason ? '<div class="k-line">Lost reason: ' + escHtml(q.reason) + (q.reasonBy ? ' (' + escHtml(q.reasonBy) + ')' : '') + '</div>' : '')
+        + '<div class="k-line">History: ' + q.history.map(h => hubDay(h.at) + ' ' + (h.kind === 'link' ? 'client link' : 'ServiceM8') + ' ' + hubMoney(h.totalInc) + (h.gpPct != null ? ' (GP ' + h.gpPct + '%)' : '') + (h.accepted ? ', accepted' : '') + (h.declined ? ', declined' : '')).join('; ') + '</div>'
+        + (q.outcome === 'lost' ? '<label class="k-label">Why was it lost?<select class="k-input" data-reason="' + escHtml(q.jobNumber) + '"><option value="">Choose…</option>' + r.reasons.map(x => '<option' + (x === q.reason ? ' selected' : '') + '>' + escHtml(x) + '</option>').join('') + '</select></label>' : '')
+        + (canMark ? '<label class="k-label">Mark the result by hand (ServiceM8 still wins)<select class="k-input" data-mark="' + escHtml(q.jobNumber) + '">' + ['open', 'won', 'lost'].map(o => '<option value="' + o + '"' + (o === q.outcome ? ' selected' : '') + '>' + HUB_OUT[o][1] + '</option>').join('') + '</select></label>' : '') + '</details>'; }).join('')
+      : '<div class="k-empty">No quotes sent in this period.</div>') + '</div>';
+  el.onclick = async e => {
+    const t = e.target, pb = t.closest('[data-period]'); if (pb) { hubRep.period = pb.dataset.period; if (hubRep.period === 'custom' && !hubRep.from) { const d = new Date(); hubRep.to = d.toISOString().slice(0, 10); hubRep.from = new Date(d - 30 * 864e5).toISOString().slice(0, 10); } return hubReport(); }
+    if (t.closest('[data-custom]')) { hubRep.from = document.getElementById('hub-from').value; hubRep.to = document.getElementById('hub-to').value; return hubReport(); }
+    const w = t.closest('[data-who]'); if (w) { hubRep.who = w.dataset.who === hubRep.who ? '' : w.dataset.who; return hubReport(); }
+    if (t.closest('[data-csv]')) {
+      try { const res = await fetch(PROXY + '/hub/reports.csv?' + hubQs(), { headers: authHeaders() }); if (!res.ok) throw new Error('HTTP ' + res.status);
+        const blob = await res.blob(), name = (/filename="([^"]+)"/.exec(res.headers.get('Content-Disposition') || '') || [])[1] || 'ipd-quotes.csv';
+        const file = new File([blob], name, { type: 'text/csv' });
+        if (navigator.canShare && navigator.canShare({ files: [file] })) { await navigator.share({ files: [file], title: name }); return; }
+        const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name; document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 2000);
+      } catch (err) { if (err && err.name !== 'AbortError') showToast('CSV not ready: ' + err.message); } }
+  };
+  el.onchange = async e => {
+    const rs = e.target.closest('[data-reason]'), mk = e.target.closest('[data-mark]');
+    try {
+      if (rs) { await authFetch('/hub/quotes/' + encodeURIComponent(rs.dataset.reason) + '/reason', { method: 'POST', body: JSON.stringify({ reason: rs.value }) }); showToast('Reason saved'); }
+      if (mk) { const j = await authFetch('/hub/quotes/' + encodeURIComponent(mk.dataset.mark) + '/outcome', { method: 'POST', body: JSON.stringify({ outcome: mk.value }) }); showToast('Result: ' + j.outcome + (j.source ? ' (' + j.source + ')' : '')); hubReport(); }
+    } catch (err) { showToast(err.message); }
+  };
+}
+
+// ── joining from an invite link (?invite=…): the person sets up their own login ──
+async function hubJoin(tok) {
+  document.getElementById('login-overlay').hidden = false;
+  const box = document.getElementById('login-join'), s1 = document.getElementById('login-step1'), s2 = document.getElementById('login-step2');
+  s1.hidden = true; s2.hidden = true; box.hidden = false;
+  const done = () => { try { const u = new URL(location.href); u.searchParams.delete('invite'); history.replaceState(null, '', u.pathname + u.search + u.hash); } catch (e) {} };
+  const fallBack = m => { box.innerHTML = '<div class="login-msg">' + escHtml(m) + '</div>'; s1.hidden = false; done(); };
+  let chk; try { const r = await fetch(PROXY + '/auth/invite?t=' + encodeURIComponent(tok)); chk = await r.json(); if (!r.ok) throw new Error(chk.error || 'This invite link does not work'); } catch (e) { return fallBack(e.message); }
+  box.innerHTML = '<div class="pin-sub">Welcome, ' + escHtml(String(chk.name).split(' ')[0]) + '! Tap below to join the IPD App on this phone or iPad.</div><button class="login-btn" id="login-join-btn">Join the IPD App</button>'
+    + '<div class="login-msg" id="login-join-msg">Next time, log in with your email: we email you a 6-digit code.</div>';
+  document.getElementById('login-join-btn').onclick = async () => {
+    const b = document.getElementById('login-join-btn'); b.disabled = true;
+    try {
+      const r = await fetch(PROXY + '/auth/invite', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ t: tok, device: (navigator.platform || '') + ' ' + (navigator.userAgent.match(/iPhone|iPad|Android/) || [''])[0] }) });
+      const j = await r.json(); if (!r.ok) throw new Error(j.error || 'Could not join');
+      localStorage.setItem(AUTH_TOKEN_KEY, j.token); done(); box.hidden = true; setUser(j.user);
+      showToast('Welcome to the IPD App! Add it to your Home Screen: Share, then Add to Home Screen.');
+    } catch (e) { document.getElementById('login-join-msg').textContent = e.message; b.disabled = false; }
+  };
+}
+
 // ── STAFF KIOSK (time off, notices, calendar; owners: pending, notices, dates) ──
 let kTab = 'timeoff', kSummary = null, kCalMonth = null, kNoticeDates = [];
 const K_STATUS = { pending: 'Waiting', approved: 'Approved', declined: 'Declined', withdrawn: 'Withdrawn' };
@@ -6188,8 +6610,17 @@ async function kioskRefreshSummary() {
 function openKiosk(tab) { goScreen('kiosk'); setKTab(tab || kTab); }
 function setKTab(t) {
   if (t === 'owner' && !(kSummary && kSummary.isOwner)) t = 'timeoff';
+  const hubP = typeof hubOn === 'function' && hubOn() && canManage(), hubR = typeof hubOn === 'function' && hubOn();
+  if ((t === 'people' && !hubP) || (t === 'results' && !hubR)) t = 'timeoff';
+  if (hubR && !hubAcc('kiosk') && ['timeoff', 'notices', 'calendar', 'owner'].includes(t)) t = hubP ? 'people' : 'results';   // no Kiosk tick: only their results (and people, if they manage them)
   kTab = t;
-  document.querySelectorAll('#k-tabs [data-ktab]').forEach(b => { b.classList.toggle('on', b.dataset.ktab === t); if (b.dataset.ktab === 'owner') b.hidden = !(kSummary && kSummary.isOwner); });
+  document.querySelectorAll('#k-tabs [data-ktab]').forEach(b => { b.classList.toggle('on', b.dataset.ktab === t); if (b.dataset.ktab === 'owner') b.hidden = !(kSummary && kSummary.isOwner);
+    if (b.dataset.ktab === 'people') b.hidden = !hubP; if (b.dataset.ktab === 'results') b.hidden = !hubR;
+    if (hubR && !hubAcc('kiosk') && ['timeoff', 'notices', 'calendar', 'owner'].includes(b.dataset.ktab)) b.hidden = true; });
+  if (t === 'people') { hubPeople(); const ab = document.getElementById('hub-add-btn'); if (ab && !ab.dataset.on) { ab.dataset.on = '1'; ab.onclick = hubAddPerson; document.getElementById('hub-defaults-btn').onclick = hubRoleDefaults;
+    document.getElementById('k-people-list').onclick = e => { const b = e.target.closest('[data-person]'); if (b) hubProfile(b.dataset.person); };
+    const ro = document.querySelector('#hub-add-role option[value="owner"]'); if (ro) ro.hidden = !(CURRENT_USER && CURRENT_USER.canManageUsers); } }
+  if (t === 'results') hubResults();
   document.querySelectorAll('#screen-kiosk .k-panel').forEach(p => (p.hidden = p.id !== 'k-' + t));
   if (t === 'timeoff' || t === 'notices') kLoadMe();
   if (t === 'calendar') kLoadCalendar();
@@ -6743,7 +7174,7 @@ async function vrBeforeSend() {
   if (!vrOn()) return true;
   let info; try { info = await authFetch('/quote-versions/' + qdJob); } catch (e) { return true; }
   const s = info.lastSm8Send;
-  if (info.recentSm8Send && s) return confirm('Job ' + qdJob + ' was already sent to ServiceM8 from the app by ' + (s.byName || 'someone') + ' on ' + qdWhen(Date.parse(s.at)) + '.\n\nSending again ADDS these lines to the job again (it does not replace them). Send anyway?');
+  if (info.recentSm8Send && s) return confirm('Job ' + qdJob + ' was already sent to ServiceM8 from the app by ' + (s.byName || 'someone') + ' on ' + qdWhen(Date.parse(s.at)) + '.\n\n' + (cqFeat && cqFeat.acceptSync ? 'Sending again REPLACES the lines the app sent last time (they are kept but marked "REPLACED BY A NEWER QUOTE" with quantity 0, so nothing is doubled). Lines added in ServiceM8 by hand are not touched. Send the new version?' : 'Sending again ADDS these lines to the job again (it does not replace them). Send anyway?'));
   return true;
 }
 async function vrAfterSend(kind, linkId) {
@@ -7044,6 +7475,7 @@ document.addEventListener('click', e => {
   const b = e.target.closest && e.target.closest('.op-btn[data-opt]'); if (!b) return;
   e.stopPropagation();
   const k = b.dataset.opt, grp = /^S:/.test(k) ? quote.filter(i => 'S:' + i.sec === k) : quote.filter(i => String(i.id) === k), it = grp[0]; if (!it) return;
+  if (typeof scchOptTap === 'function' && scchOptTap(k, grp)) return;
   const st = !it.optional ? 1 : !it.defaultOn ? 2 : 0;   // Required → Optional (unticked) → Optional (ticked) → Required
   const put = v => grp.forEach(x => { if (v) { x.optional = true; x.defaultOn = v === 2; } else { delete x.optional; delete x.defaultOn; } });
   put(st);
@@ -7113,7 +7545,7 @@ document.addEventListener('input', e => {
 // ── REPORT A PROBLEM ─────────────────────────────────────────────────────────
 // Logged-in staff only. Their words plus what the app knows (screen, version, phone, recent errors and — if
 // ticked — the job number and quote lines). Saved on our server and emailed to Matt. Never to ServiceM8.
-const APP_VERSION = '2026-12-04j pilot';   // bump on every release: logged-in phones see the change and refresh (nvCheck)
+const APP_VERSION = '2026-12-05g pilot';   // bump on every release: logged-in phones see the change and refresh (nvCheck)
 const RP_ERRORS = [];
 window.addEventListener('error', e => { RP_ERRORS.push(new Date().toISOString().slice(11, 19) + ' ' + String(e.message || 'error').slice(0, 200) + (e.filename ? ' @' + String(e.filename).split('/').pop() + ':' + e.lineno : '')); if (RP_ERRORS.length > 20) RP_ERRORS.shift(); });
 window.addEventListener('unhandledrejection', e => { RP_ERRORS.push(new Date().toISOString().slice(11, 19) + ' ' + String((e.reason && e.reason.message) || e.reason || 'rejected').slice(0, 200)); if (RP_ERRORS.length > 20) RP_ERRORS.shift(); });
@@ -7358,7 +7790,7 @@ async function cqRefresh() {
   cqRender(); if (PILOT_UI && typeof renderQuote === 'function') renderQuote();
   if (PILOT_UI && typeof renderHome === 'function') renderHome();
   if (typeof bcRender === 'function') bcRender();
-  if (typeof qsBuild === 'function') qsBuild();
+  if (typeof qsBuild === 'function') { const op = document.querySelector('#qs-steps .qs-step.open'), keep = op ? +op.id.replace('qs-', '') : 0; qsBuild(); if (keep && typeof qsOpen === 'function' && document.getElementById('qs-' + keep)) qsOpen(keep, true); }   // the step open when the switches arrive stays open
   if (typeof scSync === 'function') scSync();
   if (typeof eqLoad === 'function') eqLoad();
   if (typeof tkStart === 'function') tkStart();
@@ -7433,7 +7865,7 @@ async function cqRender() {
   const st = r => r.status === 'uploaded' ? '<span class="cq-st ok">✓ Ready</span>' : r.status === 'refused' ? '<span class="cq-st bad">' + escHtml(r.error || 'Not accepted') + '</span>'
     : '<span class="cq-st wait">' + (navigator.onLine ? 'Uploading…' : 'Waiting for signal') + '</span>';
   const opts = r => '<option value="">Whole quote</option>' + lines.map(l => '<option value="' + escHtml(l.key) + '"' + (l.key === r.attach ? ' selected' : '') + '>Line: ' + escHtml(l.name.slice(0, 60)) + '</option>').join('');
-  const ph = phOn(), old = ph ? await phDiaryHtml(job, recs) : '';
+  const ph = phOn(), old = ph ? (await phDiaryHtml(job, recs)) + phSm8Html(job, recs) : '';
   if (seq !== cqRenderSeq) return;
   document.getElementById('cq-list').innerHTML = !job && !ph ? '<div class="qt-inv-hint">Enter the job number above to add photos.</div>' : (!recs.length && ph && !old ? '<div class="qt-inv-hint">No photos yet. Take or import one' + (job ? '' : ' (it waits on the phone until the job number is typed)') + '.</div>' : '') + recs.map((r, i) => '<div class="cq-item" data-cq="' + r.clientId + '">'
     + '<img src="' + r.thumb + '" alt="">'
@@ -7461,7 +7893,8 @@ async function cqFromJob() {
 
 // What Send to client sends, built in ONE place: the Preview (QUOTE_PREVIEW) shows exactly this, and saves nothing.
 // Answers null (after a message) when something must be fixed first.
-async function cqBody() {
+async function cqBody() { const b = await cqBody0(); return b && typeof scchBody === 'function' ? scchBody(b) : b; }
+async function cqBody0() {
   const job = cqJob();
   if (!/^\d{1,8}$/.test(job)) return showToast('Enter the job number first');
   if (!quote.length) return showToast('The quote has no lines yet');
@@ -7486,11 +7919,118 @@ async function cqBody() {
   return { job, client, body: { jobNumber: job, invoiceDescription, images, ...(summary ? { summary } : {}), ...(ladder ? { ladder } : {}), ...(client ? { client } : {}), ...(stages ? { stages } : {}), ...(swOn() ? { swms: swSummary() } : {}), ...(bdOn() ? { view: bdFull() ? 'full' : 'summary' } : {}),
       lines: clientViewRows().map(r => !r.item ? { name: r.name, ...(bpProducts(r.items).length ? { products: bpProducts(r.items) } : {}), ...(r.summary ? { summary: true } : {}), ...(r.desc ? { desc: r.desc } : {}), qty: 1, priceInc: r.priceInc, ...(cqFeat.options && r.optional ? { optional: true, defaultOn: !!r.defaultOn } : {}), ...(r.breakdown ? { breakdown: r.breakdown } : {}) } : (i => ({ name: (cqFeat.bundleLinks && i.type === 'bundle' && bundleCosts && bundleCosts[i.id] && bundleCosts[i.id].desc) || i.name, qty: Number(i.qty), priceInc: r.priceInc, ...(cqFeat.bundleOptions && i.id === 'discount' && quoteDiscountPct > 0 ? { discountPct: quoteDiscountPct } : {}), ...(cqFeat.options && i.optional ? { optional: true, defaultOn: !!i.defaultOn } : {}), ...(bpProducts([i]).length ? { products: bpProducts([i]) } : {}), ...(cqFeat.productLinks && (i.links || []).filter(k => !(k.auto && bpProducts([i]).length)).length ? { links: i.links.filter(k => !(k.auto && bpProducts([i]).length)).map(k => k.source === 'kc' ? { id: k.id } : { url: k.url, title: k.title, type: k.type }) } : {}) }))(r.item)) } };
 }
+// ── EMAIL THE QUOTE (QUOTE_EMAIL, logged in) ────────────────────────────────────────────────────────────────
+// After the client's link is made: an email ready to go. To: the job's main contact from ServiceM8 (ticked), any other
+// contacts with an email (tick to add), and a box to add or change addresses; a subject; a short friendly message with
+// the link, signed with the company name and phone. Staff can change all of it, then the SERVER sends it from
+// info@innovationplumbing.com.au (From and reply-to): never from the person's own email (Matt, 5 Dec).
+const QE_CO = { name: 'Innovation Plumbing + Design', phone: '07 3073 2666' };
+// ── NOTIFICATIONS ON THIS iPHONE / iPAD (QUOTE_PUSH, logged in; Matt 5 Dec) ─────────────────────────────────
+// A notification across the screen when a client accepts or declines a quote (to whoever sent it, and the owners), plus
+// the email as now. Tapping it opens that quote. iPhone/iPad: iOS 16.4 or later, the app added to the Home Screen,
+// then "Turn on notifications" (iOS asks once). "Send me a test notification" checks it end to end.
+function npOn() { return !!(CURRENT_USER && typeof cqFeat !== 'undefined' && cqFeat && cqFeat.quotePush && cqFeat.pushKey); }
+function npState() {
+  const standalone = navigator.standalone === true || matchMedia('(display-mode: standalone)').matches, ios = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+  const can = 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window;
+  if (ios && !standalone) return 'homescreen';
+  if (!can) return 'cannot';
+  return Notification.permission === 'granted' ? 'on' : Notification.permission === 'denied' ? 'blocked' : 'off';
+}
+function npKey(b64) { const p = '='.repeat((4 - b64.length % 4) % 4), s = atob((b64 + p).replace(/-/g, '+').replace(/_/g, '/')); return Uint8Array.from([...s].map(c => c.charCodeAt(0))); }
+async function npSubscribe() {
+  const reg = await navigator.serviceWorker.register('sw.js'); await navigator.serviceWorker.ready;
+  const sub = (await reg.pushManager.getSubscription()) || await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: npKey(cqFeat.pushKey) });
+  await authFetch('/kiosk/push/subscribe', { method: 'POST', body: JSON.stringify({ subscription: sub.toJSON(), device: /iPad/.test(navigator.userAgent) ? 'iPad' : /iPhone/.test(navigator.userAgent) ? 'iPhone' : 'Computer' }) });
+}
+async function npTurnOn() {
+  try { const perm = await Notification.requestPermission(); if (perm === 'granted') { await npSubscribe(); showToast('Notifications are on for this device'); } }
+  catch (e) { showToast('Could not turn on notifications: ' + e.message); }
+  npRender();
+}
+async function npTest() {
+  const w = document.getElementById('np-msg'); if (w) w.textContent = 'Sending…';
+  try { if (npState() === 'on') await npSubscribe(); const j = await authFetch('/push/test', { method: 'POST', body: '{}' }); if (w) w.textContent = j.message || 'Sent.'; }
+  catch (e) { if (w) w.textContent = 'Not sent: ' + e.message; }
+}
+function npRender() {
+  const el = document.getElementById('np-card'); if (!el) return;
+  if (!npOn()) { el.hidden = true; el.innerHTML = ''; return; }
+  const st = npState(), ios = /iPad/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1) ? 'iPad' : /iPhone/.test(navigator.userAgent) ? 'iPhone' : 'device';
+  const line = {
+    homescreen: 'To get notifications on this ' + ios + ', add the app to your Home Screen first: in Safari tap <b>Share</b> → <b>Add to Home Screen</b>, open IPD from the new icon, then come back to Settings. (Needs iOS 16.4 or later.)',
+    cannot: 'This browser can\'t show app notifications. You still get the emails.',
+    blocked: 'Notifications are blocked for IPD on this ' + ios + '. To allow them: Settings app → Notifications → IPD → Allow Notifications.',
+    off: 'Get a notification across the screen when a client <b>accepts</b> or <b>declines</b> a quote you sent (owners get every one). Tap it to open that quote. You still get the email too.',
+    on: '✅ Notifications are on for this ' + ios + '. When a client accepts or declines your quote, it shows across the screen; tap it to open that quote. You still get the email too.'
+  }[st];
+  el.hidden = false;
+  el.innerHTML = '<div class="settings-card-hd">🔔 Notifications</div><div class="settings-row"><div class="settings-hint np-line">' + line + '</div>'
+    + (st === 'off' ? '<button class="settings-btn np-big" id="np-turn-on" type="button">🔔 Turn on notifications</button>' : '')
+    + (st === 'on' ? '<button class="settings-btn" id="np-test" type="button">Send me a test notification</button>' : '')
+    + '<div class="settings-hint" id="np-msg" role="status"></div></div>';
+  const a = document.getElementById('np-turn-on'); if (a) a.onclick = npTurnOn;
+  const b = document.getElementById('np-test'); if (b) b.onclick = npTest;
+}
+
+function qeOn() { return !!(CURRENT_USER && typeof cqFeat !== 'undefined' && cqFeat && cqFeat.quoteEmail); }
+function qeInfo() { return !!(typeof cqFeat !== 'undefined' && cqFeat && cqFeat.quoteEmailInfo); }
+function qeMailto(to, subject, body) { return 'mailto:' + to.map(encodeURIComponent).join(',') + '?subject=' + encodeURIComponent(subject) + '&body=' + encodeURIComponent(body.replace(/\r?\n/g, '\r\n')); }
+function qeDraft(job, link, client) {
+  const cd = typeof cqClientGet === 'function' ? cqClientGet(job) : null, addr = String((cd && cd.sm8 && cd.sm8.address) || (client && client.address) || '').replace(/\s+/g, ' ').trim();
+  const cts = ((client && client.contacts) || []).filter(c => CQ_EMAIL.test(String(c.email || '').trim()));
+  const jt = { maintenance: 'maintenance', construction: 'construction', hotwater: 'hot water' }[quoteJobType] || '';
+  const first = String((cts[0] && cts[0].name) || (client && client.name) || '').trim().split(/\s+/)[0] || '';
+  const subject = 'Quote for ' + (addr || (jt ? 'your ' + jt + ' job' : 'job ' + job)) + ' from ' + QE_CO.name;
+  const body = 'Hi ' + (first && !/\d/.test(first) ? first : 'there') + ',\n\nThank you for the opportunity to quote' + (addr ? ' on the work at ' + addr : '') + '. You can see your quote, and accept it online, here:\n' + link
+    + '\n\nIf you have any questions, please get in touch.\n\nKind regards,\n' + QE_CO.name + '\n' + QE_CO.phone;
+  return { cts, subject, body };
+}
+function qeHtml(job, link, client, qid) {
+  const d = qeDraft(job, link, client);
+  return '<div class="qe-box" id="qe-box" data-qid="' + escHtml(qid || '') + '"><div class="qe-h">✉️ Email it to the client</div>'
+    + '<div class="qe-lab">To</div>' + (d.cts.length ? d.cts.map((c, i) => '<label class="qe-to"><input type="checkbox" data-qeto="' + escHtml(c.email.trim()) + '"' + (i ? '' : ' checked') + '> ' + escHtml(c.name || (i ? 'Contact' : 'Main contact')) + ' <small>' + escHtml(c.email.trim()) + (i ? '' : ' · main contact') + '</small></label>').join('') : '<div class="qe-none">No email for this client in ServiceM8. Type it below.</div>')
+    + '<input id="qe-more" type="email" inputmode="email" autocomplete="off" placeholder="' + (d.cts.length ? 'Add another email (or change it)' : 'Client\'s email') + '">'
+    + '<div class="qe-lab">Subject</div><input id="qe-subj" type="text" value="' + escHtml(d.subject) + '">'
+    + '<div class="qe-lab">Message</div><textarea id="qe-body" rows="10">' + escHtml(d.body) + '</textarea>'
+    + '<div class="qe-warn" id="qe-warn" role="status"></div>'
+    + (qeInfo() ? '<button type="button" class="q-btn primary qe-open" id="qe-open">✉️ Send the email</button>'
+    + '<div class="eq-small">Sent from info@innovationplumbing.com.au, so the client sees the company (never your own email) and replies go to info@. A copy is in info@ Sent Items. ServiceM8 is not changed.</div></div>'
+      : '<button type="button" class="q-btn primary qe-open" id="qe-open">✉️ Open in Mail, ready to send</button>'
+    + '<div class="eq-small">Opens your Mail app with the client\'s email, the subject and the message filled in: check it and tap Send. If info@innovationplumbing.com.au is on this phone, tap the From line and choose it. (Once info@ sending is set up for the app, this button sends it from info@ for you.) ServiceM8 is not changed.</div></div>');
+}
+function qeAddrs() {
+  const box = document.getElementById('qe-box'); if (!box) return { ok: [], bad: [] };
+  const list = [...box.querySelectorAll('[data-qeto]:checked')].map(x => x.dataset.qeto).concat(String(document.getElementById('qe-more').value || '').split(/[,;\s]+/).map(x => x.trim()).filter(Boolean));
+  const seen = new Set(), ok = [], bad = []; for (const a of list) { const k = a.toLowerCase(); if (seen.has(k)) continue; seen.add(k); (CQ_EMAIL.test(a) ? ok : bad).push(a); }
+  return { ok, bad };
+}
+function qeBind() {
+  const box = document.getElementById('qe-box'); if (!box) return;
+  const btn = document.getElementById('qe-open');
+  const upd = () => { const { ok, bad } = qeAddrs(), w = document.getElementById('qe-warn');
+    w.textContent = bad.length ? 'Check this email: ' + bad.join(', ') : !ok.length ? 'Tick or type at least one email.' : ''; if (!btn.dataset.sent) btn.classList.toggle('off', !ok.length || !!bad.length); };
+  box.addEventListener('input', upd); box.addEventListener('change', upd);
+  btn.addEventListener('click', async () => {
+    upd(); const { ok, bad } = qeAddrs(); if (!ok.length || bad.length || btn.dataset.sent) return;
+    if (!qeInfo()) { const u = qeMailto(ok, document.getElementById('qe-subj').value, document.getElementById('qe-body').value); window.__qeLastMailto = u;
+      btn.textContent = '✓ Opened in Mail for ' + ok.join(', ') + ' (tap again to reopen)'; if (typeof sgLearn === 'function') sgLearn('email');
+      try { location.href = u; } catch (e) {} return; }
+    btn.disabled = true; btn.textContent = 'Sending…';
+    try {
+      const j = await authFetch('/hub/quote-email', { method: 'POST', body: JSON.stringify({ quoteId: box.dataset.qid, to: ok, subject: document.getElementById('qe-subj').value, body: document.getElementById('qe-body').value }) });
+      btn.dataset.sent = '1'; btn.textContent = j.practice ? '✓ Practice only, nothing was sent' : '✓ Sent to ' + ok.join(', ');
+      if (typeof sgLearn === 'function') sgLearn('email');
+    } catch (e) { btn.disabled = false; btn.textContent = '✉️ Send the email'; document.getElementById('qe-warn').textContent = 'Not sent: ' + e.message + ' (Copy or Share the link instead.)'; }
+  });
+  upd();
+}
 async function cqSend() {
   const out = document.getElementById('cq-result'), built = await cqBody(); if (!built) return;
   const { job, client } = built;
   const btn = document.getElementById('cq-send'); btn.disabled = true; btn.textContent = 'Making the link…';
   try {
+    if (typeof hubOn === 'function' && hubOn()) try { const g = calcGP(); if (g.sellEx > 0) built.body.gp = { pct: Math.round((g.sellEx - g.cost) / g.sellEx * 1000) / 10, profitEx: Math.round((g.sellEx - g.cost) * 100) / 100, complete: !g.hasBundle && !g.noCost }; } catch (e) {}
     const j = await authFetch('/client-quote', { method: 'POST', body: JSON.stringify(built.body) });
     const preview = j.link.replace('/quote.html#', '/quote.html?staff=1#');
     try { localStorage.setItem('ipd_cq_last_' + job, JSON.stringify({ link: j.link, expiresAt: j.expiresAt, at: Date.now() })); } catch (e) {}
@@ -7499,6 +8039,9 @@ async function cqSend() {
       + '<div class="cq-link" id="cq-link">' + escHtml(j.link) + '</div>'
       + '<div class="cq-row"><button type="button" id="cq-copy">📋 Copy</button>' + (navigator.share ? '<button type="button" id="cq-share">📤 Share</button>' : '') + '<a class="q-btn" style="flex:1 1 90px;display:flex;align-items:center;justify-content:center;min-height:40px;text-decoration:none" href="' + escHtml(preview) + '" target="_blank" rel="noopener">👁 Preview</a></div>'
       + '<div class="qt-inv-hint">Send this link to the client by text or email. Preview doesn\'t count as the client opening it. Nothing was written to ServiceM8.' + (cqFeat.alerts ? ' You (and the owners) get a notification when the client first opens it and when they sign.' : '') + '</div></div>';
+    if (qeOn()) { out.querySelector('.cq-result').insertAdjacentHTML('beforeend', qeHtml(job, j.link, client, j.id)); qeBind(); }
+    if (npOn() && npState() !== 'on') { out.querySelector('.cq-result').insertAdjacentHTML('beforeend', '<div class="qt-inv-hint np-remind">🔔 Want a notification on this ' + (/iPad/.test(navigator.userAgent) ? 'iPad' : 'phone') + ' when the client accepts or declines? <button type="button" class="q-btn" id="np-remind-go">Turn on notifications</button></div>');
+      document.getElementById('np-remind-go').onclick = () => { if (npState() === 'off') npTurnOn().then(() => { const r = document.querySelector('.np-remind'); if (r && npState() === 'on') r.textContent = '✅ Notifications are on for this device.'; }); else goScreen('settings'); }; }
     document.getElementById('cq-copy').onclick = async () => { try { await navigator.clipboard.writeText(j.link); showToast('Link copied'); } catch (e) { const r = document.createRange(); r.selectNodeContents(document.getElementById('cq-link')); const s2 = getSelection(); s2.removeAllRanges(); s2.addRange(r); showToast('Link selected — tap Copy'); } };
     const sh = document.getElementById('cq-share'); if (sh) sh.onclick = () => navigator.share({ title: 'Your quote from Innovation Plumbing and Design', url: j.link }).catch(() => {});
     out.scrollIntoView({ behavior: 'smooth', block: 'center' });
@@ -8293,6 +8836,7 @@ function phDiaryState(r) {
   if (!/^\d{1,8}$/.test(r.jobNumber || '')) return '<span class="cq-st wait">Waiting for the job number</span>';
   if (typeof trPracticeOn === 'function' && trPracticeOn()) return '<span class="cq-st wait">Practice: not sent to the diary</span>';
   if (!(qnConfig && qnConfig.enabled)) return '<span class="cq-st wait">Job diary switched off</span>';
+  if (r.fromSm8) return '<span class="cq-st ok">From ServiceM8 (already there, not sent again)</span>';
   return r.diary === 'saved' ? '<span class="cq-st ok">✓ In the job diary</span>' : r.diary === 'archived' ? '<span class="cq-st warn">In our archive · not in ServiceM8 yet</span>'
     : r.diary === 'refused' ? '<span class="cq-st bad">Diary: ' + escHtml(r.diaryError || 'not accepted') + '</span>' : '<span class="cq-st wait">' + (navigator.onLine ? 'Sending to the diary…' : 'Waiting for signal') + '</span>';
 }
@@ -8306,6 +8850,53 @@ async function phDiaryHtml(job, recs) {
   return '<div class="qs-sub">Already in the job diary</div>' + list.map(i => '<div class="cq-item ph-old"><img src="' + PROXY + escHtml(i.thumb) + '" alt="Job photo"><div class="cq-f"><span class="cq-st ok">✓ In the job diary</span>'
     + '<label class="qs-same"><input type="checkbox" data-phbring="' + escHtml(i.clientId) + '" data-full="' + escHtml(i.full) + '"> Show to client</label></div></div>').join('');
 }
+// ── PHOTOS ALREADY ON THE SERVICEM8 JOB (SM8_PHOTOS=on) ──────────────────────────────────────────────────────
+// Read only. Small thumbnails first (ServiceM8 makes them); the big picture loads only when tapped. Tick "Use on this quote"
+// and it joins this quote's photos (Show to client, mark up), marked as already in ServiceM8, so it is never sent back.
+let phSm8 = { job: '', items: null, err: '', at: 0 };
+function phSm8On() { return phOn() && !!(cqFeat && cqFeat.sm8Photos); }
+async function phSm8Load(job, fresh) {
+  phSm8 = { job, items: null, err: '', at: Date.now() };
+  try { const j = await authFetch('/sm8-photos/' + encodeURIComponent(job) + (fresh ? '?fresh=1' : '')); if (phSm8.job === job) phSm8.items = j.photos; }
+  catch (e) { if (phSm8.job === job) { phSm8.items = []; phSm8.err = e.message || 'ServiceM8 did not answer'; } }
+  if (phSm8.job === job && cqJob() === job) cqRender();
+}
+function phSm8Html(job, recs) {
+  if (!phSm8On() || !/^\d{1,8}$/.test(job)) return '';
+  if (typeof trPracticeOn === 'function' && trPracticeOn()) return '';
+  if (phSm8.job !== job) { phSm8Load(job); }
+  const head = '<div class="qs-sub ph-sm8-h">From ServiceM8 (photos already on job ' + escHtml(job) + ')</div>';
+  if (phSm8.job !== job || phSm8.items === null) return head + '<div class="qt-inv-hint">Looking for photos on this job in ServiceM8…</div>';
+  if (phSm8.err) return head + '<div class="qt-inv-hint">' + escHtml(phSm8.err) + ' <button type="button" class="k-btn ghost hub-mini" data-sm8again>Try again</button></div>';
+  const used = new Set(recs.map(r => r.fromSm8).filter(Boolean)), list = phSm8.items.filter(p => !used.has(p.id));
+  if (!phSm8.items.length) return head + '<div class="qt-inv-hint">No photos on this job in ServiceM8 yet.</div>';
+  if (!list.length) return head + '<div class="qt-inv-hint">All ServiceM8 photos on this job are already in your list above.</div>';
+  return head + '<div class="ph-sm8-grid">' + list.map(p => '<div class="ph-sm8-item"><button type="button" class="ph-sm8-img" data-sm8view="' + escHtml(PROXY + p.view) + '" aria-label="See this photo bigger"><img src="' + escHtml(PROXY + p.thumb) + '" alt="' + escHtml(p.name) + '" loading="lazy" decoding="async"></button>'
+    + '<span class="ph-sm8-badge">From ServiceM8</span><label class="qs-same"><input type="checkbox" data-sm8use="' + escHtml(p.id) + '" data-url="' + escHtml(PROXY + p.use) + '"> Use on this quote</label></div>').join('') + '</div>';
+}
+function phSm8View(url) {
+  let v = document.getElementById('ph-sm8-view');
+  if (!v) { v = document.createElement('div'); v.id = 'ph-sm8-view'; v.className = 'ph-sm8-view'; v.setAttribute('role', 'dialog'); v.setAttribute('aria-modal', 'true'); document.body.appendChild(v);
+    v.addEventListener('click', () => { v.hidden = true; v.innerHTML = ''; }); }
+  v.innerHTML = '<div class="ph-sm8-load">Loading the photo…</div><img alt="Photo from ServiceM8" src="' + escHtml(url) + '"><button type="button" class="k-btn">✕ Close</button>';
+  const im = v.querySelector('img'); im.onload = () => { const l = v.querySelector('.ph-sm8-load'); if (l) l.remove(); }; im.onerror = () => { const l = v.querySelector('.ph-sm8-load'); if (l) l.textContent = 'ServiceM8 is slow right now. Tap to close and try again.'; };
+  v.hidden = false;
+}
+document.addEventListener('click', e => {
+  const vb = e.target.closest && e.target.closest('[data-sm8view]'); if (vb) { phSm8View(vb.dataset.sm8view); return; }
+  if (e.target.closest && e.target.closest('[data-sm8again]')) { phSm8Load(cqJob(), true); cqRender(); }
+});
+document.addEventListener('change', async e => {
+  const u = e.target.closest && e.target.closest('[data-sm8use]'); if (!u || !u.checked) return;
+  u.disabled = true; const lab = u.closest('label'); if (lab) lab.lastChild.textContent = ' Adding…';
+  try {
+    const r = await fetch(u.dataset.url); if (!r.ok) throw new Error('HTTP ' + r.status);
+    const blob = await r.blob();
+    // already in ServiceM8: marked as in the diary, so it is never uploaded back (no duplicates)
+    const ok = await cqAddFile(new File([blob], 'servicem8-photo.jpg', { type: blob.type || 'image/jpeg' }), 'job', { client: true, diary: 'saved', fromSm8: u.dataset.sm8use });
+    if (ok === false) { u.checked = false; u.disabled = false; if (lab) lab.lastChild.textContent = ' Use on this quote'; }
+  } catch (err) { showToast('ServiceM8 is slow right now. Try that photo again in a minute.'); u.checked = false; u.disabled = false; if (lab) lab.lastChild.textContent = ' Use on this quote'; }
+});
 function phSync() {
   const box = document.getElementById('cq-box'); if (!box) return;
   const on = phOn(), labs = [...document.querySelectorAll('[data-cqadd]')].map(i => i.closest('label')), fj = document.getElementById('cq-fromjob');   // the buttons move into step 5 in step mode
@@ -8365,6 +8956,12 @@ function bpProducts(items) {
 // and the GP by the change in their costs. Send writes this job's lines from the changed list; the bundle in
 // ServiceM8 is never written. Staff see "Modified for this job" on the line; the client sees the bundle as usual.
 function bmOn() { return !!(PILOT_UI && CURRENT_USER && typeof cqFeat !== 'undefined' && cqFeat && cqFeat.bundleEdit); }
+// BUNDLE_LABOUR (Matt 5 Dec): the labour in a bundle changed for this job: its hours and its sell price per hour (inc GST).
+// The line's price and the GP move live (cost per hour stays as the labour rules say). Send writes this job's line at
+// that rate; the bundle in ServiceM8 is never written.
+function blabOn() { return bmOn() && !!cqFeat.bundleLabour; }
+const BM_LAB = /\btech\b|tech\s*\d|labou?r|apprentice|\btech app/i;
+function bmIsLab(p) { return !!p && !p.added && (p.lab === true || (p.lab === undefined && BM_LAB.test(String(p.name || '') + ' ' + String(p.code || '')))); }
 const bmR2 = v => Math.round((Number(v) || 0) * 100) / 100, bmKey = c => String(c || '').toUpperCase().replace(/^REC/, '').replace(/-\d+$/, '');
 function bmDelta(i) {
   const m = i && i.mod; if (!m || !Array.isArray(m.parts) || !Array.isArray(m.orig)) return { sell: 0, cost: 0 };
@@ -8373,7 +8970,7 @@ function bmDelta(i) {
 }
 function bmCost(i, bc) { return bc.cost + (i.mod && bmOn() ? bmDelta(i).cost : 0); }
 function bmEq(i, bc) { return i.mod && bmOn() ? i.mod.parts.filter(p => Number(p.qty) > 0 && Number(p.cost) >= 50).map(p => ({ code: p.code, name: p.name, qty: Number(p.qty), unit: Number(p.cost), retail: Number(p.sell) || null })) : bc.eq; }
-function bmSame(m) { const k = a => JSON.stringify(a.map(p => [p.uuid || p.code || p.name, Number(p.qty) || 0])); return k(m.parts) === k(m.orig); }
+function bmSame(m) { const k = a => JSON.stringify(a.map(p => [p.uuid || p.code || p.name, Number(p.qty) || 0, bmR2(p.sell)])); return k(m.parts) === k(m.orig); }
 function bmApply(i) {   // the line's price follows its parts; back to the bundle as built = no change kept
   if (!i || !i.mod) return;
   if (bmSame(i.mod)) { i.price = i.mod.basePrice; delete i.mod; return; }
@@ -8406,7 +9003,7 @@ async function bmOpen(id) {
   if (!it.mod) {
     try {
       const j = await (await fetch(PROXY + '/bundle-costs?bundle=' + encodeURIComponent(it.id))).json();
-      const orig = (j.parts || []).filter(l => l.source !== 'perBundle').map(l => ({ uuid: l.uuid || '', code: l.code || '', name: l.name, qty: Number(l.qty) || 0, cost: bmR2(l.unit), sell: bmR2(l.sell) }));
+      const orig = (j.parts || []).filter(l => l.source !== 'perBundle').map(l => ({ uuid: l.uuid || '', code: l.code || '', name: l.name, qty: Number(l.qty) || 0, cost: bmR2(l.unit), sell: bmR2(l.sell), ...(l.source === 'rule' && BM_LAB.test(String(l.name || '') + ' ' + String(l.code || '')) ? { lab: true } : { lab: false }) }));
       if (!orig.length) throw new Error('no parts');
       bmSt.orig = orig; bmSt.base = Number(it.price) || 0;
     } catch (e) { document.getElementById('bm-body').innerHTML = '<div class="rp-small">Could not read this bundle\'s parts. Check the connection and try again.</div>'; return; }
@@ -8429,16 +9026,19 @@ function bmRender() {
   const it = bmSt.it, parts = bmParts(), m = it.mod, orig = m ? m.orig : bmSt.orig;
   document.getElementById('bm-body').innerHTML = '<div class="bm-list">' + parts.map((p, k) => {
     const was = orig.find(o => (o.uuid && o.uuid === p.uuid) || (!o.uuid && o.name === p.name)), off = !(Number(p.qty) > 0);
-    const note = p.swapped ? 'swapped in for ' + escHtml(p.swapped) : p.added ? 'added for this job' : was && Number(was.qty) !== Number(p.qty) ? (off ? 'removed' : 'was ' + was.qty) : '';
-    return '<div class="bm-row' + (off ? ' off' : '') + (bmSt.swap === k ? ' sw' : '') + '"><div class="bm-name">' + escHtml(p.name) + '<small>' + escHtml(p.code || 'no code') + ' · $' + bmR2(p.sell).toFixed(2) + ' each' + (note ? ' · <b>' + note + '</b>' : '') + '</small></div>'
+    const lab = blabOn() && bmIsLab(p), rateWas = lab && was && Math.abs(bmR2(was.sell) - bmR2(p.sell)) > 0.004 ? bmR2(was.sell) : null;
+    const note = p.swapped ? 'swapped in for ' + escHtml(p.swapped) : p.added ? 'added for this job' : was && Number(was.qty) !== Number(p.qty) ? (off ? 'removed' : 'was ' + was.qty + (lab ? ' h' : '')) : '';
+    return '<div class="bm-row' + (off ? ' off' : '') + (bmSt.swap === k ? ' sw' : '') + '"><div class="bm-name">' + escHtml(p.name) + '<small>' + escHtml(p.code || 'no code') + ' · $' + bmR2(p.sell).toFixed(2) + ' each' + (note ? ' · <b>' + note + '</b>' : '') + (rateWas != null ? ' · <b>rate was $' + rateWas.toFixed(2) + '/h</b>' : '') + '</small></div>'
       + (off ? '<button type="button" class="bm-b" data-bmback="' + k + '">Put back</button>'
-        : '<div class="bm-qty"><button type="button" class="bm-b" data-bmq="' + k + '" data-d="-1" aria-label="Less">−</button><input data-bmqi="' + k + '" inputmode="decimal" value="' + (Number(p.qty) || 0) + '" aria-label="Quantity"><button type="button" class="bm-b" data-bmq="' + k + '" data-d="1" aria-label="More">+</button></div>'
+        : '<div class="bm-qty"><button type="button" class="bm-b" data-bmq="' + k + '" data-d="-1" aria-label="Less">−</button><input data-bmqi="' + k + '" inputmode="decimal" value="' + (Number(p.qty) || 0) + '" aria-label="' + (lab ? 'Hours' : 'Quantity') + '"><button type="button" class="bm-b" data-bmq="' + k + '" data-d="1" aria-label="More">+</button>' + (lab ? '<span class="bm-hrs">hours</span>' : '') + '</div>'
+          + (lab ? '<label class="bm-rate">$<input data-bmrate="' + k + '" inputmode="decimal" value="' + bmR2(p.sell).toFixed(2) + '" aria-label="Sell price per hour inc GST">/h inc GST</label>' : '')
           + '<button type="button" class="bm-b" data-bmswap="' + k + '">' + (bmSt.swap === k ? 'Cancel swap' : 'Swap') + '</button><button type="button" class="bm-b bm-x" data-bmdel="' + k + '" aria-label="Remove">✕</button>') + '</div>';
   }).join('') + '</div>';
   const body = document.getElementById('bm-body');
   const upd = (k, f) => { const ps = bmParts().map(p => ({ ...p })); f(ps, k); bmSet(ps); };
   body.querySelectorAll('[data-bmq]').forEach(b => b.onclick = () => upd(+b.dataset.bmq, (ps, k) => { ps[k].qty = Math.max(0, bmR2((Number(ps[k].qty) || 0) + Number(b.dataset.d))); if (!ps[k].qty && ps[k].added) ps.splice(k, 1); }));
   body.querySelectorAll('[data-bmqi]').forEach(b => b.onchange = () => upd(+b.dataset.bmqi, (ps, k) => { const v = parseFloat(b.value); ps[k].qty = Number.isFinite(v) && v >= 0 && v <= 999 ? bmR2(v) : ps[k].qty; if (!ps[k].qty && ps[k].added) ps.splice(k, 1); }));
+  body.querySelectorAll('[data-bmrate]').forEach(b => b.onchange = () => upd(+b.dataset.bmrate, (ps, k) => { const v = parseFloat(String(b.value).replace(/[$,\s]/g, '')); if (Number.isFinite(v) && v >= 0 && v <= 2000) ps[k].sell = bmR2(v); }));
   body.querySelectorAll('[data-bmdel]').forEach(b => b.onclick = () => upd(+b.dataset.bmdel, (ps, k) => { if (ps[k].added) ps.splice(k, 1); else ps[k].qty = 0; }));
   body.querySelectorAll('[data-bmback]').forEach(b => b.onclick = () => upd(+b.dataset.bmback, (ps, k) => { const o = orig.find(x => (x.uuid && x.uuid === ps[k].uuid) || x.name === ps[k].name); ps[k].qty = o && o.qty > 0 ? o.qty : 1; }));
   body.querySelectorAll('[data-bmswap]').forEach(b => b.onclick = () => { const k = +b.dataset.bmswap; bmSt.swap = bmSt.swap === k ? -1 : k; const q = document.getElementById('bm-q'); q.placeholder = bmSt.swap >= 0 ? '🔁 Swap ' + bmParts()[k].name.slice(0, 40) + ' for: search products' : '➕ Add a part: search products'; bmRender(); if (bmSt.swap >= 0) q.focus(); });
@@ -8484,17 +9084,18 @@ function blSync() {
 // Staff only: the Job GP for (a) the required lines only, (b) every option ticked, (c) the lowest-GP choice the
 // client could make; and each option's own GP. Discounts are a % (they scale with what is picked) and are capped so
 // that EVERY choice the client can make keeps the Job GP at or above the target.
-function gpOf(keep) { if (typeof usCur === 'function') usCur(); const q = quote; usLock++; try { quote = q.filter(keep); return calcGP(); } finally { quote = q; usLock--; } }   // the uplift shares are fixed from the whole quote first
+function gpOf(keep, gopt) { if (typeof usCur === 'function') usCur(); const q = quote, o = typeof scchOuter !== 'undefined' ? scchOuter : null; usLock++; if (typeof scchOuter !== 'undefined') scchOuter = o || q; try { quote = q.filter(keep); return calcGP(gopt); } finally { quote = q; usLock--; if (typeof scchOuter !== 'undefined') scchOuter = o; } }   // the uplift shares are fixed from the whole quote first
 const gpPct = g => (g && g.sellExFull > 0 ? (g.sellExFull - g.cost) / g.sellExFull : null);   // before the discount
 function gpCombos() {
   // one option per optional line, or per optional labour-and-materials section (all its lines go together)
-  const opts = []; for (const i of quote) { if (!i.optional || i.id === 'discount' || i.id === 'uplift') continue; const k = optKey(i); if (!opts.some(o => o.id === k)) opts.push({ id: k, name: i.sec && typeof secName === 'function' ? secName(i.sec) : i.name }); }
+  const opts = []; for (const i of quote) { if (!i.optional || i.id === 'discount' || i.id === 'uplift') continue; const k = optKey(i); if (!opts.some(o => o.id === k)) opts.push({ id: k, name: i.sec && typeof secName === 'function' ? secName(i.sec) : i.name, pick: typeof scchPick === 'function' ? scchPick(i) : '' }); }
   if (!opts.length) return null;
   const n = Math.min(opts.length, 10), out = [];
-  for (let m = 0; m < 1 << n; m++) { const on = new Set(opts.filter((o, k) => k >= n || m & (1 << k)).map(o => o.id)); out.push({ on, g: gpOf(i => !i.optional || on.has(optKey(i))) }); }
+  for (let m = 0; m < 1 << n; m++) { const on = new Set(opts.filter((o, k) => k >= n || m & (1 << k)).map(o => o.id)); if (typeof scchValid !== 'function' || scchValid(on, opts)) out.push({ on, g: gpOf(i => !i.optional || on.has(optKey(i))) }); }
   return { opts, list: out.filter(c => c.g.sellExFull > 0) };
 }
-function gpOptionsHtml() {
+function gpOptionsHtml() { if (typeof scchHasOpts === 'function' && scchHasOpts() && scchSummary()) return '<div class="gpo"><b>Each option on its own (staff only):</b><div class="scch-list">' + scchListHtml() + '</div></div>'; return gpOptionsHtml0(); }
+function gpOptionsHtml0() {
   const c = gpCombos(); if (!c || !c.list.length) return '';
   const pct = v => (v == null ? '—' : (v * 100).toFixed(1) + '%'), req = gpOf(i => !i.optional), all = gpOf(() => true);
   const low = c.list.reduce((a, b) => (gpPct(b.g) < gpPct(a.g) ? b : a));
@@ -8508,6 +9109,209 @@ function gpOptionsHtml() {
 }
 
 
+
+// ── SCOPE CHOICES (SCOPE_CHOICES, logged in; Matt 5 Dec) ──────────────────────────────────────────────────────
+// When scopes are optional the client may take only some of them, so the GP is never lumped together:
+//  · each part (the required items, and each optional scope) has its own GP: %, dollars and GP per labour hour, with
+//    major equipment set aside and the base rates as set (55% Maintenance, 45% Construction, 45% Hot water);
+//  · the sticky GP chip shows the combination selected now (what the client starts with), and "Show each option" lists
+//    each option's GP and the lowest and highest the client could end on (red if any choice is below the base rate);
+//  · scopes can be grouped "Client picks ONE of these": GP for each alternative, the total is a from–to range, the
+//    client page shows them side by side and the client picks one;
+//  · a discount is judged per option: each part gets the discount only down to its own base rate, never below it
+//    (a part at or below its base rate gets none); the client's option discount is capped the same way;
+//  · the client page, the Accept, and ServiceM8 after acceptance follow the actual choice (the server does that part).
+function scchOn() { return !!(PILOT_UI && CURRENT_USER && typeof cqFeat !== 'undefined' && cqFeat && cqFeat.scopeChoices); }
+const SC_GROUPS = ['A', 'B', 'C', 'D'];
+let scchOuter = null, scchC = { k: '', v: null };
+const scchQ = () => scchOuter || quote;
+function scchPick(i) { if (!scchOn() || !i || !i.optional || !i.sec) return ''; const x = secGet().find(y => y.id === i.sec); return x && SC_GROUPS.includes(x.pick) ? x.pick : ''; }
+function scchPartOf(i) { return i.optional ? optKey(i) : 'REQ'; }
+const scchSkip = i => i.id === 'discount' || (i.id === 'uplift' && typeof usCur === 'function' && usCur());
+function scchHasOpts() { return scchOn() && scchQ().some(i => i.optional && !scchSkip(i)); }
+function scchPerLine() { return scchHasOpts() && discountFraction() > 0; }
+function scchParts(Q) {
+  const out = [{ key: 'REQ', name: 'Required items', pick: '', defaultOn: true }];
+  for (const i of Q || scchQ()) { if (!i.optional || scchSkip(i)) continue; const k = optKey(i); if (!out.some(o => o.key === k)) out.push({ key: k, name: i.sec && typeof secName === 'function' ? secName(i.sec) : i.name, pick: scchPick(i), defaultOn: !!i.defaultOn }); }
+  return out;
+}
+function scchValid(on, opts) { if (!scchOn()) return true; const g = {}; for (const o of opts) if (o.pick) g[o.pick] = (g[o.pick] || 0) + (on.has(o.id || o.key) ? 1 : 0); return Object.values(g).every(n => n === 1); }
+function scchCalc(Q, keep) { if (typeof usCur === 'function') usCur(); const save = quote; usLock++; try { quote = Q.filter(keep); return calcGP({ noDisc: true }); } finally { quote = save; usLock--; } }
+function scchBundleHours(i) {
+  if (!scchOn() || !i || i.type !== 'bundle') return 0;
+  if (i.mod && typeof bmOn === 'function' && bmOn()) return i.mod.parts.reduce((t, p) => t + (bmIsLab(p) ? Number(p.qty) || 0 : 0), 0);
+  const bc = bundleCosts && bundleCosts[i.id]; return bc && bc.hours > 0 ? bc.hours : 0;
+}
+// per part: the GP inputs before any discount, its room to discount (to its base rate), its price, its hours
+function scchData() {
+  if (!scchOn()) return null;
+  const Q = scchQ(), t = quoteJobType ? GP_SETTINGS.targets[quoteJobType] : null;
+  const key = [quoteJobType, t, eqMin(), bundleCosts ? Object.keys(bundleCosts).length : 0, JSON.stringify(secGet().map(x => [x.id, x.pick || ''])),
+    JSON.stringify(Q.filter(i => i.id !== 'discount').map(i => [i.id, i.qty, i.price, i.optional ? 1 : 0, i.defaultOn ? 1 : 0, i.sec || '', i.cost, i.gpCost, i.equip, i.eqOff, i.hours, i.mod ? i.mod.parts : 0]))].join('|');
+  if (scchC.k === key) return scchC.v;
+  const parts = scchParts(Q), v = { t, parts, g: {}, room: {}, inc: {} };
+  for (const p of parts) {
+    const keep = i => !scchSkip(i) && scchPartOf(i) === p.key, g = scchCalc(Q, keep); v.g[p.key] = g;
+    v.inc[p.key] = Q.filter(keep).reduce((a, i) => a + qp(i) * i.qty, 0);
+    const r = t != null && g.sellExFull > 0 ? Math.max(0, Math.min(0.5, (g.sellExFull - g.cost / (1 - t)) / (g.sellExFull + (g.eSellEx || 0)))) : null;
+    v.room[p.key] = r == null ? null : r < 0.005 ? 0 : r;
+  }
+  scchC = { k: key, v }; return v;
+}
+function scchRooms() { const D = scchData(); return D && D.t != null ? D.room : null; }
+function scchFPart(k) { const d = discountFraction(), R = scchRooms(); if (!R) return d; const r = R[k]; return r == null ? 0 : Math.min(d, r); }
+function scchF(i) { return scchFPart(scchPartOf(i)); }
+// one part on its own, or a choice the client could make: GP %, GP $ (ex GST), total inc GST, labour hours
+function scchStat(keys, lvPct) {
+  const D = scchData(); if (!D) return null; const per = scchPerLine(), d = discountFraction();
+  let s = 0, c = 0, inc = 0, hrs = 0;
+  for (const p of D.parts) {
+    if (!keys.has(p.key)) continue; const g = D.g[p.key], room = D.room[p.key];
+    const f = per ? (room == null ? 0 : Math.min(d, room)) : d;
+    const L = lvPct > 0 ? Math.min(lvPct / 100, room == null ? 0 : Math.max(0, Math.floor((1 - (1 - room) / (1 - f)) * 1000) / 1000)) : 0, Dk = 1 - (1 - f) * (1 - L);
+    if (g && g.sellExFull > 0) { s += g.sellExFull - Dk * (g.sellExFull + (g.eSellEx || 0)); c += g.cost; }
+    inc += D.inc[p.key] * (1 - Dk); hrs += g ? g.hours || 0 : 0;
+  }
+  return { gp: s > 0 ? (s - c) / s : null, gpEx: s - c, inc, hrs, perHr: hrs > 0 && s > 0 ? (s - c) / hrs : null };
+}
+// the option discount level a choice reaches (as the server works it out)
+function scchLadder(on) {
+  if (!(typeof ldOn === 'function' && ldOn())) return 0; const L = ldGet(); if (!L.on || !Array.isArray(L.levels)) return 0;
+  const D = scchData(); const metric = L.mode === 'value' ? [...on].reduce((t, k) => t + (D.inc[k] || 0), 0) : [...on].filter(k => k !== 'REQ').length;
+  const got = L.levels.filter(x => metric >= x.min).pop(); return got ? got.pct : 0;
+}
+function scchCombos() {
+  const D = scchData(); if (!D) return []; const opts = D.parts.filter(p => p.key !== 'REQ'), n = Math.min(opts.length, 10), out = [];
+  for (let m = 0; m < 1 << n; m++) { const on = new Set(['REQ', ...opts.filter((o, k) => k >= n || m & (1 << k)).map(o => o.key)]); if (scchValid(on, opts)) out.push(on); }
+  return out;
+}
+function scchSel() { const D = scchData(); return new Set(D ? D.parts.filter(p => p.key === 'REQ' || p.defaultOn).map(p => p.key) : ['REQ']); }
+function scchSummary() {
+  const D = scchData(); if (!D || D.t == null) return null;
+  const sel = scchSel(), cs = scchCombos().map(on => ({ on, st: scchStat(on, scchLadder(on)) })).filter(x => x.st && x.st.inc > 0);
+  if (!cs.length) return null;
+  const byGp = cs.filter(x => x.st.gp != null).sort((a, b) => a.st.gp - b.st.gp), byInc = cs.slice().sort((a, b) => a.st.inc - b.st.inc);
+  return { t: D.t, sel: scchStat(sel, scchLadder(sel)), low: byGp[0] || null, high: byGp[byGp.length - 1] || null, min: byInc[0].st.inc, max: byInc[byInc.length - 1].st.inc, below: byGp.length ? byGp[0].st.gp < D.t - 1e-9 : false };
+}
+const scchM = v => '$' + Math.round(v).toLocaleString('en-AU'), scchP = v => (v == null ? '—' : Math.floor(v * 1000 + 1e-6) / 10 + '%');
+const scchNames = on => { const D = scchData(); return D.parts.filter(p => p.key !== 'REQ' && on.has(p.key)).map(p => p.name.slice(0, 32)).join(' + ') || 'required items only'; };
+function scchLine(label, st, t, extra) {
+  if (!st || st.gp == null) return '<div class="scch-row"><span>' + escHtml(label) + '</span><b>GP — (costs not known)</b></div>';
+  const low = st.gp < t - 1e-9;
+  return '<div class="scch-row' + (low ? ' low' : '') + '"><span>' + escHtml(label) + (extra || '') + '</span><b>GP ' + scchP(st.gp) + ' · ' + scchM(st.gpEx) + (st.perHr != null ? ' · ' + scchM(st.perHr) + '/h' : '') + (low ? ' · below ' + Math.round(t * 100) + '%' : '') + '</b></div>';
+}
+// "Show each option": every part's own GP, then the lowest and highest the client could end on
+function scchListHtml() {
+  const D = scchData(), S = scchSummary(); if (!D || !S) return '';
+  const t = D.t, one = k => scchStat(new Set([k]), 0), out = [];
+  if (D.inc.REQ > 0) out.push(scchLine('Required items', one('REQ'), t));
+  const plain = D.parts.filter(p => p.key !== 'REQ' && !p.pick);
+  for (const p of plain) out.push(scchLine('Option: ' + p.name.slice(0, 50), one(p.key), t, p.defaultOn ? ' <small>(starts ticked)</small>' : ''));
+  for (const g of SC_GROUPS) { const ps = D.parts.filter(p => p.pick === g); if (!ps.length) continue;
+    out.push('<div class="scch-gh">Client picks ONE (group ' + g + ')</div>'); for (const p of ps) out.push(scchLine(p.name.slice(0, 50), one(p.key), t, p.defaultOn ? ' <small>(starts chosen)</small>' : '')); }
+  const lowLow = S.low && S.low.st.gp < t - 1e-9, hiLow = S.high && S.high.st.gp < t - 1e-9;
+  out.push('<div class="scch-row' + (lowLow ? ' low' : '') + '"><span>Lowest the client could end on <small>(' + escHtml(S.low ? scchNames(S.low.on) : '') + ', ' + scchM(S.low ? S.low.st.inc : 0) + ')</small></span><b>GP ' + scchP(S.low && S.low.st.gp) + '</b></div>');
+  out.push('<div class="scch-row' + (hiLow ? ' low' : '') + '"><span>Highest the client could end on <small>(' + escHtml(S.high ? scchNames(S.high.on) : '') + ', ' + scchM(S.high ? S.high.st.inc : 0) + ')</small></span><b>GP ' + scchP(S.high && S.high.st.gp) + '</b></div>');
+  out.push('<div class="eq-small">Base rate ' + Math.round(t * 100) + '%. A discount only goes on an option above its base rate, and never takes it below.' + (S.max - S.min > 0.5 ? ' The client\'s total: ' + scchM(S.min) + ' to ' + scchM(S.max) + ', depending on what they choose.' : '') + '</div>');
+  return out.join('');
+}
+// the GP chip: the combination selected now; "Show each option" under it
+function scchChip() {
+  const el = document.getElementById('gq-gp'); if (!el) return;
+  let ex = document.getElementById('gq-each'); const S = !el.hidden && scchHasOpts() ? scchSummary() : null;
+  if (!S) { if (ex) ex.hidden = true; return; }
+  if (!ex) { ex = document.createElement('details'); ex.id = 'gq-each'; ex.className = 'gq-each'; ex.innerHTML = '<summary id="gq-each-s"></summary><div id="gq-each-b" class="scch-list"></div>'; el.appendChild(ex); }
+  ex.hidden = false;
+  const chip = document.getElementById('gq-gpchip'), gp = S.sel.gp, cls = 'qs-chip-gp ' + (gp == null ? 'none' : gp >= S.t - 1e-9 ? 'ok' : 'low');
+  const ct = 'GP ' + (gp == null ? '—' : Math.floor(gp * 100 + 1e-6) + '%') + ' · ' + (S.max - S.min > 0.5 ? scchM(S.min) + '–' + scchM(S.max) : scchM(S.sel.inc));
+  if (chip.textContent !== ct) chip.textContent = ct; if (chip.className !== cls) chip.className = cls;
+  const sm = 'Show each option' + (S.below ? ' · ⚠ a choice is below the base rate' : ''), su = document.getElementById('gq-each-s'); if (su.textContent !== sm) su.textContent = sm;
+  ex.classList.toggle('low', S.below);
+  const hr = document.getElementById('gq-gphr'), sub = 'Selected now: ' + scchM(S.sel.inc) + ' · target ' + Math.round(S.t * 100) + '%' + (S.sel.perHr != null ? ' · ' + scchM(S.sel.perHr) + ' GP per labour hour' : '');
+  if (hr && hr.textContent !== sub) hr.textContent = sub;
+  const b = document.getElementById('gq-each-b'), h = scchListHtml(); if (b.dataset.h !== h) { b.innerHTML = h; b.dataset.h = h; }
+}
+// the bottom bar: the range, and the GP of the combination selected now
+function scchBar() {
+  const S = scchHasOpts() ? scchSummary() : null; if (!S) return;
+  const tot = document.getElementById('qbar-total'), gpEl = document.getElementById('qbar-gp');
+  if (tot) tot.textContent = S.max - S.min > 0.5 ? scchM(S.min) + '–' + scchM(S.max) : '$' + S.sel.inc.toFixed(2);
+  if (gpEl && S.sel.gp != null) { gpEl.textContent = 'GP ' + (S.sel.gp * 100).toFixed(1) + '%'; gpEl.className = 'qbar-gp ' + (S.sel.gp >= S.t - 1e-9 ? 'ok' : 'bad'); }
+}
+function scchStepSum() {
+  const S = scchHasOpts() ? scchSummary() : null; if (!S) return '';
+  return (S.max - S.min > 0.5 ? scchM(S.min) + ' to ' + scchM(S.max) + ' inc GST (the client\'s choice)' : '$' + S.sel.inc.toFixed(2) + ' inc GST') + (typeof acc !== 'function' || acc('gp') ? ' · GP now ' + scchP(S.sel.gp) + (S.below ? ' · ⚠ a choice is below the base rate' : '') : '');
+}
+// a scope's own GP (after its own discount): on its card, and on the guided page's scope line
+function scchScopeGp(x, mem) {
+  if (!scchOn() || !mem.length) return null;
+  const D = scchData(); if (!D) return null;
+  const g = scchCalc(scchQ(), i => i.sec === x.id && !scchSkip(i)); if (!(g.sellExFull > 0)) return { txt: '', low: false };
+  const part = scchPartOf(mem[0]), room = D.room[part], f = scchPerLine() ? (room == null ? 0 : Math.min(discountFraction(), room)) : discountFraction();
+  const s = g.sellExFull - f * (g.sellExFull + (g.eSellEx || 0)), gp = (s - g.cost) / s, hrs = g.hours || 0;
+  return { txt: 'GP ' + Math.round(gp * 100) + '% · ' + scchM(s - g.cost) + (hrs > 0 ? ' · ' + scchM((s - g.cost) / hrs) + '/h' : ''), low: D.t != null && gp < D.t - 1e-9 };
+}
+function scchScopeHead(x, mem) {
+  const r = scchScopeGp(x, mem); if (!r) return null;
+  return (r.txt ? ' · <span class="sco-gp ' + (r.low ? 'low' : 'ok') + '">' + r.txt + '</span>' : '') + (x.pick ? ' · <b class="sco-pickb">Pick one: ' + x.pick + '</b>' : '');
+}
+function scchPickHtml(x, mem) {
+  if (!scchOn() || !mem.length) return '';
+  const b = (g, t) => '<button type="button" class="scch-pb' + ((x.pick || '') === g ? ' on' : '') + '" data-scchpick="' + g + '">' + t + '</button>';
+  return '<div class="scch-pick"><div class="scch-pt">Client picks ONE of these?</div><div class="scch-pbs">' + b('', 'No, on its own') + SC_GROUPS.slice(0, 3).map(g => b(g, 'Group ' + g)).join('') + '</div><div class="eq-small">Put the alternatives (e.g. three shower options) in the same group: the client sees them side by side and picks one; the total shows a from–to range.</div></div>';
+}
+// keep each group sound: only optional scopes; exactly one starts chosen
+function scchNorm() {
+  if (!scchOn()) return; const S = secGet(); let ch = false;
+  for (const x of S) { if (!x.pick) continue; const mem = quote.filter(i => i.sec === x.id); if (!mem.length || !mem[0].optional) { delete x.pick; ch = true; } }
+  for (const g of SC_GROUPS) {
+    const xs = S.filter(x => x.pick === g); if (!xs.length) continue;
+    const mems = xs.map(x => quote.filter(i => i.sec === x.id)); let first = mems.findIndex(m => m[0] && m[0].defaultOn); if (first < 0) first = 0;
+    mems.forEach((m, k) => m.forEach(i => { i.defaultOn = k === first; }));
+  }
+  if (ch) secSet(S);
+}
+function scchLone() { if (!scchOn()) return ''; const S = secGet(); for (const g of SC_GROUPS) { const xs = S.filter(x => x.pick === g); if (xs.length === 1) return 'Group ' + g + ' has only “' + (xs[0].name || 'one scope') + '”: add another alternative to the group, or tap “No, on its own”.'; } return ''; }
+function scchOptTap(k, grp) {   // the optional chip on a scope in a group: make this the one that starts chosen
+  if (!scchOn() || !/^S:/.test(k)) return false; const x = secGet().find(y => 'S:' + y.id === k); if (!x || !x.pick) return false;
+  const ids = secGet().filter(y => y.pick === x.pick).map(y => y.id); quote.forEach(i => { if (ids.includes(i.sec)) i.defaultOn = i.sec === x.id; });
+  updateQuoteUI(); renderQuote(); if (typeof qdSave === 'function') qdSave(); return true;
+}
+document.addEventListener('click', e => {
+  const b = e.target.closest && e.target.closest('[data-scchpick]'); if (!b || !scchOn()) return; e.stopPropagation();
+  const card = b.closest('.sco-card'), id = card && card.dataset.sco; if (!id) return;
+  const g = b.dataset.scchpick, S = secGet().slice(), x = S.find(y => y.id === id); if (!x) return;
+  if (g) {
+    const others = quote.filter(i => i.sec && i.sec !== id && (S.find(y => y.id === i.sec) || {}).pick === g), hasDefault = others.some(i => i.defaultOn);
+    x.pick = g; quote.filter(i => i.sec === id).forEach(i => { i.optional = true; i.defaultOn = !hasDefault; });
+  } else delete x.pick;
+  secSet(S); scchNorm(); updateQuoteUI(); renderQuote(); if (typeof qdSave === 'function') qdSave();
+});
+// the link: each client line's group, its own discount %, its option-discount cap; and (staff only, for after acceptance)
+// what it is in ServiceM8: its lines and its words on the Billing page
+function scchBody(b) {
+  const sync = !!(PILOT_UI && CURRENT_USER && typeof cqFeat !== 'undefined' && cqFeat && cqFeat.acceptSync);   // ACCEPT_SYNC (its own switch)
+  if ((!scchOn() && !sync) || !b || !b.body || !Array.isArray(b.body.lines)) return b;
+  if (scchOn()) scchNorm(); const rows = clientViewRows(); if (rows.length !== b.body.lines.length) return b;
+  const anyOpt = quote.some(i => i.optional && !scchSkip(i));
+  const has = scchHasOpts(), per = scchPerLine(), d = discountFraction(), R = scchRooms(), L = typeof ldOn === 'function' && ldOn() ? ldGet() : null;
+  b.body.lines = b.body.lines.map((l, k) => {
+    const r = rows[k], x = Object.assign({}, l), it = r.item || (r.items || [])[0];
+    if (r.item && r.item.id === 'discount') { if (per) { x.perLine = true; x.discountPct = quoteDiscountPct; } return x; }
+    if (!has || !it) return x;
+    const part = scchPartOf(it);
+    if (r.sec && r.sec.pick && r.optional) x.pick = r.sec.pick;
+    if (per) { const f = scchFPart(part); if (f > 0) x.discPct = Math.round(f * 100000) / 1000; }
+    if (L && L.on && R) { const room = R[part], f = per ? scchFPart(part) : d; x.ldCap = room == null ? 0 : Math.max(0, Math.floor((1 - (1 - room) / (1 - f)) * 1000) / 10); }
+    return x;
+  });
+  const r2 = v => Math.round((Number(v) || 0) * 100) / 100;
+  if (has || (sync && anyOpt)) b.body.sm8 = rows.map(r => ({ lines: (r.items || []).filter(i => i.id !== 'discount').map(i => Object.assign({ n: i.name, q: Number(i.qty) || 1 }, i.type === 'bundle' ? { b: true } : {})),
+    ...(r.item && r.item.id === 'discount' ? {} : (g => (g && g.sellExFull > 0 ? { gp: { S: r2(g.sellExFull), C: r2(g.cost), E: r2(g.eSellEx) } } : {}))(scchCalc(quote, i => (r.items || []).includes(i) && !scchSkip(i)))),
+    block: r.sec ? (n => { const dd = typeof sbFuture === 'function' ? sbFuture(r.sec.desc) : String(r.sec.desc || '').trim(); return n && dd ? n + '\n' + dd : n || dd; })(String(r.sec.name || '').trim()) : '' }));
+  return b;
+}
+
 // ── LIVE CLIENT DISCOUNT LADDER (DISCOUNT_LADDER=on, with options) ───────────────────────────────────
 // The client is sent the full price. With "Offer discounts to the client" ticked (off by default), the more options
 // they tick, the bigger the discount they see live: levels by number of options (or by the value they choose), each a
@@ -8517,7 +9321,7 @@ function gpOptionsHtml() {
 const LD_DEFAULT = { on: false, mode: 'count', levels: [{ min: 2, pct: 3 }, { min: 3, pct: 5 }, { min: 4, pct: 7 }] };
 function ldOn() { return !!(PILOT_UI && CURRENT_USER && typeof cqFeat !== 'undefined' && cqFeat && cqFeat.ladder && eqOn()); }
 function ldGet() { try { const v = JSON.parse((document.getElementById('q-ladder') || {}).value || 'null'); if (v && Array.isArray(v.levels)) return v; } catch (e) {} return JSON.parse(JSON.stringify(LD_DEFAULT)); }
-function ldSet(v) { const h = document.getElementById('q-ladder'); if (!h) return; h.value = JSON.stringify(v); h.dispatchEvent(new Event('input', { bubbles: true })); renderGP(); }
+function ldSet(v) { const h = document.getElementById('q-ladder'); if (!h) return; h.value = JSON.stringify(v); h.dispatchEvent(new Event('input', { bubbles: true })); renderGP(); if (typeof odSoon === 'function') odSoon(true); }
 // each level: the % the client would get (capped), and the lowest Job GP any qualifying choice would have
 function ldLevels() {
   const L = ldGet(), c = gpCombos(), t = quoteJobType ? gpClientLimit(quoteJobType) : null, m = discountFraction();
@@ -8527,6 +9331,7 @@ function ldLevels() {
   const rows = L.levels.map(lv => {
     const q = c.list.filter(x => metric(x) >= lv.min);
     if (!q.length) return { ...lv, eff: lv.pct, capped: false, low: null, never: true };
+    if (typeof scchHasOpts === 'function' && scchHasOpts() && scchRooms()) { const lows = q.map(x => scchStat(new Set(['REQ', ...[...x.on].map(String)]), lv.pct).gp).filter(v => v != null); return { ...lv, eff: lv.pct, capped: false, low: lows.length ? Math.min(...lows) : null }; }
     const cap = Math.min(...q.map(x => { const g = x.g, dmax = (g.sellExFull - g.cost / (1 - t)) / (g.sellExFull + (g.eSellEx || 0)); return 1 - (1 - dmax) / (1 - m); }));
     const eff = Math.max(0, Math.min(lv.pct, Math.floor(cap * 1000) / 10)), dT = 1 - (1 - m) * (1 - eff / 100);
     return { ...lv, eff, capped: eff < lv.pct - 1e-9, low: Math.min(...q.map(x => gpAt(x.g, dT)).filter(v => v != null)) };
@@ -8577,6 +9382,46 @@ document.addEventListener('click', e => {
 });
 
 
+// ── "OFFER THE CLIENT A DISCOUNT" CARD (DISCOUNT_CARD=on, logged in; Matt 5 Dec) ─────────────────────────────
+// Matt could not find the client discount in the guided quote (it was on Send → More options → Offer a discount tab).
+// The same offer, in plain sight on the Price page and the Preview page: what it does in one paragraph, the items the
+// client can choose (Make optional), the tick, the levels, and what the client sees in dollars. Same rules as before:
+// the client opens at the full price; a discount only shows as they tick more; every level is capped so the Job GP
+// stays at or above the base rate for every choice; off unless the technician ticks it.
+function odOn() { return !!(CURRENT_USER && PILOT_UI && cqFeat && cqFeat.discountCard && cqFeat.options && typeof ldOn === 'function' && ldOn() && (typeof acc !== 'function' || (acc('gp') && acc('discounts'))) && (typeof hubAcc !== 'function' || hubAcc('giveDiscount'))); }   // the card shows GP levels: only for people allowed to see GP and give discounts
+function odHtml() {
+  const rows = clientRows().filter(r => !(r.item && r.item.id === 'discount')); if (!rows.length) return '';
+  const hasOpt = rows.some(r => r.optional), L = ldGet(), m = x => '$' + x.toLocaleString('en-AU', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  const lab = it => !it.optional ? '＋ Make optional' : it.defaultOn ? '☑ Optional · starts ticked' : '☐ Optional · starts unticked';
+  const items = rows.map(it => '<div class="op-row"><span class="op-name">' + escHtml(String(it.name || '').slice(0, 80)) + ' <small>' + m(it.priceInc * it.qty) + '</small></span><button type="button" class="op-btn op-big' + (it.optional ? ' on' : '') + '" data-opt="' + escHtml(it.key) + '">' + lab(it) + '</button></div>').join('');
+  let see = '';
+  if (hasOpt && L.on && ldForSend()) { const v = cqDollarView(), lv = ldForSend().levels;
+    see = '<div class="od-see"><b>The client will see:</b> the full price first' + (v.discount > 0.004 ? ' (with what starts ticked: Original price ' + m(v.original) + ', Discount −' + m(v.discount) + ', Your price ' + m(v.price) + ')' : ' (' + m(v.original) + ' with what starts ticked)') + '. As they tick more items: '
+      + lv.map(r => r.pct + '% off with ' + (ldGet().mode === 'value' ? m(r.min) + ' or more' : r.min + '+ items')).join(', ') + '. Shown to them in dollars, never below your base rate.</div>'; }
+  return '<div class="od-h">🏷 Offer the client a discount</div>'
+    + '<div class="od-why">The client opens the quote at the <b>full price</b>. If you tick this, they see a discount come off their total as they tick more of the optional items. It is only offered while the Job GP stays <b>above the base rate</b> for every choice they could make, never below (levels that would go lower are capped). It is off unless you tick it: <b>you decide</b>. This is separate from your own 🏷 Discount on the price.</div>'
+    + (hasOpt ? '<details class="od-items"><summary>Items the client can choose (' + rows.filter(r => r.optional).length + ' optional)</summary>' + items + '</details>'
+      : '<div class="od-need">First make at least one item optional (the client then chooses it):</div>' + items)
+    + ldHtml() + see;
+}
+function odRender() {
+  const on = odOn();
+  for (const id of ['od-price', 'od-preview']) {
+    const el = document.getElementById(id); if (!el) continue;
+    if (!on) { el.hidden = true; if (el.innerHTML) el.innerHTML = ''; continue; }
+    const h = odHtml(), ae = document.activeElement; el.hidden = !h; if (el.innerHTML !== h && !(ae && el.contains(ae) && ae.matches('input[type=number]'))) el.innerHTML = h;
+  }
+}
+function odPlace() {
+  const pb = document.querySelector('#qs-8 .qs-body'), pv = document.getElementById('gq-preview');
+  if (pb && !document.getElementById('od-price')) { const d = document.createElement('section'); d.id = 'od-price'; d.className = 'od-card'; d.hidden = true; const after = document.getElementById('qs-discbox'); if (after && after.parentNode === pb) after.after(d); else pb.appendChild(d); }
+  if (pv && !document.getElementById('od-preview')) { const d = document.createElement('section'); d.id = 'od-preview'; d.className = 'od-card'; d.hidden = true; const fr = document.getElementById('gq-pv-frame'); pv.insertBefore(d, fr || null); }
+}
+let odT = null;
+function odSoon(refreshPreview) { clearTimeout(odT); odT = setTimeout(() => { odPlace(); odRender(); if (refreshPreview && typeof gqPage !== 'undefined' && gqPage === 'preview' && typeof gqPreviewLoad === 'function') gqPreviewLoad(); }, 60); }
+document.addEventListener('change', e => { if (e.target.closest && e.target.closest('.od-card')) odSoon(true); });
+document.addEventListener('click', e => { if (e.target.closest && e.target.closest('.od-card [data-opt], .od-card [data-ld]')) odSoon(true); });
+
 // ── OPTIONS AND CLIENT DISCOUNTS, EASY TO FIND (QUOTE_OPTIONS / DISCOUNT_LADDER, logged in) ───────────
 // Step 6 lists every line with a big "Make optional" button (same three states as the chip in step 8), and the
 // sending step shows what the client will see (optional lines, discount offers on or off) with the same tick.
@@ -8595,6 +9440,7 @@ function cqDollarView() {
   return { original: base, discount: d, price: r2(base - d), ladder: !!L };
 }
 function opPanelRender() {
+  if (typeof odSoon === 'function') odSoon(false);
   const box = document.getElementById('op-panel'); if (!box) return;
   const rows = clientRows().filter(r => !(r.item && r.item.id === 'discount')), lines = rows;
   if (!(CURRENT_USER && PILOT_UI && cqFeat && cqFeat.options) || !lines.length) { box.hidden = true; box.innerHTML = ''; return; }
@@ -9061,7 +9907,7 @@ document.addEventListener('keydown', async e => {
 });
 // a notification or email link: ?task=<id> (or ?tasks=1) opens it once logged in
 function tkFromUrl() { const q = new URLSearchParams(location.search), id = q.get('task'); if (id && /^[\w-]{8,60}$/.test(id)) { tkOpen('mine', id); return true; } if (q.get('tasks') === '1') { tkOpen('today'); return true; } return false; }
-if ('serviceWorker' in navigator) navigator.serviceWorker.addEventListener('message', e => { const u = e.data && e.data.openUrl; if (!u) return; const m = /[?&]task=([\w-]+)/.exec(u); if (m) tkOpen('mine', m[1]); else if (/tasks=1/.test(u)) tkOpen('today'); });
+if ('serviceWorker' in navigator) navigator.serviceWorker.addEventListener('message', e => { const u = e.data && e.data.openUrl; if (!u) return; if (/\/quote\.html/.test(u)) { location.href = u; return; } const m = /[?&]task=([\w-]+)/.exec(u); if (m) tkOpen('mine', m[1]); else if (/tasks=1/.test(u)) tkOpen('today'); });
 // the Staff Kiosk gets a Tasks button
 function tkKiosk() {
   const scr = document.getElementById('screen-kiosk'); if (!scr) return;
@@ -9367,7 +10213,7 @@ function qsSummary(n) {
       return k ? 'Photos: ' + k + ' added' + (phOn() ? ', ' + sh + ' shown to client' + (w ? ', ' + w + ' waiting for the diary' : '') : '') : 'No photos'; }
     case 6: return prods.length ? prods.length + ' line' + (prods.length === 1 ? '' : 's') + ', ' + money(prods.reduce((t, i) => t + qp(i) * i.qty, 0)) : 'No products yet';
     case 7: return lab.length ? lab.length + ' labour / materials line' + (lab.length === 1 ? '' : 's') + ', ' + money(lab.reduce((t, i) => t + qp(i) * i.qty, 0)) : 'No labour yet';
-    case 8: { const tot = quote.reduce((t, i) => t + qp(i) * i.qty, 0); if (!lines.length) return 'Empty'; const g = calcGP(), gp = quoteJobType && g.sellEx > 0 ? (g.sellEx - g.cost) / g.sellEx : null;
+    case 8: { const tot = quote.reduce((t, i) => t + qp(i) * i.qty, 0); if (!lines.length) return 'Empty'; if (typeof scchStepSum === 'function' && scchStepSum()) return scchStepSum(); const g = calcGP(), gp = quoteJobType && g.sellEx > 0 && (typeof acc !== 'function' || acc('gp')) ? (g.sellEx - g.cost) / g.sellEx : null;   // no GP for people without the GP tick (iPad showed it)
       return money(tot) + ' inc GST · ' + lines.length + ' line' + (lines.length === 1 ? '' : 's') + (gp != null ? ' · ' + (typeof eqOn === 'function' && eqOn() ? 'Job GP ' : 'GP ') + (gp * 100).toFixed(1) + '%' : '') + (quoteDiscountPct ? ' · ' + quoteDiscountPct + '% off' : ''); }
     case 9: { const o = lines.filter(i => i.optional).length, L = typeof ldOn === 'function' && ldOn() && o ? ldGet() : null;
       return (/Link ready/.test((document.getElementById('cq-result') || {}).textContent || '') ? 'Link ready' : 'Not sent yet') + (o ? ' · ' + o + ' optional' : '') + (L && L.on ? ' · discount offer on' : ''); }
