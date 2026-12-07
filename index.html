@@ -6520,7 +6520,8 @@ async function hubResults() {
   el.innerHTML = '<div class="k-card"><div class="k-row"><b>Your quote results</b>' + (hubAlertsNow.unread ? '<span class="hub-pill inv">' + hubAlertsNow.unread + ' new</span>' : '') + '</div>'
     + (al.length ? al.slice(0, 15).map(a => '<div class="hub-alert' + (a.read ? '' : ' unread') + '"><b>' + escHtml(a.title) + '</b><div class="k-line">' + escHtml(a.body).replace(/\n/g, '<br>') + '</div><div class="k-line">' + new Date(a.at).toLocaleString('en-AU', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' }) + '</div></div>').join('')
       : '<div class="k-empty">Nothing yet. When a client accepts or declines one of your quotes, or the job is won or lost in ServiceM8, it shows here and you get an email.</div>') + '</div>'
-    + (canRep ? '<div id="hub-report"></div>' : '');
+    + (canRep ? '<div id="hub-report"></div>' : '') + '<div id="fu-settings"></div>';
+  fuSettings(document.getElementById('fu-settings'));
   if (hubAlertsNow.unread) authFetch('/hub/alerts/read', { method: 'POST', body: '{}' }).then(() => { hubAlertsNow.unread = 0; renderHome(); }).catch(() => {});
   if (canRep) hubReport();
 }
@@ -6547,7 +6548,8 @@ async function hubReport() {
     + (hubRep.period === 'custom' ? '<div class="k-two"><input class="k-input" type="date" id="hub-from" value="' + escHtml(hubRep.from) + '"><input class="k-input" type="date" id="hub-to" value="' + escHtml(hubRep.to) + '"></div><button class="k-btn ghost" data-custom>Show</button>' : '')
     + '<div class="k-line">' + escHtml(r.period.label) + (who ? ' · ' + escHtml(who.name) + ' <button class="k-btn ghost hub-mini" data-who="">Everyone</button>' : '') + '</div>'
     + '<div class="hub-stats">' + card('Quotes sent', T.sent) + card('Won', T.won) + card('Lost', T.lost) + card('Open', T.open) + card('Win rate', T.winRate == null ? '—' : T.winRate + '%')
-    + card('Quoted', hubMoney(T.valueQuoted)) + card('Won $', hubMoney(T.valueWon)) + card('Lost $', hubMoney(T.valueLost)) + card('Open $', hubMoney(T.valueOpen)) + card('Average quote', hubMoney(T.avgQuote)) + card('Average GP', T.avgGp == null ? '—' : T.avgGp + '%') + '</div>'
+    + card('Quoted', hubMoney(T.valueQuoted)) + card('Won $', hubMoney(T.valueWon)) + card('Lost $', hubMoney(T.valueLost)) + card('Open $', hubMoney(T.valueOpen)) + card('Average quote', hubMoney(T.avgQuote)) + card('Average GP', T.avgGp == null ? '—' : T.avgGp + '%')
+    + (fuOn() && T.followedUp != null ? card('Followed up', T.followedUp) + card('Won after a follow-up', T.wonAfterFollowUp) + card('Won $ after a follow-up', hubMoney(T.valueWonAfterFollowUp)) : '') + '</div>'
     + '<div class="hub-note">Win rate = won out of the quotes with a result (won + lost). One job counts once, however many times it was revised. Results come from ServiceM8 first (Work Order or Completed = won, Unsuccessful = lost), then the client accepting or saying no thanks online.</div>'
     + hubChart(r.series)
     + (!r.own && r.people.length ? '<div class="k-sub">By person (tap to see their quotes)</div><div class="hub-table-wrap"><table class="hub-table"><thead><tr><th>Person</th><th>Sent</th><th>Won</th><th>Lost</th><th>Open</th><th>Win %</th><th>Quoted</th><th>Won $</th><th>Avg GP</th></tr></thead><tbody>'
@@ -6556,6 +6558,7 @@ async function hubReport() {
     + (r.quotes.length ? r.quotes.map(q => { const [c, t] = HUB_OUT[q.outcome];
       return '<details class="hub-q"><summary><span class="k-row"><b>#' + escHtml(q.jobNumber) + (q.client ? ' · ' + escHtml(q.client) : '') + '</b><span class="hub-pill ' + c + '">' + t + '</span></span><span class="k-line">' + hubMoney(q.outcome === 'won' ? q.wonValue : q.value) + (q.gp && q.gp.pct != null ? ' · GP ' + q.gp.pct + '%' : '') + ' · ' + escHtml(q.byName) + ' · ' + hubDay(q.firstSentAt) + (q.versions > 1 ? ' · ' + q.versions + ' versions' : '') + '</span></summary>'
         + (q.source ? '<div class="k-line">Result from: ' + escHtml(q.source) + (q.resultAt ? ', ' + hubDay(q.resultAt) : '') + '</div>' : '')
+        + (q.followUps ? '<div class="k-line">📨 Follow-ups sent: ' + q.followUps + (q.wonAfterFollowUp ? ' · won after a follow-up' : '') + '</div>' : '')
         + (q.reason ? '<div class="k-line">Lost reason: ' + escHtml(q.reason) + (q.reasonBy ? ' (' + escHtml(q.reasonBy) + ')' : '') + '</div>' : '')
         + '<div class="k-line">History: ' + q.history.map(h => hubDay(h.at) + ' ' + (h.kind === 'link' ? 'client link' : 'ServiceM8') + ' ' + hubMoney(h.totalInc) + (h.gpPct != null ? ' (GP ' + h.gpPct + '%)' : '') + (h.accepted ? ', accepted' : '') + (h.declined ? ', declined' : '')).join('; ') + '</div>'
         + (q.outcome === 'lost' ? '<label class="k-label">Why was it lost?<select class="k-input" data-reason="' + escHtml(q.jobNumber) + '"><option value="">Choose…</option>' + r.reasons.map(x => '<option' + (x === q.reason ? ' selected' : '') + '>' + escHtml(x) + '</option>').join('') + '</select></label>' : '')
@@ -7554,7 +7557,7 @@ document.addEventListener('input', e => {
 // ── REPORT A PROBLEM ─────────────────────────────────────────────────────────
 // Logged-in staff only. Their words plus what the app knows (screen, version, phone, recent errors and — if
 // ticked — the job number and quote lines). Saved on our server and emailed to Matt. Never to ServiceM8.
-const APP_VERSION = '2026-12-08a pilot';   // bump on every release: logged-in phones see the change and refresh (nvCheck)
+const APP_VERSION = '2026-12-08b pilot';   // bump on every release: logged-in phones see the change and refresh (nvCheck)
 const RP_ERRORS = [];
 window.addEventListener('error', e => { RP_ERRORS.push(new Date().toISOString().slice(11, 19) + ' ' + String(e.message || 'error').slice(0, 200) + (e.filename ? ' @' + String(e.filename).split('/').pop() + ':' + e.lineno : '')); if (RP_ERRORS.length > 20) RP_ERRORS.shift(); });
 window.addEventListener('unhandledrejection', e => { RP_ERRORS.push(new Date().toISOString().slice(11, 19) + ' ' + String((e.reason && e.reason.message) || e.reason || 'rejected').slice(0, 200)); if (RP_ERRORS.length > 20) RP_ERRORS.shift(); });
@@ -11023,7 +11026,8 @@ const qpDate = t => (t ? new Date(t).toLocaleString('en-AU', { day: 'numeric', m
     + '.qp-earlier summary{cursor:pointer;font-size:14px;font-weight:700;padding:6px 0;color:var(--text-mid)}.qp-earlier .qp-item{opacity:.85}'
     + '.qp-btns{display:flex;gap:8px;flex-wrap:wrap;margin-top:6px}.qp-btns .k-btn{min-height:38px;font-size:14px;text-decoration:none;display:inline-flex;align-items:center}'
     + '.qp-sm8{font-size:13px;margin:4px 0;padding:6px 8px;border-radius:8px;background:var(--surface2)}.qp-sm8.ok{background:#dcfce7;color:#14532d}.qp-sm8.bad{background:#fee2e2;color:#7f1d1d}.qp-sm8 .k-btn{min-height:32px;font-size:13px;margin-left:6px}'
-    + '.qp-ask .k-btn.alt{background:var(--surface2);color:var(--text);border:1px solid var(--border2)}';
+    + '.qp-ask .k-btn.alt{background:var(--surface2);color:var(--text);border:1px solid var(--border2)}'
+    + '.qp-pill.call{background:#ffedd5;color:#7c2d12}.qp-fu{font-size:13px;margin:6px 0;padding:6px 8px;border-radius:8px;background:var(--surface2)}.qp-fu .qp-chk{font-size:13px}.qp-fu .k-btn{min-height:34px;font-size:13px;margin-top:4px}';
   const st = document.createElement('style'); st.textContent = css; document.head.appendChild(st);
 })();
 function qpOpen() {
@@ -11034,7 +11038,7 @@ function qpOpen() {
 }
 function qpRender(root) {
   if (!root) return;
-  const sts = ['Draft', 'Sent', 'Viewed', 'Accepted', 'Declined', 'Superseded', 'Won', 'Lost', 'Expired'].concat(qpOwner() ? ['Discarded'] : []);
+  const sts = ['Draft', 'Sent', 'Viewed', 'Accepted', 'Declined', 'Superseded', 'Won', 'Lost', 'Expired'].concat(qpOwner() ? ['Discarded'] : []).concat(fuOn() ? ['Needs a follow-up call'] : []);
   root.innerHTML = '<div class="qp-tools"><input class="k-input" id="qp-q" type="search" placeholder="Search: client, address, job no., staff, quote no." value="' + escHtml(qpState.q) + '" autocomplete="off">'
     + '<div class="qp-row"><select class="k-input" id="qp-status" aria-label="Status"><option value="">All statuses</option>' + sts.map(x => '<option' + (qpState.status === x ? ' selected' : '') + '>' + x + '</option>').join('') + '</select>'
     + '<select class="k-input" id="qp-sort" aria-label="Sort"><option value="new"' + (qpState.sort === 'new' ? ' selected' : '') + '>Newest first</option><option value="old"' + (qpState.sort === 'old' ? ' selected' : '') + '>Oldest first</option></select></div>'
@@ -11064,10 +11068,11 @@ function qpRow(r, cur) {
   return '<div class="qp-item' + (cur ? ' cur' : '') + '">'
     + (cur ? '<div class="qp-top"><b>' + escHtml(r.client || '(no client name)') + '</b><span class="qp-cur">CURRENT</span></div><div class="qp-addr">' + escHtml(r.address || '') + '</div>' : '')
     + '<div class="qp-line">Job <b>' + escHtml(r.jobNumber) + '</b> · ' + (r.kind === 'draft' ? 'Draft (saved version ' + r.draftVersion + ', not sent yet)' : 'Quote ' + escHtml(r.quoteNo) + ' · version ' + r.version) + ' · <b>' + qpMoney(r.totalInc) + '</b></div>'
-    + '<div class="qp-line">' + pill(r.status) + (r.outcome ? ' ' + pill(r.outcome) : '') + ' ' + escHtml(r.byName ? (r.kind === 'draft' ? 'saved by ' : 'sent by ') + r.byName : '') + ' · ' + escHtml(qpDate(r.at)) + '</div>'
+    + '<div class="qp-line">' + pill(r.status) + (r.outcome ? ' ' + pill(r.outcome) : '') + (r.flag ? ' <span class="qp-pill call">📞 ' + escHtml(r.flag) + '</span>' : '') + ' ' + escHtml(r.byName ? (r.kind === 'draft' ? 'saved by ' : 'sent by ') + r.byName : '') + ' · ' + escHtml(qpDate(r.at)) + '</div>'
     + (r.signedAt ? '<div class="qp-line small">Accepted by ' + escHtml(r.signedBy || '') + ' on ' + escHtml(qpDate(r.signedAt)) + (Math.abs(r.quotedInc - r.totalInc) > 0.004 ? ' (quoted ' + qpMoney(r.quotedInc) + ')' : '') + '</div>' : '')
     + (r.supersededBy ? '<div class="qp-line small">Replaced by a newer version' + (r.supersededHow === 'discard' ? ' (discarded' + (r.archived ? '' : ', restored') + ')' : ' (kept)') + '. The client\'s old link points to the latest one.</div>' : '')
     + sm8
+    + (cur && r.followup ? fuBlock(r) : '')
     + (r.kind === 'link' ? '<div class="qp-btns"><a class="k-btn ghost" target="_blank" rel="noopener" href="quote.html?staff=1#' + r.id + '">Open</a>'
       + (cur && !r.supersededBy ? '<button type="button" class="k-btn ghost" data-qpcopy="' + r.id + '">Copy link</button>' : '')
       + (r.archived && qpOwner() ? '<button type="button" class="k-btn" data-qprestore="' + r.id + '">Restore</button>' : '') + '</div>' : '')
@@ -11075,12 +11080,59 @@ function qpRow(r, cur) {
 }
 async function qpClick(e, root) {
   const t = e.target;
+  if (await fuClick(t, root)) return;
   const cp = t.closest('[data-qpcopy]');
   if (cp) { const u = new URL('quote.html#' + cp.dataset.qpcopy, location.href).href; try { await navigator.clipboard.writeText(u); showToast('Link copied'); } catch (x) { showToast(u); } return; }
   const rs = t.closest('[data-qprestore]');
   if (rs) { rs.disabled = true; try { await authFetch('/quotes/' + rs.dataset.qprestore + '/restore', { method: 'POST', body: '{}' }); showToast('Restored: shown again as Superseded'); qpLoad(root); } catch (x) { rs.disabled = false; showToast(x.message); } return; }
   const rt = t.closest('[data-qpretry]');
   if (rt) { rt.disabled = true; rt.textContent = 'Trying…'; try { const j = await authFetch('/quotes/' + rt.dataset.qpretry + '/retry-sm8', { method: 'POST', body: '{}' }); showToast(j.ok ? '✅ Now in ServiceM8' : '⚠ Still not finished: ' + ((j.run && j.run.error) || '')); qpLoad(root); } catch (x) { rt.disabled = false; rt.textContent = 'Retry'; showToast(x.message); } }
+}
+// QUOTE_FOLLOWUP: each live quote shows its follow-ups (sent 0, 1 or 2, when the next is due, or why they stopped), a
+// Follow-ups on/off tick and Send a follow-up now. Two sent and no answer = "Needs a follow-up call". Off = nothing shown.
+function fuOn() { return !!(CURRENT_USER && typeof cqFeat !== 'undefined' && cqFeat && cqFeat.followUp); }
+function fuDay(d) { return d ? new Date(d + 'T00:00:00').toLocaleDateString('en-AU', { weekday: 'short', day: 'numeric', month: 'short' }) : ''; }
+function fuBlock(r) {
+  const f = r.followup, done = ['accepted', 'declined', 'replaced', 'won', 'lost', 'practice'].includes(f.stop);
+  const line = 'Follow-ups sent: <b>' + f.sent + '</b> of 2' + (f.due ? ' · Follow-up due <b>' + escHtml(fuDay(f.due)) + '</b>' + (f.auto ? '' : ' (send it yourself: this quote was sent before follow-ups started)') : '')
+    + (f.stop ? ' · ' + escHtml(f.stop === 'off' ? 'switched off for this quote' : 'stopped: ' + f.stopWords) : f.sent >= 2 ? ' · no more by themselves' : '')
+    + (f.lastAt ? ' · last ' + escHtml(qpDate(f.lastAt)) : '');
+  const canSend = !f.stop || f.stop === 'off';
+  return '<div class="qp-fu">📨 ' + line
+    + (done ? '' : '<label class="qp-chk"><input type="checkbox" data-fupref="' + r.id + '"' + (f.on ? ' checked' : '') + '> Follow-ups on for this quote</label>'
+      + (canSend && f.hasEmail ? '<button type="button" class="k-btn ghost" data-fusend="' + r.id + '">📨 Send a follow-up now</button>' : '')) + '</div>';
+}
+async function fuClick(t, root) {
+  const p = t.closest && t.closest('[data-fupref]');
+  if (p) { p.disabled = true; try { const j = await authFetch('/followup/' + p.dataset.fupref + '/pref', { method: 'POST', body: JSON.stringify({ on: p.checked }) }); showToast(j.on ? 'Follow-ups on for this quote' : 'Follow-ups off for this quote'); qpLoad(root); } catch (x) { p.checked = !p.checked; p.disabled = false; showToast(x.message); } return true; }
+  const b = t.closest && t.closest('[data-fusend]');
+  if (b) { if (!confirm('Email the client a follow-up for this quote now?')) return true; b.disabled = true; b.textContent = 'Sending…';
+    try { const j = await authFetch('/followup/' + b.dataset.fusend + '/send', { method: 'POST', body: '{}' }); showToast('✅ Follow-up ' + j.n + ' sent' + (j.viewed ? ' (they had opened it)' : '')); qpLoad(root); }
+    catch (x) { b.disabled = false; b.textContent = '📨 Send a follow-up now'; showToast(x.message); } return true; }
+  return false;
+}
+// Owners: Follow-up settings (Staff Kiosk, Quote results): timing, wording, holidays. Saved on the server straight away.
+async function fuSettings(el) {
+  if (!el || !fuOn() || !(CURRENT_USER.role === 'owner' || CURRENT_USER.canManageUsers)) return;
+  let r; try { r = await authFetch('/followup/settings'); } catch (e) { el.innerHTML = ''; return; }
+  const s = r.settings, ta = (k, rows) => '<textarea class="k-input" rows="' + rows + '" data-fuk="' + k + '">' + escHtml(s[k]) + '</textarea>';
+  const num = (k, lo, hi) => '<input class="k-input" type="number" inputmode="numeric" min="' + lo + '" max="' + hi + '" data-fuk="' + k + '" value="' + s[k] + '">';
+  el.innerHTML = '<details class="k-card"><summary><b>📨 Follow-up settings</b> <span class="k-line">first after ' + s.days1 + ', second after ' + s.days2 + ' business days</span></summary>'
+    + '<div class="k-two"><label class="k-label">First follow-up after (business days)' + num('days1', 1, 30) + '</label><label class="k-label">Second after (business days)' + num('days2', 2, 60) + '</label></div>'
+    + '<div class="k-two"><label class="k-label">Send from (hour, 24h)' + num('fromHour', 6, 12) + '</label><label class="k-label">Until (hour, 24h)' + num('toHour', 13, 20) + '</label></div>'
+    + '<div class="k-sub">The client HAS opened the quote</div><label class="k-label">Subject' + ta('viewedSubject', 1) + '</label><label class="k-label">Message' + ta('viewedBody', 7) + '</label>'
+    + '<div class="k-sub">The client has NOT opened the quote</div><label class="k-label">Subject' + ta('notViewedSubject', 1) + '</label><label class="k-label">Message' + ta('notViewedBody', 7) + '</label>'
+    + '<div class="hub-note">Fill-ins: {first} the client\'s first name, {link} the quote link (needed), {address} the job address, {for address} " for " + the address, {job} the job number. The company sign-off (phone, email, QBCC) and the logo are added by themselves. Follow-ups never mention discounts.</div>'
+    + '<label class="k-label">Public holidays (no follow-ups; one date per line)<textarea class="k-input" rows="4" data-fuk="holidays">' + escHtml((s.holidays || []).join('\n')) + '</textarea></label>'
+    + '<div class="k-row"><button class="k-btn" data-fusave>Save</button><button class="k-btn ghost" data-fureset>Back to the standard wording and timing</button></div>'
+    + (s.at ? '<div class="k-line">Last changed by ' + escHtml(s.by || '?') + ', ' + escHtml(qpDate(s.at)) + '</div>' : '') + '<div class="k-line" data-fumsg></div></details>';
+  el.onclick = async e => {
+    const msg = el.querySelector('[data-fumsg]');
+    if (e.target.closest('[data-fusave]')) { const b = {}; el.querySelectorAll('[data-fuk]').forEach(x => { b[x.dataset.fuk] = x.dataset.fuk === 'holidays' ? x.value.split(/\s+/).filter(Boolean) : x.value; });
+      try { await authFetch('/followup/settings', { method: 'POST', body: JSON.stringify(b) }); showToast('✅ Follow-up settings saved'); fuSettings(el); } catch (x) { msg.textContent = x.message; } }
+    if (e.target.closest('[data-fureset]')) { if (!confirm('Put the follow-up wording and timing back to the standard?')) return;
+      try { await authFetch('/followup/settings', { method: 'POST', body: JSON.stringify({ reset: true }) }); showToast('Back to the standard'); fuSettings(el); } catch (x) { msg.textContent = x.message; } }
+  };
 }
 // Before a client link is made: carry the ServiceM8 send (ACCEPT_AUTO), and ask Keep / Discard if the job already has a live link
 function sm8SendForLink(job) {
