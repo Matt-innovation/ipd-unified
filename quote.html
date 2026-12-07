@@ -26,6 +26,10 @@
   .tot.orig { color: #374151; }
   .ladder.none { background: #fef2f2; color: #991b1b; }
   button.primary:disabled { opacity: .45; cursor: not-allowed; }
+  details.decline { margin-top: 18px; border-top: 1px solid #e5e7eb; padding-top: 12px; }
+  details.decline summary { cursor: pointer; color: #555; font-size: 15px; min-height: 40px; display: flex; align-items: center; }
+  details.decline textarea { width: 100%; box-sizing: border-box; font: 16px/1.4 inherit; padding: 8px; margin: 6px 0 10px; }
+  p.declined { background: #fff7ed; border: 1px solid #fed7aa; padding: 10px 12px; border-radius: 10px; }
   .ladder { margin: 6px 0; padding: 8px 10px; border-radius: 10px; background: #ecfdf5; color: #065f46; font-weight: 600; }
   .tot.sav span:last-child { color: #065f46; }
   td.ln { white-space: pre-line; }
@@ -77,7 +81,19 @@
   tr.haslinks td { border-bottom: 0; padding-bottom: 2px; }
   label.optl { display: flex; align-items: center; gap: 8px; font-size: 13px; font-weight: 700; color: var(--brand); margin-bottom: 4px; }
   label.optl input { width: 24px; height: 24px; margin: 0; flex: none; }
+  tr.pickrow td { padding-top: 10px; } .pickh { font-weight: 800; color: var(--brand); margin-bottom: 8px; } .pickh span { font-weight: 400; color: #555; font-size: 13px; }
+  .pickgrid { display: grid; grid-template-columns: repeat(auto-fit, minmax(118px, 1fr)); gap: 8px; }
+  .pickc { display: flex; flex-direction: column; gap: 6px; border: 2px solid #d1d5db; border-radius: 14px; padding: 8px; overflow-wrap: anywhere; cursor: pointer; background: #fff; min-width: 0; }
+  .pickc.on { border-color: var(--brand); box-shadow: 0 0 0 2px rgba(232,121,43,.15); }
+  .pickt { display: flex; gap: 8px; align-items: flex-start; } .pickt input { width: 24px; height: 24px; margin: 0; flex: none; } .pickp { font-weight: 800; font-size: 17px; }
+  .pickc .lbd > span { display: flex; justify-content: space-between; gap: 6px; font-size: 13px; } .pickc .lprods { display: flex; flex-wrap: wrap; gap: 6px; }
   .ldesc { font-size: 13px; color: #475569; margin-top: 3px; white-space: pre-line; }
+  .lprods { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 4px; }
+  tr.prodrow td { padding-top: 0; border-top: 0; }
+  .lprod { display: flex; align-items: center; gap: 8px; flex: 1 1 220px; max-width: 100%; box-sizing: border-box; padding: 6px 8px; border: 1px solid #e2e8f0; border-radius: 10px; text-decoration: none; color: #0f172a; font-size: 12.5px; line-height: 1.25; background: #fff; }
+  .lprods .lprod img { width: 64px !important; max-width: 64px !important; height: 48px !important; object-fit: contain; flex: 0 0 64px; margin: 0; border-radius: 6px; }
+  .lprods .lprod span { flex: 1 1 auto; min-width: 0; overflow-wrap: anywhere; }
+  a.lprod span::after { content: ' ↗'; color: #64748b; }
   .lbd { margin-top: 6px; font-size: 12.5px; color: #475569; border-left: 3px solid #e2e8f0; padding-left: 8px; }
   .lbd div { display: flex; justify-content: space-between; gap: 10px; padding: 1px 0; }
   tr.off td { color: var(--muted); }
@@ -158,7 +174,8 @@ const r2 = v => Math.round(v * 100) / 100;
 // a % discount line is worked out on what the client chose; stages kept as shares follow the choice (as the server does)
 const lineOn = (l, i) => !l.optional || CHOICE.has(i);
 const baseNow = () => r2(Q.lines.reduce((t, l, i) => t + (lineOn(l, i) && !(l.discountPct > 0) ? l.qty * l.priceInc : 0), 0));
-const lineAmt = (l, i) => (l.discountPct > 0 ? -r2(baseNow() * l.discountPct / 100) : l.qty * l.priceInc);
+const lineDiscOf = (l, i) => (lineOn(l, i) && !(l.discountPct > 0) && l.discPct > 0 ? r2(l.qty * l.priceInc * l.discPct / 100) : 0);   // each option its own discount
+const lineAmt = (l, i) => (l.discountPct > 0 ? (l.perLine ? -r2(Q.lines.reduce((t, m, j) => t + lineDiscOf(m, j), 0)) : -r2(baseNow() * l.discountPct / 100)) : l.qty * l.priceInc);
 function ladderNow() {
   const q = Q, ld = q.ladder; if (!ld || !(ld.levels || []).length) return { pct: 0, next: null };
   if (q.signed) return { pct: q.signed.ladderPct || 0, next: null };
@@ -168,7 +185,8 @@ function ladderNow() {
 }
 function totalsNow() {
   const q = Q, before = r2(q.lines.reduce((t, l, i) => t + (lineOn(l, i) ? lineAmt(l, i) : 0), 0)), ld = ladderNow();
-  const savings = ld.pct > 0 ? r2(before * ld.pct / 100) : 0, total = r2(before - savings), deposit = total > 1000 ? r2(total * 0.2) : 0;
+  const capped = q.lines.some(l => l.ldCap != null);
+  const savings = ld.pct > 0 ? (capped ? r2(q.lines.reduce((t, l, i) => t + (lineOn(l, i) && !(l.discountPct > 0) && l.priceInc >= 0 ? (l.qty * l.priceInc - lineDiscOf(l, i)) * Math.min(ld.pct, l.ldCap != null ? l.ldCap : ld.pct) / 100 : 0), 0)) : r2(before * ld.pct / 100)) : 0, total = r2(before - savings), deposit = total > 1000 ? r2(total * 0.2) : 0;
   let st = stages(q).map(x => ({ name: x.name, amountInc: x.amountInc }));
   if (!q.signed && stages(q).some(x => x.share > 0)) { let left = r2(total - deposit); st = stages(q).map((x, i, a) => { const v = i === a.length - 1 ? left : r2((total - deposit) * x.share); left = r2(left - v); return { name: x.name, amountInc: v }; }); }
   else if (q.signed && Array.isArray(q.signed.stages)) st = q.signed.stages;
@@ -237,8 +255,17 @@ function render() {
   const linkList = i => { const ks = LINKS.filter(k => k.line === i); return ks.length ? `<div class="plinks"><div class="plh">Product information</div>${ks.map(k => `<a href="${esc(k.url)}" target="_blank" rel="noopener noreferrer" data-link="${i}:${k.idx}">[${k.n}] ${esc(k.title)} <span>· ${esc(k.type || 'Information')} · ${esc(k.site || '')}</span></a>`).join('')}</div>` : ''; };
   const whole = ALL.filter(x => x.line === null || x.line === undefined);
   const lineImgs = i => ALL.filter(x => x.line === i);
-  const lines = q.lines.map((l, i) => { const lk = linkList(i); const cls = [lk ? 'haslinks' : '', l.optional ? 'opt' : '', l.optional && !CHOICE.has(i) ? 'off' : '', q.dollarView && isDiscLine(l) ? 'dline' : ''].filter(Boolean).join(' ');
-    return `<tr data-line="${i}"${cls ? ` class="${cls}"` : ''}><td class="ln">${l.optional ? `<label class="optl"><input type="checkbox" data-opt="${i}"${CHOICE.has(i) ? ' checked' : ''}${lockOpt ? ' disabled' : ''}><span>Optional</span></label>` : ''}${esc(l.name)}${l.desc ? `<div class="ldesc">${esc(l.desc)}</div>` : ''}${Array.isArray(l.breakdown) && l.breakdown.length ? `<div class="lbd">${l.breakdown.map(b => `<div><span>${esc(b.name)}${b.qty !== 1 ? ' ×' + esc(b.qty) : ''}</span><span>${aud(b.qty * b.priceInc)}</span></div>`).join('')}</div>` : ''}${lineImgs(i).length ? `<div class="lthumbs">${lineImgs(i).map(x => thumbBtn(x)).join('')}</div>` : ''}</td><td class="q">${l.qty === 1 ? '' : esc(l.qty)}</td><td class="a" data-amt="${i}">${aud(lineAmt(l, i))}</td></tr>` + (lk ? `<tr class="plrow" data-linkrow="${i}"><td colspan="3">${lk}</td></tr>` : ''); }).join('');
+  // "Choose ONE of these": the alternatives side by side, the client picks one (the total updates)
+  const pickRange = g => { const ix = q.lines.map((l, i) => (l.pick === g ? i : -1)).filter(i => i >= 0), keep = new Set(CHOICE), v = ix.map(i => { ix.forEach(k => CHOICE.delete(k)); CHOICE.add(i); const t = totalsNow().totalInc; return t; }); CHOICE.clear(); keep.forEach(k => CHOICE.add(k)); return [Math.min(...v), Math.max(...v)]; };
+  const pickCard = (l, i) => '<label class="pickc' + (CHOICE.has(i) ? ' on' : '') + '" data-pickcard="' + i + '" data-line="' + i + '"><span class="pickt"><input type="radio" name="pick-' + esc(l.pick) + '" data-pick="' + i + '"' + (CHOICE.has(i) ? ' checked' : '') + (lockOpt ? ' disabled' : '') + '><b>' + esc(l.name) + '</b></span><span class="pickp" data-amt="' + i + '">' + aud(lineAmt(l, i)) + '</span>'
+    + (l.desc ? '<span class="ldesc">' + esc(l.desc) + '</span>' : '') + (Array.isArray(l.breakdown) && l.breakdown.length ? '<span class="lbd">' + l.breakdown.map(b => '<span><span>' + esc(b.name) + (b.qty !== 1 ? ' ×' + esc(b.qty) : '') + '</span><span>' + aud(b.qty * b.priceInc) + '</span></span>').join('') + '</span>' : '')
+    + (lineImgs(i).length ? '<span class="lthumbs">' + lineImgs(i).map(x => thumbBtn(x)).join('') + '</span>' : '')
+    + (Array.isArray(l.products) && l.products.length ? '<span class="lprods">' + l.products.map(p => { const in_ = (p.img ? '<img src="' + esc(p.img) + '" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.remove()">' : '') + '<span>' + esc(p.name) + '</span>'; return p.url ? '<a class="lprod" href="' + esc(p.url) + '" target="_blank" rel="noopener noreferrer">' + in_ + '</a>' : '<span class="lprod">' + in_ + '</span>'; }).join('') + '</span>' : '')
+    + linkList(i) + '</label>';
+  const pickRow = g => { const ix = q.lines.map((l, i) => (l.pick === g ? i : -1)).filter(i => i >= 0), [lo, hi] = pickRange(g);
+    return '<tr class="pickrow" data-pickrow="' + esc(g) + '"><td colspan="3"><div class="pickh">' + (lockOpt ? (q.signed ? 'Chosen from these alternatives' : 'Alternatives (choose one)') : 'Choose ONE of these') + (hi - lo > 0.004 && !q.signed ? ' <span>· total ' + aud(lo) + ' to ' + aud(hi) + ', depending on your choice</span>' : '') + '</div><div class="pickgrid">' + ix.map(i => pickCard(q.lines[i], i)).join('') + '</div></td></tr>'; };
+  const lines = q.lines.map((l, i) => { if (l.pick) return q.lines.findIndex(m => m.pick === l.pick) === i ? pickRow(l.pick) : ''; const lk = linkList(i); const cls = [lk ? 'haslinks' : '', l.optional ? 'opt' : '', l.optional && !CHOICE.has(i) ? 'off' : '', q.dollarView && isDiscLine(l) ? 'dline' : ''].filter(Boolean).join(' ');
+    return `<tr data-line="${i}"${cls ? ` class="${cls}"` : ''}><td class="ln">${l.optional ? `<label class="optl"><input type="checkbox" data-opt="${i}"${CHOICE.has(i) ? ' checked' : ''}${lockOpt ? ' disabled' : ''}><span>Optional</span></label>` : ''}${esc(l.name)}${l.desc ? `<div class="ldesc">${esc(l.desc)}</div>` : ''}${Array.isArray(l.breakdown) && l.breakdown.length ? `<div class="lbd">${l.breakdown.map(b => `<div><span>${esc(b.name)}${b.qty !== 1 ? ' ×' + esc(b.qty) : ''}</span><span>${aud(b.qty * b.priceInc)}</span></div>`).join('')}</div>` : ''}${lineImgs(i).length ? `<div class="lthumbs">${lineImgs(i).map(x => thumbBtn(x)).join('')}</div>` : ''}</td><td class="q">${l.qty === 1 ? '' : esc(l.qty)}</td><td class="a" data-amt="${i}">${aud(lineAmt(l, i))}</td></tr>` + (Array.isArray(l.products) && l.products.length ? `<tr class="prodrow" data-prodrow="${i}"><td colspan="3">${Array.isArray(l.products) && l.products.length ? `<div class="lprods">${l.products.map(p => { const in_ = `${p.img ? `<img src="${esc(p.img)}" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.remove()">` : ''}<span>${esc(p.name)}</span>`; return p.url ? `<a class="lprod" href="${esc(p.url)}" target="_blank" rel="noopener noreferrer">${in_}</a>` : `<div class="lprod">${in_}</div>`; }).join('')}</div>` : ''}</td></tr>` : '') + (lk ? `<tr class="plrow" data-linkrow="${i}"><td colspan="3">${lk}</td></tr>` : ''); }).join('');
   const s = q.signed;
   $('#app').innerHTML = `${staffPreview ? `<div class="backbar"><button type="button" id="back-edit">‹ ${draftMode ? 'Back to edit' : 'Back to the quote'}</button>${draftMode ? '<span class="notsent">🔒 Not sent yet: staff preview. Tap any part to change it.</span>' : ''}</div>` : ''}${q.practice ? '<div class="practice">🎓 PRACTICE QUOTE: for staff training only. This is not a real quote.</div>' : ''}${staffPreview && q.view ? `<div class="practice staffview" id="staffview">👁 Staff preview: exactly what the client sees. View: <b>${q.view === 'full' ? 'Full breakdown' : 'Summary'}</b> (${q.view === 'full' ? 'every material and labour line with its price' : 'Scope of Work and the total; no products, hours or rates'}).</div>` : ''}
     <header class="card">
@@ -252,6 +279,7 @@ function render() {
         ${q.client && q.client.address ? `<div>${esc(q.client.address)}</div>` : ''}
         <div>Issued ${day(q.issuedAt)} · ${q.expired ? '<b style="color:var(--warn)">Expired ' + day(q.expiresAt) + '</b>' : 'Valid until ' + day(q.expiresAt)}</div>
       </div>
+      ${q.summary ? `<h3 class="desc-h">Scope Summary</h3><div class="desc ss-sum">${esc(q.summary)}</div>` : ''}
       ${q.description ? (q.descTitle ? `<h3 class="desc-h">${esc(q.descTitle)}</h3>` : '') + `<div class="desc">${esc(q.description)}</div>` : ''}
     </section>
     ${whole.length ? `<section class="card" id="gallery">
@@ -278,13 +306,14 @@ function render() {
     <section class="card ${s ? 'done' : ''}" id="accept">
       ${s ? `<h2>Accepted</h2><p><b>Accepted by ${esc(s.name)}</b> on ${when(s.at)}, under terms version ${esc(s.termsVersion)}${s.termsDate ? ' of ' + tday(s.termsDate) : ''}.${s.discountInc ? ` Original price ${aud(s.originalInc)}, discount −${aud(s.discountInc)}, <b>price accepted ${aud(s.totalInc)}</b> inc GST.` : s.totalInc != null ? ` Total accepted: <b>${aud(s.totalInc)}</b> inc GST.` : ''}</p><p class="note">${s.photoOk ? 'Photo permission given.' : 'No photo permission.'} Thank you — we'll be in touch to book the work.</p>`
       : q.expired ? `<h2>This quote has expired</h2><p>Please contact us on ${esc(co.phone)} for an updated quote.</p>`
-      : `<h2>Accept this quote</h2>
+      : `${q.declined ? `<p class="declined">You told us you are not going ahead with this quote (${when(q.declined.at)}). Thanks for letting us know. Changed your mind? You can still accept it below, or call us on ${esc(co.phone)}.</p>` : ''}<h2>Accept this quote</h2>
         <label for="sig-name">Your full name</label>
         <input type="text" id="sig-name" autocomplete="name" maxlength="100">
         <label class="tick"><input type="checkbox" id="sig-agree"><span>I accept this quote and the <a href="#" id="open-terms-2">terms and conditions</a> (version ${TERMS.current.version}).</span></label>
         <label class="tick"><input type="checkbox" id="sig-photo"><span>Optional: you may use photos of the finished work on your website and social media (suburb only, never my name or street address).</span></label>
         <button type="button" class="primary" id="sign">Accept and sign</button>
-        <div class="msg" id="sig-msg"></div>`}
+        <div class="msg" id="sig-msg"></div>
+        ${q.canDecline && !q.declined ? `<details class="decline"><summary>No thanks, we are not going ahead</summary><label for="dec-reason">Can you tell us why? (optional)</label><textarea id="dec-reason" rows="2" maxlength="300"></textarea><button type="button" id="decline">Send "No thanks"</button><div class="msg" id="dec-msg"></div></details>` : ''}`}
     </section>
     <div class="row"><button type="button" id="pdf">Download PDF</button></div>`;
   $('#open-terms').onclick = openTerms;
@@ -297,9 +326,18 @@ function render() {
   }
   const t2 = $('#open-terms-2'); if (t2) t2.onclick = e => { e.preventDefault(); openTerms(); };
   const sg = $('#sign'); if (sg) sg.onclick = sign;
+  const dc = $('#decline'); if (dc) { if (draftMode) dc.disabled = true; else dc.onclick = decline; }
   signState();
   $('#pdf').onclick = pdf;
   document.querySelectorAll('[data-img]').forEach(b => (b.onclick = () => openViewer(+b.dataset.img)));
+  document.querySelectorAll('[data-pick]').forEach(c => c.addEventListener('change', () => {
+    const i = +c.dataset.pick, g = Q.lines[i].pick; Q.lines.forEach((l, k) => { if (l.pick === g) CHOICE.delete(k); }); CHOICE.add(i);
+    document.querySelectorAll('[data-pickcard]').forEach(el => { const k = +el.dataset.pickcard; if (Q.lines[k].pick === g) el.classList.toggle('on', k === i); });
+    document.getElementById('totals').innerHTML = totalsHtml();
+    document.querySelectorAll('[data-amt]').forEach(td => { const k = +td.dataset.amt; td.textContent = aud(lineAmt(Q.lines[k], k)); });
+    const sc = document.getElementById('sched'); if (sc) sc.innerHTML = scheduleHtml();
+    signState();
+  }));
   document.querySelectorAll('[data-opt]').forEach(c => c.addEventListener('change', () => {
     const i = +c.dataset.opt; c.checked ? CHOICE.add(i) : CHOICE.delete(i);
     c.closest('tr').classList.toggle('off', !c.checked);
@@ -377,6 +415,18 @@ function signState() { if (draftMode) { ['#sig-name', '#sig-agree', '#sig-photo'
   if (none) { msg.className = 'msg err'; msg.textContent = NONE_MSG; msg.dataset.none = '1'; }
   else if (msg.dataset.none) { msg.textContent = ''; msg.className = 'msg'; delete msg.dataset.none; }
 }
+// QUOTE_DECLINE: the client can say "No thanks" (reason optional). The office is told straight away.
+async function decline() {
+  const msg = $('#dec-msg'), btn = $('#decline');
+  if (!confirm('Tell us you are not going ahead with this quote?')) return;
+  btn.disabled = true; msg.className = 'msg'; msg.textContent = 'Sending…';
+  try {
+    const r = await fetch(API + '/client-quote/' + id + '/decline', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ reason: $('#dec-reason').value.trim() }) });
+    const j = await r.json();
+    if (!r.ok) { msg.className = 'msg err'; msg.textContent = j.error || 'That did not work. Please try again.'; btn.disabled = false; return; }
+    Q.declined = j.declined; render(); $('#accept').scrollIntoView({ behavior: 'smooth' });
+  } catch (e) { msg.className = 'msg err'; msg.textContent = 'No connection. Please try again.'; btn.disabled = false; }
+}
 async function sign() {
   const msg = $('#sig-msg'), btn = $('#sign');
   if (!totalsNow().chosenAny) { msg.className = 'msg err'; msg.textContent = NONE_MSG; return; }
@@ -440,6 +490,7 @@ async function buildPdf(doc, logo) {
   if (q.client && q.client.name) para('For: ' + q.client.name, 10);
   if (q.client && q.client.address) para(q.client.address, 10);
   para(`Issued ${day(q.issuedAt)}  ·  Valid until ${day(q.expiresAt)}`, 10);
+  if (q.summary) { y += 3; para('Scope Summary', 11, 'bold'); para(q.summary, 10); }
   if (q.description) { y += 3; if (q.descTitle) para(q.descTitle, 11, 'bold'); para(q.description, 10); }
   y += 5;
   // lines
@@ -453,10 +504,15 @@ async function buildPdf(doc, logo) {
     if (off) doc.setTextColor(140);
     doc.text(parts, L, y); doc.text(String(l.qty), 160, y, { align: 'right' }); doc.text(aud(lineAmt(l, i)).replace('−', '-'), R, y, { align: 'right' });
     y += parts.length * 4.5 + 2;
-    if (l.optional) { doc.setFontSize(8.5); doc.text(off ? 'Optional — not included' : 'Optional — included', L + 4, y - 1); doc.setFontSize(10); y += 3.5; }
+    if (l.optional) { doc.setFontSize(8.5); doc.text(l.pick ? (off ? 'Alternative — not chosen' : 'Chosen (one of the alternatives)') : off ? 'Optional — not included' : 'Optional — included', L + 4, y - 1); doc.setFontSize(10); y += 3.5; }
     if (l.desc) { doc.setFontSize(9); const d = doc.splitTextToSize(l.desc, 124); need(d.length * 4 + 1); doc.text(d, L + 4, y - 1); y += d.length * 4 + 1; doc.setFontSize(10); }
     if (Array.isArray(l.breakdown)) { doc.setFontSize(8.5); for (const b of l.breakdown) { need(4); doc.text(doc.splitTextToSize(b.name + (b.qty !== 1 ? ' x' + b.qty : ''), 110)[0], L + 4, y - 1); doc.text(aud(b.qty * b.priceInc).replace('−', '-'), 160, y - 1, { align: 'right' }); y += 4; } doc.setFontSize(10); y += 1; }
     doc.setTextColor(0);
+    for (const p of (Array.isArray(l.products) ? l.products : [])) {   // the products inside a bundle: name and Reece link
+      const t = doc.splitTextToSize('• ' + p.name, 120)[0]; need(5); doc.setFontSize(9);
+      if (p.url) { doc.setTextColor(26, 86, 176); doc.textWithLink(t, L + 4, y - 0.5, { url: p.url }); } else doc.text(t, L + 4, y - 0.5);
+      doc.setTextColor(0); doc.setFontSize(10); y += 4.2;
+    }
     for (const k of LINKS.filter(k => k.line === i)) {
       const t = doc.splitTextToSize(`[${k.n}] ${k.title} – ${k.type || 'Information'}`, 120)[0];
       need(5); doc.setFontSize(9); doc.setTextColor(26, 86, 176); doc.textWithLink(t, L + 4, y - 0.5, { url: k.url }); doc.setTextColor(0); doc.setFontSize(10); y += 4.2;
@@ -566,7 +622,18 @@ if (draftMode) document.addEventListener('click', e => {
     const r = await fetch(API + '/client-quote/' + id + '/view', { headers: staffPreview ? { 'x-staff-preview': '1' } : {} });
     const j = await r.json();
     if (!r.ok) { $('#app').innerHTML = '<div class="center">' + esc(j.error || 'This quote could not be loaded.') + '</div>'; return; }
+    // QUOTES_PAGE: this link was replaced by a newer version: say so, and point to the latest one
+    if (j.replaced) {
+      const co = (j.company && j.company.name) || 'Innovation Plumbing + Design', same = (() => { try { return new URL(j.latestLink).origin === location.origin; } catch (e) { return false; } })();
+      $('#app').innerHTML = '<div class="center" style="max-width:520px;margin:40px auto;padding:24px;border:1px solid #d1d5db;border-radius:14px;background:#fff"><h2 style="margin:0 0 10px">This quote has been replaced</h2>'
+        + '<p style="line-height:1.5">' + esc(co) + ' has sent you an updated quote for job ' + esc(j.jobNumber) + '. This earlier version can no longer be accepted.</p>'
+        + '<p><a id="latest" href="' + esc(j.latestLink) + '" style="display:inline-block;padding:14px 20px;border-radius:10px;background:#111;color:#fff;font-weight:700;text-decoration:none">Open the latest quote</a></p>'
+        + '<p style="font-size:13px;color:#6b7280">Questions? Call 07 3073 2666 or email info@innovationplumbing.com.au</p></div>';
+      if (same) $('#latest').onclick = e => { e.preventDefault(); location.hash = j.latestId; location.reload(); };
+      return;
+    }
     Q = j; SHOWN = await shownTerms(); showTermsPanel(); render();
+    if (j.replacedNotice) document.body.insertAdjacentHTML('afterbegin', '<div style="background:#fef3c7;color:#78350f;padding:10px 14px;font:600 14px/1.4 system-ui;text-align:center">STAFF VIEW: this is an earlier version (' + (j.replacedNotice.archived ? 'discarded' : 'kept') + '). The client&#39;s link to it says "This quote has been replaced" and points to <a href="' + esc(j.replacedNotice.latestLink.replace('/quote.html#', '/quote.html?staff=1#')) + '" onclick="setTimeout(()=>location.reload(),50)">the latest version</a>.</div>');
   } catch (e) { $('#app').innerHTML = '<div class="center">Your quote could not be loaded. Please check your connection and try again.</div>'; }
 })();
 </script>
