@@ -1481,7 +1481,7 @@ body.sm-on .top-logo-mark{width:26px;height:26px;font-size:14px}
 
     <!-- QUOTE -->
     <div class="screen" id="screen-quote">
-      <div class="qf-bar" id="qf-bar" hidden><div class="qf-cur" id="qf-cur"></div><button type="button" class="qf-open" data-qfopen>🔎 Open an earlier quote</button></div>
+      <div class="qf-bar" id="qf-bar" hidden><div class="qf-cur" id="qf-cur"></div><div class="qf-btns"><button type="button" class="qf-open" data-qfopen>🔎 Open an earlier quote</button><button type="button" class="qf-clear" data-qfclear>🗑 Clear quote / start again</button></div></div>
       <div class="quote-wrap">
         <div class="gp-panel" id="gp-panel"></div>
         <div class="gp-discount" id="gp-discount" style="display:none">
@@ -3776,6 +3776,7 @@ function exportQuote() {
 function sm8SendBody(totalInc,jobNumber,jobDescription,invoiceDescription,diaryNote,sbT){return {quoteItems:(typeof usCur==='function'&&usCur()?quote.filter(i=>i.id!=='uplift'):quote).map(i=>({name:i.name,qty:i.qty,price:typeof qp==='function'?Math.round(qp(i)*100)/100:i.price,...(typeof usShare==='function'&&usShare(i)?{basePrice:Number(i.price),upliftInc:Math.round(usShare(i)*100)/100}:{}),cost:quoteLineCost(i),code:i.code||'',type:i.type||'reece',uuid:i.type==='bundle'?i.id:'',...(i.type==='bundle'&&i.mod&&typeof bmOn==='function'&&bmOn()?{bundleMod:i.mod.parts.filter(p=>Number(p.qty)>0).map(p=>{const o=(i.mod.orig||[]).find(x=>x.uuid&&x.uuid===p.uuid);return {uuid:p.uuid||'',code:p.code||'',name:p.name,qty:Number(p.qty),sell:Number(p.sell)||0,cost:Number(p.cost)||0,...(typeof blabOn==='function'&&blabOn()&&o&&Math.abs((Number(o.sell)||0)-(Number(p.sell)||0))>0.004?{ownSell:Number(p.sell)||0}:{})};})}:{}),...(i.type==='labour'?{lineKind:lineKindOf(i)}:{})})),totalInc,jobNumber,...(jobDescription?{jobDescription}:{}),...(invoiceDescription?{invoiceDescription}:{}),...(diaryNote?{diaryNote}:{}),...(sbT&&sbT.scopeBilling?{scopeBilling:sbT.scopeBilling}:{})};}
 async function sendQuoteToSM8() {
   if(!quote.length){showToast('Nothing to send');return;}
+  if (typeof qfSendOk === 'function' && !(await qfSendOk())) return;   // QUOTE_FRESH: the quote must match its job
   // Never send a null/NaN price or quantity — stop and say which line instead.
   const badLines = quote.filter(i => !Number.isFinite(Number(i.price)) || !Number.isFinite(Number(i.qty)));
   if (badLines.length) { showToast('❌ Not sent — no valid price on: ' + badLines.map(i => i.name).join(', ')); return; }
@@ -7558,7 +7559,7 @@ document.addEventListener('input', e => {
 // ── REPORT A PROBLEM ─────────────────────────────────────────────────────────
 // Logged-in staff only. Their words plus what the app knows (screen, version, phone, recent errors and — if
 // ticked — the job number and quote lines). Saved on our server and emailed to Matt. Never to ServiceM8.
-const APP_VERSION = '2026-12-08c pilot';   // bump on every release: logged-in phones see the change and refresh (nvCheck)
+const APP_VERSION = '2026-12-08d pilot';   // bump on every release: logged-in phones see the change and refresh (nvCheck)
 const RP_ERRORS = [];
 window.addEventListener('error', e => { RP_ERRORS.push(new Date().toISOString().slice(11, 19) + ' ' + String(e.message || 'error').slice(0, 200) + (e.filename ? ' @' + String(e.filename).split('/').pop() + ':' + e.lineno : '')); if (RP_ERRORS.length > 20) RP_ERRORS.shift(); });
 window.addEventListener('unhandledrejection', e => { RP_ERRORS.push(new Date().toISOString().slice(11, 19) + ' ' + String((e.reason && e.reason.message) || e.reason || 'rejected').slice(0, 200)); if (RP_ERRORS.length > 20) RP_ERRORS.shift(); });
@@ -7642,13 +7643,125 @@ function qfBuild() {
 function qfRender() {
   let bar = document.getElementById('qf-bar');
   if (!bar && qfOn()) { const scr = document.getElementById('screen-quote'); if (!scr) return;   // the guided quote rebuilds the screen: put the bar back at the top
-    bar = document.createElement('div'); bar.className = 'qf-bar'; bar.id = 'qf-bar'; bar.innerHTML = '<div class="qf-cur" id="qf-cur"></div><button type="button" class="qf-open" data-qfopen>🔎 Open an earlier quote</button>'; scr.prepend(bar); }
+    bar = document.createElement('div'); bar.className = 'qf-bar'; bar.id = 'qf-bar'; bar.innerHTML = QF_BAR; scr.prepend(bar); }
   if (!bar) return;
   bar.hidden = !qfOn(); if (bar.hidden) return;
-  const client = (typeof gqClientLine === 'function' && gqClientLine()) || (qfInfo && qfInfo.job === qdJob ? qfInfo.client : '');
+  const cqd = qdJob && typeof cqClientGet === 'function' ? cqClientGet(qdJob) : null;   // the client of the job this quote belongs to (not of a number still being typed)
+  const client = (cqd && cqd.name) || (qfInfo && qfInfo.job === qdJob ? qfInfo.client : '') || (qfBoxJob() === qdJob && typeof gqClientLine === 'function' ? gqClientLine() : '');
   const ver = qfInfo && qfInfo.job === qdJob && qfInfo.version ? ' · version ' + qfInfo.version + (qfInfo.status ? ' (' + qfInfo.status + ')' : '') : '';
-  document.getElementById('qf-cur').innerHTML = qdJob ? '📋 <b>Job ' + escHtml(qdJob) + '</b>' + (client ? ' · ' + escHtml(client) : '') + escHtml(ver) : (quote.length ? '📋 <b>New quote</b> · no job number yet' : '📋 <b>New quote</b>');
+  const addr = qfAddrOf(qdJob) || (qfInfo && qfInfo.job === qdJob ? qfInfo.address || '' : ''), bad = qfMismatch();
+  document.getElementById('qf-cur').innerHTML = (qdJob ? '📋 <b>Job ' + escHtml(qdJob) + '</b>' + (client ? ' · ' + escHtml(client) : '') + escHtml(ver) + (addr ? '<div class="qf-addr">📍 ' + escHtml(addr) + '</div>' : '') : (quote.length ? '📋 <b>New quote</b> · no job number yet' : '📋 <b>New quote</b>'))
+    + (bad ? '<div class="qf-bad">⚠ ' + escHtml(bad) + '</div>' : '');
+  const oc = document.getElementById('qs-clear'); if (oc) oc.hidden = true;   // the Clear button lives in this bar now
+  qfForCard();
 }
+const QF_BAR = "<div class=\"qf-cur\" id=\"qf-cur\"></div><div class=\"qf-btns\"><button type=\"button\" class=\"qf-open\" data-qfopen>🔎 Open an earlier quote</button><button type=\"button\" class=\"qf-clear\" data-qfclear>🗑 Clear quote / start again</button></div>";
+// ONE QUOTE = ONE JOB (Matt 8 Dec, after 7698/7679): the quote remembers the job it was built for (job number, client and
+// address from ServiceM8: qfFor, saved with the draft). Typing another job number never carries anything across: it asks,
+// keeps the old quote saved, and starts a blank quote for the new job. Send (ServiceM8 or client link) refuses if the
+// job number box, the client or the address does not match the job the quote was built for.
+let qfFor = null;   // { job, client, address } the job this quote was built for
+function qfAddrOf(job) { const d = job && typeof cqClientGet === 'function' ? cqClientGet(job) : null; return d && d.sm8 ? d.sm8.address || '' : ''; }
+function qfClientOf(job) { const d = job && typeof cqClientGet === 'function' ? cqClientGet(job) : null; return d ? [d.name, d.sm8 && d.sm8.address].filter(Boolean).join(', ') : ''; }
+function qfBoxJob() { return ((document.getElementById('job-number-input') || {}).value || '').trim(); }
+function qfMismatch() {
+  if (!qfOn()) return '';
+  const jv = qfBoxJob();
+  if (qdJob && jv && jv !== qdJob) return 'This quote is for job ' + qdJob + ', but the box says ' + jv + '. Nothing will be sent until they match.';
+  if (qfFor && qdJob && qfFor.job !== qdJob) return 'This quote was built for job ' + qfFor.job + ', not job ' + qdJob + '. Nothing will be sent.';
+  return '';
+}
+function qfStampNow() {
+  if (!qfOn() || !qdJob || qfFor) return;
+  const d = typeof cqClientGet === 'function' ? cqClientGet(qdJob) : null; if (!d || !d.sm8) return;
+  qfFor = { job: qdJob, client: d.sm8.name || '', address: d.sm8.address || '' }; if (typeof qdSave === 'function') qdSave();
+}
+// the job number box changed (on leaving it). true = handled here.
+function qfJobSwitch(nj) {
+  const jn = document.getElementById('job-number-input');
+  const back = () => { if (jn) { jn.value = qdJob; jn.dispatchEvent(new Event('input', { bubbles: true })); } if (typeof qnRender === 'function') qnRender(); qfRender(); };
+  if (!qdJob || !qdHas(qdSnap())) { qfFor = null; return false; }   // nothing from another job on the screen: as before
+  if (!nj) { showToast('A quote keeps its job number. To quote another job, type its number.'); back(); return true; }
+  const old = qdJob, oc = qfClientOf(old);
+  let saved = true; try { qdSaveNow(); const d = qdRead().drafts[old]; saved = !!d && qdBody(d) === qdBody(qdSnap()); } catch (e) { saved = false; }
+  const msg = 'You changed the job number from ' + old + (oc ? ' (' + oc + ')' : '') + ' to ' + nj + '.\n\nA quote belongs to ONE job. The scopes, summary, lines, bundles, discount, notes and photos of job ' + old + ' will NOT come across.\n\n'
+    + (saved ? 'OK = start a blank quote for job ' + nj + '. The quote for job ' + old + ' is saved: open it again any time from 🔎 Open an earlier quote.' : '⚠ The quote for job ' + old + ' could NOT be saved on this phone. OK = start a blank quote for job ' + nj + ' and LOSE the quote on the screen.')
+    + '\nCancel = go back to job ' + old + '.';
+  if (!confirm(msg)) { back(); return true; }
+  if (saved && typeof vrOn === 'function' && vrOn() && typeof vrPush === 'function') { try { vrPush(); } catch (e) {} }   // a saved version on our server too
+  const st = qdRead(), had = qdHas(st.drafts[nj]);
+  if (had) { st.drafts['x' + st.drafts[nj].savedAt] = { ...st.drafts[nj], kept: 'replaced' }; delete st.drafts[nj]; }   // job ${nj}'s own earlier quote stays as a copy
+  st.current = nj; qdWrite(st);
+  qdClearScreen(); qfInfo = null; qfFor = null;
+  ['qd-banner', 'vr-warn'].forEach(id => { const b = document.getElementById(id); if (b) b.hidden = true; });
+  qdJob = nj; if (jn) { jn.value = nj; jn.dispatchEvent(new Event('input', { bubbles: true })); }
+  if (typeof gqRefresh === 'function') gqRefresh();
+  qdRenderList(); if (typeof qnRender === 'function') qnRender(); qfStampNow();
+  if (typeof vrCheck === 'function') vrCheck(nj);
+  showToast('Blank quote for job ' + nj + (had ? ' (it has an earlier quote: 🔎 Open an earlier quote)' : '') + '. Job ' + old + ' is saved.');
+  return true;
+}
+// before ANY send (ServiceM8 or client link): the quote must match the job it was built for
+async function qfSendOk() {
+  if (!qfOn()) return true;
+  const job = qfBoxJob(); if (!job) return true;
+  const no = m => { alert('Not sent.\n\n' + m); qfRender(); return false; };
+  const fix = 'To quote job ' + job + ', tap 🗑 Clear quote / start again (or Build a quote on Home) for a blank quote for that job.';
+  if (qdJob && qdJob !== job) return no('This quote was built for job ' + qdJob + (qfClientOf(qdJob) ? ' (' + qfClientOf(qdJob) + ')' : '') + ', but the job number box says ' + job + '.\n\nPut ' + qdJob + ' back to send it to that job. ' + fix);
+  if (qfFor && qfFor.job !== job) return no('This quote was built for job ' + qfFor.job + ' (' + [qfFor.client, qfFor.address].filter(Boolean).join(', ') + '), not job ' + job + '.\n\n' + fix);
+  let sm = null; try { sm = await authFetch('/client-quote/job/' + encodeURIComponent(job) + '/client'); } catch (e) {}
+  if (!sm) return true;   // ServiceM8 cannot be read right now: the job number checks above still hold
+  if (!qfFor) { qfFor = { job, client: sm.name || '', address: sm.address || '' }; if (typeof qdSave === 'function') qdSave(); return true; }
+  const n = s => String(s || '').toLowerCase().replace(/[^a-z0-9]/g, '');
+  const badA = n(qfFor.address) && n(sm.address) && n(qfFor.address) !== n(sm.address), badC = n(qfFor.client) && n(sm.name) && n(qfFor.client) !== n(sm.name);
+  if (badA || badC) {
+    const what = (badA ? 'address' : '') + (badA && badC ? ' and ' : '') + (badC ? 'client' : '');
+    if (confirm('Not sent: job ' + job + '\'s ' + what + ' in ServiceM8 does not match this quote.\n\nThis quote was built for: ' + [qfFor.client, qfFor.address].filter(Boolean).join(', ') + '\nServiceM8 now says: ' + [sm.name, sm.address].filter(Boolean).join(', ') + '\n\nOK = the job was only corrected in ServiceM8 and this quote IS for it: update the quote, then tap Send again.\nCancel = leave it (not sent).')) { qfFor = { job, client: sm.name || '', address: sm.address || '' }; if (typeof qdSave === 'function') qdSave(); qfRender(); }
+    return false;
+  }
+  return true;
+}
+// "This quote is for" card on the Review, Preview and Send steps
+function qfForCard() {
+  const steps = document.getElementById('qs-steps'); if (!steps) return;
+  let c = document.getElementById('qf-for');
+  if (!c) { c = document.createElement('div'); c.id = 'qf-for'; c.className = 'qf-for'; steps.insertBefore(c, steps.firstChild); }
+  const pg = typeof gqPage !== 'undefined' ? gqPage : '';
+  c.hidden = !(qfOn() && document.getElementById('gq-bar') && ['review', 'preview', 'send'].includes(pg));
+  if (c.hidden) return;
+  const job = qdJob || qfBoxJob(), d = job && typeof cqClientGet === 'function' ? cqClientGet(job) : null, bad = qfMismatch();
+  c.classList.toggle('bad', !!bad);
+  c.innerHTML = '<div class="qf-for-k">This quote is for</div><div class="qf-for-v"><b>' + (job ? 'Job ' + escHtml(job) : 'No job number yet') + '</b>' + (d && d.name ? ' · ' + escHtml(d.name) : '') + '</div>'
+    + (d && d.sm8 && d.sm8.address ? '<div class="qf-for-a">📍 ' + escHtml(d.sm8.address) + '</div>' : '') + (bad ? '<div class="qf-bad">⚠ ' + escHtml(bad) + '</div>' : '<div class="qf-for-s">Check this is the right client before you send.</div>');
+}
+if (typeof gqShow === 'function') { const qfGs = gqShow; gqShow = function () { const r = qfGs.apply(this, arguments); try { qfForCard(); } catch (e) {} return r; }; }
+document.addEventListener('input', e => { if (e.target && e.target.id === 'job-number-input' && qfOn()) setTimeout(qfRender, 0); });
+// 🗑 Clear quote / start again (top of every step): ask, offer to save it first, then a blank quote
+function qfClearAsk() {
+  if (!qfOn()) return;
+  const has = qdHas(qdSnap()), old = document.getElementById('qf-clr'); if (old) old.remove();
+  const back = document.createElement('div'); back.className = 'rp-back'; back.id = 'qf-clr';
+  back.innerHTML = '<div class="rp-card" role="dialog" aria-modal="true"><h3>Clear this quote and start a new blank one?</h3>'
+    + (has ? '<label class="qf-clr-save"><input type="checkbox" id="qf-clr-save" checked> Save this quote as a draft first (open it again any time from 🔎 Open an earlier quote)</label>' : '<div class="rp-small">There is nothing on this quote yet.</div>')
+    + '<div class="rp-row qf-clr-row"><button type="button" id="qf-clr-no">Cancel</button><button type="button" id="qf-clr-yes" class="qf-clr-go">Clear</button></div></div>';
+  document.body.appendChild(back);
+  back.addEventListener('click', e => { if (e.target === back) back.remove(); });
+  document.getElementById('qf-clr-no').onclick = () => back.remove();
+  document.getElementById('qf-clr-yes').onclick = () => {
+    const save = !has || (document.getElementById('qf-clr-save') || {}).checked;
+    back.remove();
+    if (!save && qdOn()) {   // not saved as a draft: the phone keeps a "cleared copy" only (nothing is ever lost)
+      qdSaveNow(); const st = qdRead(), k = qdJob, d = st.drafts[k];
+      if (qdHas(d)) { st.drafts['x' + d.savedAt] = { ...d, kept: 'cleared' }; delete st.drafts[k]; }
+      st.current = ''; qdWrite(st);
+      qdClearScreen(); qfInfo = null; qfFor = null;
+      ['qd-banner', 'vr-warn'].forEach(id => { const b = document.getElementById(id); if (b) b.hidden = true; });
+      qdRenderList(); if (typeof gqGo === 'function' && document.getElementById('gq-bar')) gqGo('job'); qfRender();
+    } else qfBuild();
+    showToast(save && has ? 'Saved as a draft. New blank quote.' : 'New blank quote.');
+  };
+}
+document.addEventListener('click', e => { if (e.target.closest && e.target.closest('[data-qfclear]')) qfClearAsk(); });
 // Changing the job number of a quote that has lines: ask first (true = go ahead)
 function qfMoveOk(nj) {
   if (!qfOn() || !qdJob || !nj || !qdHas(qdSnap())) return true;
@@ -7719,8 +7832,13 @@ function qfDone() {
 }
 document.addEventListener('click', e => { if (e.target.closest && e.target.closest('[data-qfopen]')) qfSheet(); });
 (function () {
-  const css = '.qf-bar[hidden]{display:none}.qf-bar{display:flex;gap:8px;align-items:center;justify-content:space-between;padding:6px 12px;background:var(--surface);border-bottom:1px solid var(--border2);font-size:14px;position:sticky;top:0;z-index:5}'
-    + '.qf-cur{flex:1;min-width:0;line-height:1.3;overflow-wrap:anywhere}.qf-open{flex:none;min-height:36px;border-radius:9px;border:1px solid var(--border2);background:var(--surface2);color:var(--text);font-weight:700;font-size:13px;padding:0 10px}'
+  const css = '.qf-btns{display:flex;gap:8px;width:100%}.qf-btns>button{flex:1 1 0;min-height:48px;font-family:var(--font)!important;font-size:14px!important;padding:4px 8px!important;line-height:1.2}'
+    + '.qf-clear{border-radius:10px;border:2px solid #d97706;background:#fffbeb;color:#92400e;font-weight:800;cursor:pointer}.qf-clear:active{background:#fde68a}'
+    + '.qf-addr{font-size:13px;color:var(--text-mid);margin-top:1px}.qf-bad{margin-top:4px;padding:6px 8px;border-radius:8px;background:#fef2f2;color:#991b1b;border:1px solid #fca5a5;font-weight:700;font-size:13px}'
+    + '.qf-for{margin:8px 0 10px;padding:10px 12px;border-radius:12px;border:2px solid #2563eb;background:#eff6ff;color:#0f172a;font-size:15px}.qf-for.bad{border-color:#dc2626;background:#fef2f2}.qf-for[hidden]{display:none}.qf-for-k{font-size:12px;font-weight:800;text-transform:uppercase;letter-spacing:.04em;color:#1d4ed8}.qf-for-a{font-size:14px;margin-top:2px}.qf-for-s{font-size:12px;color:#475569;margin-top:4px}'
+    + '.qp-ask-sub{font-size:13px;color:#4b5563;margin:-2px 2px 10px}.qf-clr-save{display:flex;gap:10px;align-items:flex-start;font-size:15px;margin:10px 0;line-height:1.35}.qf-clr-save input{width:22px;height:22px;flex:none;margin-top:1px}.qf-clr-row button{min-height:48px;flex:1;font-size:16px}.qf-clr-go{background:#b45309!important;color:#fff!important;border-color:#b45309!important;font-weight:800}'
+    + '.qf-bar[hidden]{display:none}.qf-bar{display:flex;flex-wrap:wrap;gap:6px 8px;align-items:center;justify-content:space-between;padding:6px 12px;background:var(--surface);border-bottom:1px solid var(--border2);font-size:14px;position:sticky;top:0;z-index:5}'
+    + '.qf-cur{flex:1 1 100%;min-width:0;line-height:1.3;overflow-wrap:anywhere}.qf-open{flex:none;min-height:36px;border-radius:9px;border:1px solid var(--border2);background:var(--surface2);color:var(--text);font-weight:700;font-size:13px;padding:0 10px}'
     + '.qf-list{max-height:60vh;overflow:auto;margin-top:8px}.qf-item{display:block;width:100%;text-align:left;padding:9px 10px;margin:6px 0;border:1px solid var(--border2);border-radius:10px;background:var(--surface);color:var(--text);font-size:15px}.qf-sub{font-size:12px;color:var(--text-mid);margin-top:2px}';
   const st = document.createElement('style'); st.textContent = css; document.head.appendChild(st);
 })();
@@ -7737,7 +7855,7 @@ const qdOn = () => !!(CURRENT_USER && PILOT_UI && qdKey());
 function qdRead() { try { const st = JSON.parse(localStorage.getItem(qdKey()) || 'null'); if (st && st.drafts) return st; } catch (e) {} return { current: '', drafts: {} }; }
 function qdWrite(st) { try { localStorage.setItem(qdKey(), JSON.stringify(st)); return true; } catch (e) { showToast('⚠ Phone storage full — the draft could not be saved'); return false; } }
 const qdTexts = () => { const o = {}; document.querySelectorAll('[data-qtext]').forEach(t => (o[t.dataset.qtext] = t.value)); return o; };
-const qdSnap = () => ({ job: qdJob, lines: JSON.parse(JSON.stringify(quote)), jobType: quoteJobType, discountPct: quoteDiscountPct, texts: qdTexts(), swms: JSON.parse(JSON.stringify(swState)), savedAt: Date.now() });
+const qdSnap = () => ({ job: qdJob, lines: JSON.parse(JSON.stringify(quote)), jobType: quoteJobType, discountPct: quoteDiscountPct, texts: qdTexts(), swms: JSON.parse(JSON.stringify(swState)), forJob: (typeof qfFor !== 'undefined' && qfFor) ? { ...qfFor } : null, savedAt: Date.now() });
 const qdHas = d => !!d && ((d.lines || []).length > 0 || Object.entries(d.texts || {}).some(([k, v]) => k !== 'ipd_scope_use' && k !== 'ipd_inv_mode' && k !== 'ipd_ladder' && v && String(v).trim()));
 const qdBody = d => JSON.stringify([d.lines, d.jobType, d.discountPct, d.texts, d.swms || null]);
 const qdTotal = d => (d.lines || []).reduce((t, i) => t + (Number(i.price) || 0) * (Number(i.qty) || 0), 0);
@@ -7779,7 +7897,7 @@ function qdApply(d) {
     document.querySelectorAll('[data-qtext]').forEach(t => { t.value = (d.texts || {})[t.dataset.qtext] || ''; try { localStorage.setItem(t.dataset.qtext, t.value); } catch (e) {} });
     const qd = document.getElementById('qd-custom'); if (qd) qd.value = quoteDiscountPct && ![5, 10, 15].includes(quoteDiscountPct) ? quoteDiscountPct : '';
     const jn = document.getElementById('job-number-input'); if (jn) jn.value = d.job || '';
-    qdJob = d.job || '';
+    qdJob = d.job || ''; if (typeof qfFor !== 'undefined') qfFor = d.forJob || null;
   } finally { qdBusy = false; }
   updateQuoteUI(); renderQuote(); if (typeof renderQResults === 'function') renderQResults();
   if (typeof cqRender === 'function') cqRender();
@@ -7787,7 +7905,7 @@ function qdApply(d) {
 function qdClearScreen() {
   qdBusy = true;
   try {
-    quote = []; quoteJobType = null; quoteDiscountPct = 0; qdJob = ''; swState = swEmpty();
+    quote = []; quoteJobType = null; quoteDiscountPct = 0; qdJob = ''; swState = swEmpty(); if (typeof qfFor !== 'undefined') qfFor = null;
     document.querySelectorAll('[data-qtext]').forEach(t => { t.value = ''; try { localStorage.removeItem(t.dataset.qtext); } catch (e) {} });
     const qd = document.getElementById('qd-custom'); if (qd) qd.value = '';
     const jn = document.getElementById('job-number-input'); if (jn) jn.value = '';
@@ -7809,7 +7927,7 @@ function qdJobChanged(raw) {
   if (!qdOn()) return;
   const nj = String(raw || '').trim(); if (nj && !/^\d{1,8}$/.test(nj)) return;
   if (nj === qdJob) return;
-  if (typeof qfMoveOk === 'function' && !qfMoveOk(nj)) return;   // QUOTE_FRESH: ask before a quote moves to another job
+  if (typeof qfOn === 'function' && qfOn() && qfJobSwitch(nj)) return;   // QUOTE_FRESH: one quote = one job; another job number = a blank quote for it
   const st = qdRead(), cur = qdSnap(), target = st.drafts[nj];
   if (qdHas(target) && (!qdHas(cur) || qdBody(target) !== qdBody(cur))) {
     const msg = 'Job ' + nj + ' already has a saved quote on this phone (' + (target.lines || []).length + ' lines, $' + qdTotal(target).toFixed(2) + ', saved ' + qdWhen(target.savedAt) + ').\n\nOK = open that saved quote' + (qdHas(cur) ? ' (the lines on screen stay saved under ' + (qdJob ? 'job ' + qdJob : '"no job number"') + ')' : '') + '.\nCancel = keep the lines on screen for job ' + nj + ' (the older one is kept in Drafts).';
@@ -7818,7 +7936,7 @@ function qdJobChanged(raw) {
   }
   // move the lines on screen to the new job number
   if (st.drafts[qdJob] && qdJob !== nj) { delete st.drafts[qdJob]; qdWrite(st); }
-  qdJob = nj; qdSaveNow(); qdRenderList();
+  qdJob = nj; if (typeof qfStampNow === 'function') qfStampNow(); qdSaveNow(); qdRenderList();
   if (typeof vrCheck === 'function') vrCheck(nj);
 }
 function qdBanner(d, how) {
@@ -8155,6 +8273,7 @@ function qeBind() {
 async function cqSend() {
   const out = document.getElementById('cq-result'), built = await cqBody(); if (!built) return;
   const { job, client } = built;
+  if (typeof qfSendOk === 'function' && !(await qfSendOk())) return;   // QUOTE_FRESH: the quote must match its job
   const btn = document.getElementById('cq-send'); btn.disabled = true; btn.textContent = 'Making the link…';
   try {
     if (typeof hubOn === 'function' && hubOn()) try { const g = calcGP(); if (g.sellEx > 0) built.body.gp = { pct: Math.round((g.sellEx - g.cost) / g.sellEx * 1000) / 10, profitEx: Math.round((g.sellEx - g.cost) * 100) / 100, complete: !g.hasBundle && !g.noCost }; } catch (e) {}
@@ -8203,6 +8322,7 @@ async function cqClientLoad(job, fresh) {
     // keep the tech's changes; a fresh read only replaces them when asked ("Use ServiceM8 details")
     const d = !old || fresh ? { sm8, name: sm8.name, contacts: sm8.contacts.slice(0, CQ_MAX_CONTACTS).map(c => ({ ...c })), at: Date.now() } : { ...old, sm8, at: Date.now() };
     cqClientSave(job, d); cqClientMsg = '';
+    if (typeof qfStampNow === 'function' && job === qdJob) { qfStampNow(); qfRender(); }
   } catch (e) { cqClientMsg = e.message; }
   cqClientRender();
 }
@@ -11305,8 +11425,11 @@ function qpAsk(job, live) {
     hubSheet('<div class="hub-sh-head"><b>Job ' + escHtml(job) + ' already has a quote</b></div>'
       + '<div class="hub-note">The client has ' + escHtml(v) + '. This new quote becomes the CURRENT version. The client\'s old link will say "This quote has been replaced" and point to the new one, so there are never two live versions.</div>'
       + '<div class="k-sub">Keep the old version as well, or discard it?</div>'
-      + '<div class="hub-sh-btns qp-ask"><button class="k-btn big" data-qpk="keep">Keep it (listed as Superseded under the new one)</button>'
-      + '<button class="k-btn big alt" data-qpk="discard">Discard it (hidden from the list; nothing is deleted, an owner can restore it)</button>'
+      + (typeof qfOn === 'function' && qfOn()
+        ? '<div class="hub-sh-btns qp-ask"><button class="k-btn big" data-qpk="keep">Update and save the old quote</button><div class="qp-ask-sub">The old version is kept, listed as Superseded under the new one.</div>'
+          + '<button class="k-btn big alt" data-qpk="discard">Update and discard the old quote</button><div class="qp-ask-sub">The old version is hidden and archived. Nothing is deleted: an owner can restore it from the Quotes page.</div>'
+        : '<div class="hub-sh-btns qp-ask"><button class="k-btn big" data-qpk="keep">Keep it (listed as Superseded under the new one)</button>'
+          + '<button class="k-btn big alt" data-qpk="discard">Discard it (hidden from the list; nothing is deleted, an owner can restore it)</button>')
       + '<button class="k-btn ghost" data-qpk="">Cancel (don\'t send yet)</button></div>');
     document.getElementById('hub-sheet').onclick = e => { const b = e.target.closest('[data-qpk]'); if (!b) return; hubSheetClose(); resolve(b.dataset.qpk || null); };
   });
