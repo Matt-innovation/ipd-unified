@@ -622,7 +622,18 @@ if (draftMode) document.addEventListener('click', e => {
     const r = await fetch(API + '/client-quote/' + id + '/view', { headers: staffPreview ? { 'x-staff-preview': '1' } : {} });
     const j = await r.json();
     if (!r.ok) { $('#app').innerHTML = '<div class="center">' + esc(j.error || 'This quote could not be loaded.') + '</div>'; return; }
+    // QUOTES_PAGE: this link was replaced by a newer version: say so, and point to the latest one
+    if (j.replaced) {
+      const co = (j.company && j.company.name) || 'Innovation Plumbing + Design', same = (() => { try { return new URL(j.latestLink).origin === location.origin; } catch (e) { return false; } })();
+      $('#app').innerHTML = '<div class="center" style="max-width:520px;margin:40px auto;padding:24px;border:1px solid #d1d5db;border-radius:14px;background:#fff"><h2 style="margin:0 0 10px">This quote has been replaced</h2>'
+        + '<p style="line-height:1.5">' + esc(co) + ' has sent you an updated quote for job ' + esc(j.jobNumber) + '. This earlier version can no longer be accepted.</p>'
+        + '<p><a id="latest" href="' + esc(j.latestLink) + '" style="display:inline-block;padding:14px 20px;border-radius:10px;background:#111;color:#fff;font-weight:700;text-decoration:none">Open the latest quote</a></p>'
+        + '<p style="font-size:13px;color:#6b7280">Questions? Call 07 3073 2666 or email info@innovationplumbing.com.au</p></div>';
+      if (same) $('#latest').onclick = e => { e.preventDefault(); location.hash = j.latestId; location.reload(); };
+      return;
+    }
     Q = j; SHOWN = await shownTerms(); showTermsPanel(); render();
+    if (j.replacedNotice) document.body.insertAdjacentHTML('afterbegin', '<div style="background:#fef3c7;color:#78350f;padding:10px 14px;font:600 14px/1.4 system-ui;text-align:center">STAFF VIEW: this is an earlier version (' + (j.replacedNotice.archived ? 'discarded' : 'kept') + '). The client&#39;s link to it says "This quote has been replaced" and points to <a href="' + esc(j.replacedNotice.latestLink.replace('/quote.html#', '/quote.html?staff=1#')) + '" onclick="setTimeout(()=>location.reload(),50)">the latest version</a>.</div>');
   } catch (e) { $('#app').innerHTML = '<div class="center">Your quote could not be loaded. Please check your connection and try again.</div>'; }
 })();
 </script>
