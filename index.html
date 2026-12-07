@@ -11114,6 +11114,168 @@ function qpAsk(job, live) {
   });
 }
 
+// ── STOCK EDITING (STOCK_EDIT=on, logged in; owners and the "Edit stock" tick) ─────────────────────────────
+// In Stock: "Edit stock" opens a sheet to add a product from a Reece code, add another supplier's product, find and
+// change one (details, prices, supplier, van quantity, minimum level) or switch it off / on. Nothing is written to
+// ServiceM8 until an owner taps Confirm (the server backs up first and reads it back). Recent changes with Undo.
+// The van list takes the van quantities and minimum levels set here (for everyone logged in). Off = as before.
+function seOn() { return !!(CURRENT_USER && typeof cqFeat !== 'undefined' && cqFeat && cqFeat.stockEdit); }
+function seCan() { return seOn() && (CURRENT_USER.role === 'owner' || CURRENT_USER.canManageUsers || !!(CURRENT_USER.access || {}).editStock); }
+function seOwner() { return !!(CURRENT_USER && (CURRENT_USER.role === 'owner' || CURRENT_USER.canManageUsers)); }
+const seMoney = n => '$' + (Number(n) || 0).toLocaleString('en-AU', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+let seOrig = null, seItems = [], seTab = 'reece', seEdit = null, seLoaded = false;
+(function seCss() {
+  const st = document.createElement('style');
+  st.textContent = '#se-bar button,.se-tabs button,.se-btn,.se-f input,.se-f select{font-family:inherit}#se-bar{display:flex;gap:8px;align-items:center;margin:6px 12px 0;flex-shrink:0}#se-bar button{flex:1;padding:10px;border-radius:10px;border:1px solid var(--border2,#ddd);background:#111;color:#fff;font-weight:700;font-size:14px}'
+    + '#se-bar .se-wait{flex:0 0 auto;background:#fde68a;color:#78350f;border-color:#f59e0b}'
+    + '.se-tabs{display:flex;flex-wrap:wrap;gap:6px;margin:10px 0}.se-tabs button{padding:8px 10px;border-radius:999px;border:1px solid #d1d5db;background:#f3f4f6;font-weight:600;font-size:13px}.se-tabs button.on{background:#111;color:#fff;border-color:#111}'
+    + '.se-f label{display:block;font-size:12px;font-weight:700;color:#374151;margin:8px 0 3px}.se-f input,.se-f select{width:100%;box-sizing:border-box;padding:10px;border:1px solid #d1d5db;border-radius:8px;font-size:16px}'
+    + '.se-row2{display:grid;grid-template-columns:1fr 1fr;gap:8px}.se-btn{display:block;width:100%;margin-top:12px;padding:12px;border-radius:10px;border:none;background:#111;color:#fff;font-weight:700;font-size:15px}.se-btn.sec{background:#f3f4f6;color:#111;border:1px solid #d1d5db}'
+    + '.se-card{border:1px solid #e5e7eb;border-radius:12px;padding:10px 12px;margin:8px 0;background:#fff}.se-card b{font-size:15px}.se-st{display:inline-block;padding:2px 8px;border-radius:999px;font-size:12px;font-weight:700;background:#e5e7eb}'
+    + '.se-st.waiting{background:#fde68a}.se-st.done{background:#bbf7d0}.se-st.failed{background:#fecaca}.se-st.undone,.se-st.cancelled{background:#e5e7eb;color:#6b7280}'
+    + '.se-warn{background:#fef3c7;border:1px solid #f59e0b;border-radius:10px;padding:8px 10px;margin:8px 0;font-size:13px}.se-ok{background:#dcfce7;border:1px solid #16a34a;border-radius:10px;padding:8px 10px;margin:8px 0;font-size:13px}'
+    + '.se-err{background:#fee2e2;border:1px solid #dc2626;border-radius:10px;padding:8px 10px;margin:8px 0;font-size:13px}.se-pic{max-width:120px;max-height:120px;border-radius:8px;float:right;margin-left:8px}.se-small{font-size:12px;color:#6b7280}';
+  document.head.appendChild(st);
+})();
+// the van list: van quantity and minimum level set here; a switched-off product leaves the van list
+function seApplyVan() {
+  if (!seOrig) seOrig = initialStock.map(x => ({ ...x }));
+  initialStock.length = 0; seOrig.forEach(x => initialStock.push({ ...x }));
+  if (!seOn()) return;
+  const key = c => String(c || '').toUpperCase().replace(/^REC/, '').replace(/-1$/, '');
+  for (const it of seItems) {
+    const i = initialStock.findIndex(x => key(x.code) === key(it.code));
+    if (it.active === false) { if (i >= 0) initialStock.splice(i, 1); continue; }
+    if (it.vanQty == null && it.minLevel == null) continue;
+    if (i >= 0) { const x = initialStock[i]; if (it.vanQty != null) x.target = Number(it.vanQty); if (it.minLevel != null) x.min = Number(it.minLevel); }
+    else if (Number(it.vanQty) > 0) initialStock.push({ code: it.code, category: String(it.category || 'OTHER').toUpperCase(), name: it.name, target: Number(it.vanQty), ...(it.minLevel != null ? { min: Number(it.minLevel) } : {}) });
+  }
+}
+async function seLoadItems() {
+  if (!seOn()) { if (seOrig) { seApplyVan(); } return; }
+  try { seItems = (await authFetch('/stock-edit/items')).items || []; seLoaded = true; } catch (e) { return; }
+  seApplyVan(); try { buildStockCats(); renderStock(); } catch (e) {}
+}
+// minimum level: nothing to order while the count is at or above it
+(function () { const was = getToOrder; getToOrder = function (item) { const n = was(item); if (n === null || !item || item.min == null || !seOn()) return n; return Number(onHand[item.code]) >= item.min ? 0 : n; }; })();
+(function () { const was = renderStock; renderStock = function () { was.apply(this, arguments); seBar(); }; })();
+(function () { const was = cqRefresh; cqRefresh = async function () { await was.apply(this, arguments); seLoadItems(); seBar(); }; })();
+function seBar() {
+  let b = document.getElementById('se-bar'); const list = document.getElementById('stock-list');
+  if (!seCan()) { if (b) b.remove(); return; }
+  if (!b && list) { b = document.createElement('div'); b.id = 'se-bar'; list.parentNode.insertBefore(b, list); }
+  if (b && !b.innerHTML) b.innerHTML = '<button type="button" onclick="seOpen()">✏️ Edit stock</button>';
+  if (b && seOwner()) authFetch('/stock-edit/changes').then(r => { const n = (r.changes || []).filter(c => c.status === 'waiting').length; let w = b.querySelector('.se-wait');
+    if (n && !w) { w = document.createElement('button'); w.className = 'se-wait'; w.type = 'button'; w.onclick = () => seOpen('changes'); b.appendChild(w); } if (w) { if (n) w.textContent = n + ' waiting'; else w.remove(); } }).catch(() => {});
+}
+function seOpen(tab) {
+  if (!seCan()) return; seTab = tab || seTab; seEdit = null;
+  hubSheet('<div style="display:flex;align-items:center;gap:12px"><button type="button" class="se-btn sec" style="width:auto;margin:0;padding:8px 14px" onclick="hubSheetClose();seBar()">✕ Close</button><b style="font-size:20px">Edit stock</b></div>'
+    + '<div class="se-small" style="margin-top:6px">' + (seOwner() ? 'Nothing is written to ServiceM8 until you tap Confirm. A backup is taken first, and every change can be undone.' : 'Your changes wait for an owner to tap Confirm before anything is written to ServiceM8.') + '</div>'
+    + '<div class="se-tabs">' + [['reece', 'Add from a Reece code'], ['other', 'Add another supplier\'s item'], ['find', 'Find and edit'], ['changes', 'Recent changes']].map(([k, t]) => '<button type="button" data-setab="' + k + '" class="' + (k === seTab ? 'on' : '') + '">' + t + '</button>').join('') + '</div><div id="se-body"></div>');
+  document.querySelectorAll('[data-setab]').forEach(x => x.onclick = () => { seTab = x.dataset.setab; seEdit = null; document.querySelectorAll('[data-setab]').forEach(y => y.classList.toggle('on', y === x)); seBody(); });
+  seBody();
+}
+function seBody() {
+  const el = document.getElementById('se-body'); if (!el) return;
+  if (seTab === 'reece') { el.innerHTML = '<div class="se-f"><label>Reece code</label><div style="display:flex;gap:8px"><input id="se-code" placeholder="e.g. REC416065-1" autocapitalize="characters" style="flex:1"><button type="button" class="se-btn" style="width:auto;margin:0" onclick="seLookup()">Look up</button></div><div class="se-small">Looked up in the current Reece price file: name, cost, unit, picture and link; the sell price from the markup guide.</div></div><div id="se-form"></div>'; return; }
+  if (seTab === 'other') { el.innerHTML = '<div id="se-form"></div>'; seForm({ supplier: '', unit: 'EA' }, 'add'); return; }
+  if (seTab === 'find') { el.innerHTML = '<div class="se-f"><label>Find a product in ServiceM8 (code or name)</label><input id="se-q" placeholder="e.g. REC416065-1 or mixer tap" oninput="seFind()"></div><div id="se-found"></div><div id="se-form"></div>'; return; }
+  seChanges();
+}
+async function seLookup() {
+  const f = document.getElementById('se-form'), code = (document.getElementById('se-code').value || '').trim(); f.innerHTML = '<div class="se-small">Looking up…</div>';
+  try { const r = await authFetch('/stock-edit/lookup?code=' + encodeURIComponent(code)); seForm(r, 'add', r.duplicates); }
+  catch (e) { f.innerHTML = '<div class="se-err">' + escHtml(e.message) + '</div>'; }
+}
+let seFindT = null;
+function seFind() {
+  clearTimeout(seFindT); const q = (document.getElementById('se-q').value || '').trim(), box = document.getElementById('se-found'); document.getElementById('se-form').innerHTML = '';
+  if (q.length < 2) { box.innerHTML = ''; return; }
+  seFindT = setTimeout(async () => { box.innerHTML = '<div class="se-small">Searching ServiceM8…</div>';
+    try { const r = await authFetch('/stock-edit/find?q=' + encodeURIComponent(q)); seFind.res = r.items || [];
+      box.innerHTML = seFind.res.length ? seFind.res.map((m, i) => '<div class="se-card" data-sei="' + i + '" style="cursor:pointer"><b>' + escHtml(m.name) + '</b><div class="se-small">' + escHtml(m.code) + ' · sell ' + seMoney(m.sellEx) + ' ex GST · cost ' + seMoney(m.costEx) + ' ex GST' + (m.active ? '' : ' · <b>switched off</b>') + (m.mine ? ' · changed here' : '') + '</div></div>').join('') : '<div class="se-small">Nothing found.</div>';
+      box.querySelectorAll('[data-sei]').forEach(x => x.onclick = () => { const m = seFind.res[+x.dataset.sei]; box.innerHTML = ''; seForm(m, 'edit'); });
+    } catch (e) { box.innerHTML = '<div class="se-err">' + escHtml(e.message) + '</div>'; } }, 350);
+}
+function seForm(v, mode, dups) {
+  seEdit = { mode, uuid: v.uuid || null, active: v.active !== false, base: v };
+  const val = k => (v[k] == null ? '' : escHtml(String(v[k]))), inp = (k, label, extra) => '<label>' + label + '</label><input id="se-' + k + '" value="' + val(k) + '" ' + (extra || '') + '>';
+  const el = document.getElementById('se-form'); if (!el) return;
+  el.innerHTML = '<div class="se-f">' + (v.photo ? '<img class="se-pic" src="' + escHtml(v.photo) + '" alt="">' : '')
+    + (mode === 'edit' ? '<div class="se-card"><b>' + escHtml(v.name || '') + '</b><div class="se-small">' + escHtml(v.code || '') + (v.active === false ? ' · switched off' : '') + '</div></div>' : '')
+    + (dups && dups.length ? '<div class="se-warn">⚠️ Possible duplicate in ServiceM8: ' + dups.map(d => escHtml(d.code + ' ' + d.name) + ' (' + d.why + (d.active ? '' : ', switched off') + ')').join('; ') + '</div>' : '')
+    + inp('name', 'Name') + inp('desc', 'Description (optional)')
+    + '<div class="se-row2"><div>' + inp('supplier', 'Supplier') + '</div><div>' + inp('supplierCode', 'Supplier code') + '</div></div>'
+    + (mode === 'add' ? inp('code', 'ServiceM8 code (blank = made from the supplier and its code)') : '')
+    + '<div class="se-row2"><div>' + inp('costEx', 'Cost ex GST ($)', 'inputmode="decimal"') + '</div><div>' + inp('sellEx', 'Sell ex GST ($)', 'inputmode="decimal" oninput="seCalc()"') + '</div></div>'
+    + '<div class="se-row2"><div><label>or markup % on cost</label><input id="se-markup" inputmode="decimal" placeholder="e.g. 40" oninput="seCalc(1)"></div><div><label>GST</label><select id="se-gstFree"><option value="">GST applies</option><option value="1"' + (v.gstFree ? ' selected' : '') + '>GST free</option></select></div></div>'
+    + '<div class="se-small" id="se-calc"></div>'
+    + '<div class="se-row2"><div>' + inp('unit', 'Unit', 'placeholder="EA"') + '</div><div>' + inp('category', 'Category') + '</div></div>'
+    + inp('photo', 'Photo address (optional, https://…)') + inp('link', 'Product link (optional, https://…)')
+    + '<div class="se-row2"><div>' + inp('vanQty', 'Van quantity (blank = not on the van list)', 'inputmode="numeric"') + '</div><div>' + inp('minLevel', 'Minimum level', 'inputmode="numeric"') + '</div></div>'
+    + (v.sellBy ? '<div class="se-small">Sell price from the ' + escHtml(v.sellBy) + '; Reece retail ' + seMoney(v.reeceRetailInc) + ' inc GST.</div>' : '')
+    + '<button type="button" class="se-btn" onclick="sePrepare(\'' + (mode === 'add' ? 'add' : 'edit') + '\')">' + (mode === 'add' ? 'Add this product' : 'Save changes') + '</button>'
+    + (mode === 'edit' ? '<button type="button" class="se-btn sec" onclick="sePrepare(\'' + (v.active === false ? 'on' : 'off') + '\')">' + (v.active === false ? 'Switch it back on' : 'Switch it off (never deleted)') + '</button>' : '')
+    + '<div id="se-out"></div></div>';
+  seCalc();
+}
+function seCalc(fromMarkup) {
+  const g = id => document.getElementById('se-' + id), c = parseFloat(g('costEx') && g('costEx').value), m = parseFloat(g('markup') && g('markup').value);
+  if (fromMarkup && c > 0 && m >= 0) g('sellEx').value = (Math.round(c * (1 + m / 100) * 100) / 100).toFixed(2);
+  const s = parseFloat(g('sellEx') && g('sellEx').value), free = g('gstFree') && g('gstFree').value === '1', out = g('calc'); if (!out) return;
+  out.innerHTML = s > 0 ? 'Client pays ' + seMoney(free ? s : s * 1.1) + (free ? ' (GST free)' : ' inc GST (GST added once)') + (c > 0 ? ' · markup ' + Math.round((s / c - 1) * 100) + '% · GP ' + Math.round((1 - c / s) * 100) + '%' + (s < c ? ' · <b style="color:#b91c1c">below cost</b>' : '') : '') : '';
+}
+async function sePrepare(kind) {
+  const g = id => { const x = document.getElementById('se-' + id); return x ? x.value.trim() : undefined; }, out = document.getElementById('se-out');
+  const fields = {}; for (const k of ['name', 'desc', 'supplier', 'supplierCode', 'code', 'costEx', 'sellEx', 'unit', 'category', 'photo', 'link', 'vanQty', 'minLevel']) { const x = g(k); if (x !== undefined && (x !== '' || kind === 'edit')) fields[k] = x === '' ? null : x; }
+  fields.gstFree = g('gstFree') === '1';
+  if (kind === 'edit') { delete fields.code; for (const k of ['name', 'costEx', 'sellEx']) if (fields[k] == null) { out.innerHTML = '<div class="se-err">Name, cost and sell are needed.</div>'; return; } }
+  out.innerHTML = '<div class="se-small">Preparing…</div>';
+  try { const r = await authFetch('/stock-edit/prepare', { method: 'POST', body: JSON.stringify({ kind, uuid: seEdit && seEdit.uuid, fields: kind === 'off' || kind === 'on' ? {} : fields }) }); out.innerHTML = seChangeCard(r.change); seWire(out); }
+  catch (e) { out.innerHTML = '<div class="se-err">' + escHtml(e.message) + '</div>'; }
+}
+function seWhat(c) {
+  const f = c.fields || {}, n = escHtml(f.name || (c.base && c.base.name) || (c.before && c.before.sm8 && c.before.sm8.name) || ''), code = escHtml(f.code || (c.base && c.base.code) || '');
+  if (c.kind === 'off') return 'Switch off <b>' + n + '</b> (' + code + ')';
+  if (c.kind === 'on') return 'Switch back on <b>' + n + '</b> (' + code + ')';
+  const price = f.sellEx != null ? ' · sell ' + seMoney(f.sellEx) + ' ex GST (' + seMoney(f.gstFree ? f.sellEx : f.sellEx * 1.1) + (f.gstFree ? ' GST free' : ' inc GST') + ')' : '', cost = f.costEx != null ? ' · cost ' + seMoney(f.costEx) + ' ex GST' : '';
+  const van = f.vanQty != null ? ' · van ' + f.vanQty + (f.minLevel != null ? ', minimum ' + f.minLevel : '') : '';
+  return (c.kind === 'add' ? 'Add ' : 'Change ') + '<b>' + n + '</b> (' + code + ')' + price + cost + van + (f.supplier ? ' · ' + escHtml(f.supplier) : '');
+}
+function seChangeCard(c) {
+  const when = s => s ? new Date(s).toLocaleString('en-AU', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' }) : '';
+  const lbl = { waiting: 'Waiting for an owner', writing: 'Writing…', done: 'In ServiceM8', failed: 'Not written', undone: 'Undone', cancelled: 'Cancelled' }[c.status] || c.status;
+  let h = '<div class="se-card" data-sec="' + c.id + '"><span class="se-st ' + c.status + '">' + lbl + '</span> <span class="se-small">' + escHtml(c.byName || '') + ' · ' + when(c.createdAt) + '</span><div style="margin-top:6px">' + seWhat(c) + '</div>';
+  if (c.fields && c.fields.warnBelowCost) h += '<div class="se-warn">The sell price is below cost.</div>';
+  if (c.duplicates && c.duplicates.length && c.status === 'waiting') h += '<div class="se-warn">⚠️ Possible duplicate: ' + c.duplicates.map(d => escHtml(d.code + ' ' + d.name) + ' (' + d.why + (d.active ? '' : ', switched off') + ')').join('; ') + (seOwner() ? '<label style="display:block;margin-top:6px"><input type="checkbox" data-seany> It is really different: add anyway</label>' : '') + '</div>';
+  if (c.error) h += '<div class="se-err">' + escHtml(c.error) + '</div>';
+  if (c.status === 'done') h += '<div class="se-small">Confirmed by ' + escHtml(c.confirmedBy || '') + ' · ' + when(c.doneAt) + '</div>';
+  if (c.status === 'undone') h += '<div class="se-small">Undone by ' + escHtml(c.undoneBy || '') + ' · ' + when(c.undoneAt) + '</div>';
+  if (c.status === 'waiting' && seOwner()) h += '<button type="button" class="se-btn" data-seact="confirm">Confirm: write to ServiceM8</button>';
+  if (c.status === 'waiting' && !seOwner()) h += '<div class="se-small">An owner will see this under Recent changes and tap Confirm.</div>';
+  if (c.status === 'waiting' && (seOwner() || c.by === CURRENT_USER.id)) h += '<button type="button" class="se-btn sec" data-seact="cancel">Cancel this change</button>';
+  if (c.status === 'done' && seOwner()) h += '<button type="button" class="se-btn sec" data-seact="undo">Undo' + (c.kind === 'add' ? ' (switches it off)' : '') + '</button>';
+  return h + '</div>';
+}
+function seWire(root) {
+  root.querySelectorAll('[data-seact]').forEach(b => b.onclick = async () => {
+    const card = b.closest('[data-sec]'), id = card.dataset.sec, act = b.dataset.seact, any = card.querySelector('[data-seany]');
+    if (act === 'undo' && !confirm('Undo this change in ServiceM8?')) return;
+    b.disabled = true; b.textContent = act === 'confirm' ? 'Writing to ServiceM8…' : 'Working…';
+    try { const r = await authFetch('/stock-edit/' + id + '/' + act, { method: 'POST', body: JSON.stringify({ anyway: !!(any && any.checked) }) }); card.outerHTML = seChangeCard(r.change);
+      const nc = root.querySelector('[data-sec="' + id + '"]') || document.querySelector('[data-sec="' + id + '"]'); if (nc) { seWire(nc.parentNode); if (act === 'confirm') nc.insertAdjacentHTML('beforeend', '<div class="se-ok">✓ Written to ServiceM8 and read back. It shows in search, bundles and quotes now.</div>'); }
+      seLoadItems(); seBar();
+    } catch (e) { b.disabled = false; b.textContent = act === 'confirm' ? 'Confirm: write to ServiceM8' : act === 'undo' ? 'Undo' : 'Cancel this change'; card.insertAdjacentHTML('beforeend', '<div class="se-err">' + escHtml(e.message) + '</div>'); }
+  });
+}
+async function seChanges() {
+  const el = document.getElementById('se-body'); el.innerHTML = '<div class="se-small">Loading…</div>';
+  try { const r = await authFetch('/stock-edit/changes'); const list = r.changes || [];
+    el.innerHTML = list.length ? '<div class="se-small">Newest first. ' + (seOwner() ? 'Confirm what is waiting; Undo puts back what was there before.' : 'Only owners can confirm or undo.') + '</div>' + list.map(seChangeCard).join('') : '<div class="se-small">No changes yet.</div>';
+    seWire(el);
+  } catch (e) { el.innerHTML = '<div class="se-err">' + escHtml(e.message) + '</div>'; }
+}
 </script>
 <div id="side-menu" aria-hidden="true"><div class="sm-back" onclick="smClose()"></div><nav class="sm-panel" aria-label="Menu"><div class="sm-hd"><span>Menu</span><button class="sm-close" onclick="smClose()" aria-label="Close menu">✕</button></div><div class="sm-list" id="sm-list"></div><div class="sm-ver" id="sm-ver"></div></nav></div>
 </body>
