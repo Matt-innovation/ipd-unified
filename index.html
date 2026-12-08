@@ -3431,13 +3431,13 @@ function runAiSuggest() {
 function bUid(i) { return String(i && i.id || '').split('~')[0]; }   // SCOPE_PRICE: "<uuid>~<scope>" = the same bundle in another scope
 function addBundle(uuid) {
   const b = bundles.find(x=>x.uuid===uuid); if(!b) return;
-  const id = typeof spLineId === 'function' ? spLineId(uuid) : uuid, ex = quote.find(i=>i.id===id);
+  const id = typeof scpLineId === 'function' ? scpLineId(uuid) : uuid, ex = quote.find(i=>i.id===id);
   if(ex) ex.qty++; else quote.push({id,type:'bundle',name:b.name,code:b.code,price:parseFloat(b.price)||0,qty:1});
   updateQuoteUI(); renderQResults(); showToast('Added to quote');
 }
 function addReece(code) {
   const r = reeceCache[code]; if(!r) return;
-  const id=typeof spLineId==='function'?spLineId('r_'+code):'r_'+code; const ex=quote.find(i=>i.id===id);
+  const id=typeof scpLineId==='function'?scpLineId('r_'+code):'r_'+code; const ex=quote.find(i=>i.id===id);
   if(ex) ex.qty++; else quote.push({id,type:'reece',name:r.name,code:r.code,price:parseFloat(r.retail)||0,cost:parseFloat(r.cost)||0,markup:r.markup,qty:1});
   updateQuoteUI(); renderQResults(); showToast('Added to quote');
 }
@@ -4554,9 +4554,9 @@ function qLabourAdd(hours) {
   const k = qLabourKind, sct = typeof scoTarget === 'function' ? scoTarget() : null, id = 'qlab_' + k + (sct ? '__' + sct : ''), label = k === 'apprentice' ? 'Apprentice Labour' : 'Standard Labour';
   const ex = quote.find(i => i.id === id);
   const h = Math.round(((ex ? ex.hours : 0) + hours) * 100) / 100;
-  const price = ex && ex.rate >= 0 && typeof spOn === 'function' && spOn() ? h * ex.rate : h * qLabourRate(k) * (1 + labourSurcharge / 100) * (1 - labourDiscount / 100);
+  const price = ex && ex.rate >= 0 && typeof scpOn === 'function' && scpOn() ? h * ex.rate : h * qLabourRate(k) * (1 + labourSurcharge / 100) * (1 - labourDiscount / 100);
   const gpCost = h * (GP_SETTINGS.labourCostPerHour[k] || 0);
-  const line = { id, type: 'labour', name: label + ' (' + h + 'h)', code: '', price: parseFloat(price.toFixed(2)), qty: 1, gpCost: parseFloat(gpCost.toFixed(2)), hours: h, ...(ex && ex.rate >= 0 && typeof spOn === 'function' && spOn() ? { rate: ex.rate } : {}) };
+  const line = { id, type: 'labour', name: label + ' (' + h + 'h)', code: '', price: parseFloat(price.toFixed(2)), qty: 1, gpCost: parseFloat(gpCost.toFixed(2)), hours: h, ...(ex && ex.rate >= 0 && typeof scpOn === 'function' && scpOn() ? { rate: ex.rate } : {}) };
   if (ex) Object.assign(ex, line); else quote.push(line);
   updateQuoteUI(); renderQLabour(); showToast('+' + hours + 'h ' + (k === 'apprentice' ? 'apprentice' : 'tradesman'));
 }
@@ -8996,18 +8996,18 @@ function scAiClear() {
 // 3. The same bundle (or product) added to another scope is its OWN line in that scope (its own Qty, changes and price),
 //    never merged into the line in the first scope (job 7701: the 2nd downpipe went onto scope 1 as qty 2).
 // Off = as before.
-function spOn() { return !!(PILOT_UI && CURRENT_USER && typeof cqFeat !== 'undefined' && cqFeat && cqFeat.scopePrice && typeof scoMode === 'function' && scoMode()); }
-const spNew = new Map();   // bundle-as-its-own-scope sheet: the line made for each bundle while that sheet is open
-function spLineId(base) {
-  if (!spOn() || typeof scoT === 'undefined' || !scoT) return base;
-  if (scoT === 'new') { const k = spNew.get(base); if (k && quote.some(i => i.id === k)) return k; const id = quote.some(i => i.id === base) ? base + '~n' + Date.now().toString(36) : base; spNew.set(base, id); return id; }
+function scpOn() { return !!(PILOT_UI && CURRENT_USER && typeof cqFeat !== 'undefined' && cqFeat && cqFeat.scopePrice && typeof scoMode === 'function' && scoMode()); }
+const scpNew = new Map();   // bundle-as-its-own-scope sheet: the line made for each bundle while that sheet is open
+function scpLineId(base) {
+  if (!scpOn() || typeof scoT === 'undefined' || !scoT) return base;
+  if (scoT === 'new') { const k = scpNew.get(base); if (k && quote.some(i => i.id === k)) return k; const id = quote.some(i => i.id === base) ? base + '~n' + Date.now().toString(36) : base; scpNew.set(base, id); return id; }
   const same = quote.find(i => bUid(i) === base && (i.sec === scoT || (!i.sec && i.id === base))); if (same) return same.id;
   return quote.some(i => i.id === base) ? base + '~' + scoT : base;
 }
-if (typeof scoSheet === 'function') { const spSh = scoSheet; scoSheet = function () { spNew.clear(); return spSh.apply(this, arguments); }; }
-const spOpen = new Set();
-let spEdit = null;   // the labour line being changed on the Price page
-function spGp(x, mem) {   // GP %, GP $ and GP per labour hour of one scope (staff only)
+if (typeof scoSheet === 'function') { const scpSh = scoSheet; scoSheet = function () { scpNew.clear(); return scpSh.apply(this, arguments); }; }
+const scpOpen = new Set();
+let scpEdit = null;   // the labour line being changed on the Price page
+function scpGp(x, mem) {   // GP %, GP $ and GP per labour hour of one scope (staff only)
   const r = typeof scchScopeGp === 'function' ? scchScopeGp(x, mem) : null; if (r) return r;
   const g = scoGp(mem); if (!g) return null;
   let sellEx = 0, hrs = 0; const P = typeof usCur === 'function' ? usCur() : null;
@@ -9015,94 +9015,94 @@ function spGp(x, mem) {   // GP %, GP $ and GP per labour hour of one scope (sta
   const gd = sellEx * g.gp, fl = quoteJobType && GP_SETTINGS.targets[quoteJobType];
   return { txt: 'GP ' + Math.round(g.gp * 100) + '% · ' + scoMoney(gd) + (hrs > 0 ? ' · ' + scoMoney(gd / hrs) + '/h' : ''), low: !!(fl && g.gp < fl - 1e-9) };
 }
-function spRow(i) {
+function scpRow(i) {
   const P = typeof usCur === 'function' ? usCur() : null, each = qpP(P, i), lab = i.type === 'labour' && /^qlab_/.test(String(i.id)), mats = i.kind === 'materials';
   const kind = i.type === 'bundle' ? 'Bundle' : lab ? 'Labour' : mats ? 'Materials' : i.type === 'labour' ? 'Labour' : 'Product';
   const id = escHtml(String(i.id));
-  if (spEdit === i.id && lab) {
+  if (scpEdit === i.id && lab) {
     const h = Number(i.hours) || 0, rate = h > 0 ? Math.round(Number(i.price) / h * 100) / 100 : 0;
-    return '<div class="sp-line edit" data-spline="' + id + '"><div class="sp-ln">' + escHtml(i.name) + '</div><div class="sp-ed"><label>Hours<input type="number" inputmode="decimal" min="0" step="0.25" data-sph value="' + h + '"></label><label>Rate $/h inc GST<input type="number" inputmode="decimal" min="0" step="1" data-spr value="' + rate + '"></label></div>'
-      + '<div class="sp-btns"><button type="button" class="sp-b go" data-spsave="' + id + '">Save</button><button type="button" class="sp-b" data-spcancel>Cancel</button></div></div>';
+    return '<div class="scp-line edit" data-scpline="' + id + '"><div class="scp-ln">' + escHtml(i.name) + '</div><div class="scp-ed"><label>Hours<input type="number" inputmode="decimal" min="0" step="0.25" data-scph value="' + h + '"></label><label>Rate $/h inc GST<input type="number" inputmode="decimal" min="0" step="1" data-scpr value="' + rate + '"></label></div>'
+      + '<div class="scp-btns"><button type="button" class="scp-b go" data-scpsave="' + id + '">Save</button><button type="button" class="scp-b" data-scpcancel>Cancel</button></div></div>';
   }
-  return '<div class="sp-line" data-spline="' + id + '"><div class="sp-ln">' + escHtml(i.name) + ' <span class="sp-k">' + kind + '</span>' + (i.mod ? ' <span class="sp-k mod">changed for this job</span>' : '') + (i.optional && i.ownLine ? ' <span class="sp-k">optional</span>' : '') + '</div>'
-    + '<div class="sp-lr">' + (lab ? '<span class="sp-q"><span class="sp-ql">' + (Number(i.hours) || 0) + ' h at ' + scoMoney(Number(i.hours) > 0 ? Number(i.price) / Number(i.hours) : 0) + '/h</span></span>' : '<span class="sp-q"><span class="sp-ql">Qty</span><button type="button" class="sp-qb" data-spqty="' + id + '" data-d="-1" aria-label="One less">−</button><b>' + i.qty + '</b><button type="button" class="sp-qb" data-spqty="' + id + '" data-d="1" aria-label="One more">＋</button></span>')
-    + '<span class="sp-each">' + scoMoney(each) + ' ea</span><b class="sp-tot">' + scoMoney(each * i.qty) + '</b></div>'
-    + '<div class="sp-btns">' + (i.type === 'bundle' && typeof bmOn === 'function' && bmOn() ? '<button type="button" class="sp-b bm" data-spbm="' + id + '">✏️ Edit this bundle</button>' : '')
-    + (lab ? '<button type="button" class="sp-b" data-sphours="' + id + '">✏️ Hours and rate</button>' : mats && i.mat ? '<button type="button" class="sp-b" data-spmat="' + id + '">✏️ Edit materials</button>' : '')
-    + '<button type="button" class="sp-b del" data-spdel="' + id + '">🗑 Delete</button></div></div>';
+  return '<div class="scp-line" data-scpline="' + id + '"><div class="scp-ln">' + escHtml(i.name) + ' <span class="scp-k">' + kind + '</span>' + (i.mod ? ' <span class="scp-k mod">changed for this job</span>' : '') + (i.optional && i.ownLine ? ' <span class="scp-k">optional</span>' : '') + '</div>'
+    + '<div class="scp-lr">' + (lab ? '<span class="scp-q"><span class="scp-ql">' + (Number(i.hours) || 0) + ' h at ' + scoMoney(Number(i.hours) > 0 ? Number(i.price) / Number(i.hours) : 0) + '/h</span></span>' : '<span class="scp-q"><span class="scp-ql">Qty</span><button type="button" class="scp-qb" data-scpqty="' + id + '" data-d="-1" aria-label="One less">−</button><b>' + i.qty + '</b><button type="button" class="scp-qb" data-scpqty="' + id + '" data-d="1" aria-label="One more">＋</button></span>')
+    + '<span class="scp-each">' + scoMoney(each) + ' ea</span><b class="scp-tot">' + scoMoney(each * i.qty) + '</b></div>'
+    + '<div class="scp-btns">' + (i.type === 'bundle' && typeof bmOn === 'function' && bmOn() ? '<button type="button" class="scp-b bm" data-scpbm="' + id + '">✏️ Edit this bundle</button>' : '')
+    + (lab ? '<button type="button" class="scp-b" data-scphours="' + id + '">✏️ Hours and rate</button>' : mats && i.mat ? '<button type="button" class="scp-b" data-scpmat="' + id + '">✏️ Edit materials</button>' : '')
+    + '<button type="button" class="scp-b del" data-scpdel="' + id + '">🗑 Delete</button></div></div>';
 }
-function spRender() {
-  const b8 = document.querySelector('#qs-8 .qs-body'); let box = document.getElementById('sp-cards');
-  const on = spOn() && !!document.getElementById('gq-bar') && secGet().length > 0;
+function scpRender() {
+  const b8 = document.querySelector('#qs-8 .qs-body'); let box = document.getElementById('scp-cards');
+  const on = scpOn() && !!document.getElementById('gq-bar') && secGet().length > 0;
   if (!on) { if (box) box.hidden = true; return; }
   if (!b8) return;
-  if (!box) { box = document.createElement('div'); box.id = 'sp-cards'; box.className = 'sp-cards'; b8.insertBefore(box, b8.firstChild); }
+  if (!box) { box = document.createElement('div'); box.id = 'scp-cards'; box.className = 'scp-cards'; b8.insertBefore(box, b8.firstChild); }
   box.hidden = false;
   const S = secGet(), P = typeof usCur === 'function' ? usCur() : null, gpOk = typeof acc === 'function' ? acc('gp') : true;
   const cards = S.map((x, k) => {
-    const mem = scoMem(x.id), tot = mem.reduce((a, i) => a + qpP(P, i) * i.qty, 0), g = gpOk ? spGp(x, mem) : null;
+    const mem = scoMem(x.id), tot = mem.reduce((a, i) => a + qpP(P, i) * i.qty, 0), g = gpOk ? scpGp(x, mem) : null;
     const tag = x.pick && mem[0] && mem[0].optional ? 'Pick one · group ' + x.pick : mem[0] && mem[0].optional ? 'Optional' : 'Included';
-    return '<details class="sp-card' + (g && g.low ? ' low' : '') + '" data-spsco="' + escHtml(x.id) + '"' + (spOpen.has(x.id) ? ' open' : '') + '><summary><span class="sp-n">' + (k + 1) + '. ' + escHtml(String(x.name || '').trim() || '(no name yet)') + '</span>'
-      + '<span class="sp-tag ' + (tag === 'Included' ? 'inc' : 'opt') + '">' + escHtml(tag) + '</span><span class="sp-pr">' + scoMoney(tot) + ' <small>inc GST</small></span>'
-      + (g && g.txt ? '<span class="sp-gp ' + (g.low ? 'low' : 'ok') + '">' + escHtml(g.txt) + (g.low ? ' ⚠ below the base rate' : '') + '</span>' : '') + '<span class="sp-open">' + mem.length + ' line' + (mem.length === 1 ? '' : 's') + ' · tap to see and change</span></summary>'
-      + '<div class="sp-body">' + (mem.length ? mem.map(spRow).join('') : '<div class="rp-small">Nothing in this scope yet.</div>')
-      + '<div class="sp-adds"><button type="button" class="sp-b" data-spadd="labour">＋ Labour</button><button type="button" class="sp-b" data-spadd="mats">＋ Materials</button><button type="button" class="sp-b" data-spadd="bundles">＋ Bundle</button></div>'
-      + '<button type="button" class="sp-b ghost" data-spwords>Name and wording: open this scope ›</button></div></details>';
+    return '<details class="scp-card' + (g && g.low ? ' low' : '') + '" data-scpsco="' + escHtml(x.id) + '"' + (scpOpen.has(x.id) ? ' open' : '') + '><summary><span class="scp-n">' + (k + 1) + '. ' + escHtml(String(x.name || '').trim() || '(no name yet)') + '</span>'
+      + '<span class="scp-tag ' + (tag === 'Included' ? 'inc' : 'opt') + '">' + escHtml(tag) + '</span><span class="scp-pr">' + scoMoney(tot) + ' <small>inc GST</small></span>'
+      + (g && g.txt ? '<span class="scp-gp ' + (g.low ? 'low' : 'ok') + '">' + escHtml(g.txt) + (g.low ? ' ⚠ below the base rate' : '') + '</span>' : '') + '<span class="scp-open">' + mem.length + ' line' + (mem.length === 1 ? '' : 's') + ' · tap to see and change</span></summary>'
+      + '<div class="scp-body">' + (mem.length ? mem.map(scpRow).join('') : '<div class="rp-small">Nothing in this scope yet.</div>')
+      + '<div class="scp-adds"><button type="button" class="scp-b" data-scpadd="labour">＋ Labour</button><button type="button" class="scp-b" data-scpadd="mats">＋ Materials</button><button type="button" class="scp-b" data-scpadd="bundles">＋ Bundle</button></div>'
+      + '<button type="button" class="scp-b ghost" data-scpwords>Name and wording: open this scope ›</button></div></details>';
   }).join('');
   const all = typeof calcGP === 'function' ? calcGP() : null, total = quote.reduce((t, i) => t + qp(i) * i.qty, 0);
   const gAll = gpOk && all && all.sellEx > 0 ? 'GP ' + Math.round((all.sellEx - all.cost) / all.sellEx * 100) + '% · ' + scoMoney(all.sellEx - all.cost) + (all.hours > 0 ? ' · ' + scoMoney((all.sellEx - all.cost) / all.hours) + '/h' : '') : '';
-  box.innerHTML = '<div class="sp-h">Each scope on its own</div>' + cards
-    + '<div class="sp-all"><div><span>Overall total</span><b>' + scoMoney(total) + ' inc GST</b></div>' + (gAll ? '<div><span>Overall</span><b>' + escHtml(gAll) + '</b></div>' : '') + '<div class="rp-small">Optional and pick-one scopes: the total above counts what the client has ticked to start with.</div></div>';
+  box.innerHTML = '<div class="scp-h">Each scope on its own</div>' + cards
+    + '<div class="scp-all"><div><span>Overall total</span><b>' + scoMoney(total) + ' inc GST</b></div>' + (gAll ? '<div><span>Overall</span><b>' + escHtml(gAll) + '</b></div>' : '') + '<div class="rp-small">Optional and pick-one scopes: the total above counts what the client has ticked to start with.</div></div>';
 }
-document.addEventListener('toggle', e => { const d = e.target; if (d && d.classList && d.classList.contains('sp-card')) { if (d.open) spOpen.add(d.dataset.spsco); else spOpen.delete(d.dataset.spsco); } }, true);
+document.addEventListener('toggle', e => { const d = e.target; if (d && d.classList && d.classList.contains('scp-card')) { if (d.open) scpOpen.add(d.dataset.scpsco); else scpOpen.delete(d.dataset.scpsco); } }, true);
 document.addEventListener('click', e => {
-  const t = e.target.closest && e.target.closest('#sp-cards button'); if (!t) return;
-  const card = t.closest('.sp-card'), sid = card ? card.dataset.spsco : null, d = t.dataset;
+  const t = e.target.closest && e.target.closest('#scp-cards button'); if (!t) return;
+  const card = t.closest('.scp-card'), sid = card ? card.dataset.scpsco : null, d = t.dataset;
   const it = id => quote.find(i => String(i.id) === String(id));
-  if (d.spqty) { const i = it(d.spqty); if (!i) return; if (i.qty + Number(d.d) <= 0 && !confirm('Take "' + i.name + '" off this scope?')) return; chQty(i.id, Number(d.d)); return; }
-  if (d.spdel) { const i = it(d.spdel); if (i && confirm('Delete "' + i.name + '" from this scope?')) chQty(i.id, -i.qty); return; }
-  if (d.spbm) { if (typeof bmOpen === 'function') bmOpen(d.spbm); return; }
-  if (d.sphours) { spEdit = d.sphours; spRender(); const h = document.querySelector('#sp-cards [data-sph]'); if (h) h.focus(); return; }
-  if (t.hasAttribute('data-spcancel')) { spEdit = null; spRender(); return; }
-  if (d.spsave) {
-    const i = it(d.spsave), row = t.closest('.sp-line'); spEdit = null; if (!i || !row) return spRender();
-    const h = Math.round(parseFloat(row.querySelector('[data-sph]').value) * 100) / 100, r = Math.round(parseFloat(row.querySelector('[data-spr]').value) * 100) / 100;
-    if (!(h > 0)) { if (confirm('No hours: take "' + i.name + '" off this scope?')) chQty(i.id, -i.qty); else spRender(); return; }
-    if (!(r >= 0)) return spRender();
+  if (d.scpqty) { const i = it(d.scpqty); if (!i) return; if (i.qty + Number(d.d) <= 0 && !confirm('Take "' + i.name + '" off this scope?')) return; chQty(i.id, Number(d.d)); return; }
+  if (d.scpdel) { const i = it(d.scpdel); if (i && confirm('Delete "' + i.name + '" from this scope?')) chQty(i.id, -i.qty); return; }
+  if (d.scpbm) { if (typeof bmOpen === 'function') bmOpen(d.scpbm); return; }
+  if (d.scphours) { scpEdit = d.scphours; scpRender(); const h = document.querySelector('#scp-cards [data-scph]'); if (h) h.focus(); return; }
+  if (t.hasAttribute('data-scpcancel')) { scpEdit = null; scpRender(); return; }
+  if (d.scpsave) {
+    const i = it(d.scpsave), row = t.closest('.scp-line'); scpEdit = null; if (!i || !row) return scpRender();
+    const h = Math.round(parseFloat(row.querySelector('[data-scph]').value) * 100) / 100, r = Math.round(parseFloat(row.querySelector('[data-scpr]').value) * 100) / 100;
+    if (!(h > 0)) { if (confirm('No hours: take "' + i.name + '" off this scope?')) chQty(i.id, -i.qty); else scpRender(); return; }
+    if (!(r >= 0)) return scpRender();
     const k = (/^qlab_([a-z]+)/.exec(String(i.id)) || [])[1] || 'standard', cph = (GP_SETTINGS.labourCostPerHour || {})[k] || 0;
     i.hours = h; i.rate = r; i.price = Math.round(h * r * 100) / 100; i.gpCost = Math.round(h * cph * 100) / 100; i.name = (k === 'apprentice' ? 'Apprentice Labour' : 'Standard Labour') + ' (' + h + 'h)';
     updateQuoteUI(); showToast('Labour changed: ' + h + 'h at $' + r + '/h'); return;
   }
-  if (d.spmat) { const i = it(d.spmat); if (i && sid) { scoSheet('mats', sid); setTimeout(() => matLoad(i), 0); } return; }
-  if (d.spadd && sid) { scoSheet(d.spadd, sid); return; }
-  if (t.hasAttribute('data-spwords') && sid) { gqGo('scopes', sid); return; }
+  if (d.scpmat) { const i = it(d.scpmat); if (i && sid) { scoSheet('mats', sid); setTimeout(() => matLoad(i), 0); } return; }
+  if (d.scpadd && sid) { scoSheet(d.scpadd, sid); return; }
+  if (t.hasAttribute('data-scpwords') && sid) { gqGo('scopes', sid); return; }
 }, true);
 // the Scopes page: Qty, Edit and Delete always showing on every line (no "More options" tick needed)
-function spLines() {
+function scpLines() {
   const scr = document.getElementById('screen-quote'); if (!scr) return;
-  const on = spOn() && !!document.getElementById('gq-bar'), cb = document.getElementById('gq-editlines');
-  scr.classList.toggle('sp-on', on);
+  const on = scpOn() && !!document.getElementById('gq-bar'), cb = document.getElementById('gq-editlines');
+  scr.classList.toggle('scp-on', on);
   if (on) scr.classList.add('gq-lines'); else if (!(cb && cb.checked)) scr.classList.remove('gq-lines');
   if (cb) cb.closest('label').hidden = on;
 }
-if (typeof renderQuote === 'function') { const spRQ = renderQuote; renderQuote = function () { const r = spRQ.apply(this, arguments); try { spLines(); spRender(); } catch (e) {} return r; }; }
-if (typeof gqRefresh === 'function') { const spGR = gqRefresh; gqRefresh = function () { const r = spGR.apply(this, arguments); try { spLines(); spRender(); } catch (e) {} return r; }; }
-(function spCss() {
+if (typeof renderQuote === 'function') { const scpRQ = renderQuote; renderQuote = function () { const r = scpRQ.apply(this, arguments); try { scpLines(); scpRender(); } catch (e) {} return r; }; }
+if (typeof gqRefresh === 'function') { const scpGR = gqRefresh; gqRefresh = function () { const r = scpGR.apply(this, arguments); try { scpLines(); scpRender(); } catch (e) {} return r; }; }
+(function scpCss() {
   const st = document.createElement('style');
-  st.textContent = '.sp-cards[hidden]{display:none}.sp-cards{margin:0 0 14px}.sp-h{font-size:17px;font-weight:800;margin:0 0 8px}'
-    + '.sp-card{border:2px solid var(--border2,#e5e7eb);border-radius:14px;background:var(--surface,#fff);margin:0 0 10px;color:var(--text,#111)}.sp-card.low{border-color:#fca5a5}.sp-card[open]{border-color:#f97316}'
-    + '.sp-card>summary{list-style:none;cursor:pointer;padding:12px;display:flex;flex-wrap:wrap;gap:4px 10px;align-items:baseline}.sp-card>summary::-webkit-details-marker{display:none}'
-    + '.sp-n{flex:1 1 100%;font-size:17px;font-weight:800}.sp-tag{font-size:12px;font-weight:800;padding:2px 8px;border-radius:999px}.sp-tag.inc{background:#dcfce7;color:#166534}.sp-tag.opt{background:#fef3c7;color:#92400e}'
-    + '.sp-pr{font-size:18px;font-weight:800;margin-left:auto}.sp-pr small{font-size:12px;font-weight:600;color:var(--text-mid,#6b7280)}.sp-gp{flex:1 1 100%;font-size:14px;font-weight:700}.sp-gp.ok{color:#15803d}.sp-gp.low{color:#b91c1c}.sp-open{flex:1 1 100%;font-size:13px;color:#c2410c;font-weight:700}'
-    + '.sp-body{padding:0 12px 12px}.sp-line{border-top:1px solid var(--border2,#e5e7eb);padding:10px 0}.sp-ln{font-weight:700;font-size:15px;line-height:1.3}.sp-k{font-size:11px;font-weight:800;padding:1px 6px;border-radius:6px;background:var(--surface2,#f3f4f6);color:var(--text-mid,#4b5563)}.sp-k.mod{background:#fef3c7;color:#92400e}'
-    + '.sp-lr{display:flex;align-items:center;gap:10px;margin-top:6px;flex-wrap:wrap}.sp-q{display:inline-flex;align-items:center;gap:6px}.sp-ql{font-size:13px;font-weight:800;color:var(--text-mid,#4b5563)}.sp-q b{min-width:28px;text-align:center;font-size:17px}'
-    + '.sp-qb{width:44px;height:44px;border-radius:10px;border:1.5px solid var(--border2,#d1d5db);background:var(--surface2,#f3f4f6);color:var(--text,#111);font:800 20px var(--font,inherit)}.sp-each{font-size:13px;color:var(--text-mid,#6b7280)}.sp-tot{margin-left:auto;font-size:16px}'
-    + '.sp-btns,.sp-adds{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}.sp-b{min-height:44px;padding:4px 12px;border-radius:10px;border:1.5px solid var(--border2,#d1d5db);background:var(--surface2,#f3f4f6);color:var(--text,#111);font:700 14px var(--font,inherit)}'
-    + '.sp-b.bm{border-color:#f59e0b;background:#fffbeb;color:#92400e}.sp-b.del{color:#b91c1c}.sp-b.go{background:#16a34a;border-color:#16a34a;color:#fff}.sp-b.ghost{background:none;border-style:dashed;width:100%;margin-top:8px}'
-    + '.sp-ed{display:flex;gap:10px;margin-top:6px}.sp-ed label{flex:1;font-size:13px;font-weight:700;display:flex;flex-direction:column;gap:4px}.sp-ed input{font-size:17px;min-height:44px;padding:4px 8px;border-radius:8px;border:1.5px solid var(--border2,#d1d5db)}'
-    + '.sp-all{border:2px solid #111827;border-radius:14px;padding:10px 12px;background:var(--surface,#fff);color:var(--text,#111)}.sp-all>div:not(.rp-small){display:flex;justify-content:space-between;gap:10px;font-size:16px;padding:3px 0}.sp-all b{text-align:right}'
-    + '.sp-on .sco-lines .qty-ctrl::before{content:"Qty";font:800 13px var(--font,inherit);color:var(--text-mid,#4b5563);margin-right:6px;align-self:center}.sp-on .sco-lines .qty-ctrl{display:inline-flex!important;align-items:center}.sp-on .sco-lines .qty-btn{min-width:44px;min-height:44px;font-size:20px}'
-    + '.sp-on .sco-lines .bm-btn{border:1.5px solid #f59e0b!important;background:#fffbeb!important;color:#92400e!important;font-weight:800!important;min-height:44px}';
+  st.textContent = '.scp-cards[hidden]{display:none}.scp-cards{margin:0 0 14px}.scp-h{font-size:17px;font-weight:800;margin:0 0 8px}'
+    + '.scp-card{border:2px solid var(--border2,#e5e7eb);border-radius:14px;background:var(--surface,#fff);margin:0 0 10px;color:var(--text,#111)}.scp-card.low{border-color:#fca5a5}.scp-card[open]{border-color:#f97316}'
+    + '.scp-card>summary{list-style:none;cursor:pointer;padding:12px;display:flex;flex-wrap:wrap;gap:4px 10px;align-items:baseline}.scp-card>summary::-webkit-details-marker{display:none}'
+    + '.scp-n{flex:1 1 100%;font-size:17px;font-weight:800}.scp-tag{font-size:12px;font-weight:800;padding:2px 8px;border-radius:999px}.scp-tag.inc{background:#dcfce7;color:#166534}.scp-tag.opt{background:#fef3c7;color:#92400e}'
+    + '.scp-pr{font-size:18px;font-weight:800;margin-left:auto}.scp-pr small{font-size:12px;font-weight:600;color:var(--text-mid,#6b7280)}.scp-gp{flex:1 1 100%;font-size:14px;font-weight:700}.scp-gp.ok{color:#15803d}.scp-gp.low{color:#b91c1c}.scp-open{flex:1 1 100%;font-size:13px;color:#c2410c;font-weight:700}'
+    + '.scp-body{padding:0 12px 12px}.scp-line{border-top:1px solid var(--border2,#e5e7eb);padding:10px 0}.scp-ln{font-weight:700;font-size:15px;line-height:1.3}.scp-k{font-size:11px;font-weight:800;padding:1px 6px;border-radius:6px;background:var(--surface2,#f3f4f6);color:var(--text-mid,#4b5563)}.scp-k.mod{background:#fef3c7;color:#92400e}'
+    + '.scp-lr{display:flex;align-items:center;gap:10px;margin-top:6px;flex-wrap:wrap}.scp-q{display:inline-flex;align-items:center;gap:6px}.scp-ql{font-size:13px;font-weight:800;color:var(--text-mid,#4b5563)}.scp-q b{min-width:28px;text-align:center;font-size:17px}'
+    + '.scp-qb{width:44px;height:44px;border-radius:10px;border:1.5px solid var(--border2,#d1d5db);background:var(--surface2,#f3f4f6);color:var(--text,#111);font:800 20px var(--font,inherit)}.scp-each{font-size:13px;color:var(--text-mid,#6b7280)}.scp-tot{margin-left:auto;font-size:16px}'
+    + '.scp-btns,.scp-adds{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}.scp-b{min-height:44px;padding:4px 12px;border-radius:10px;border:1.5px solid var(--border2,#d1d5db);background:var(--surface2,#f3f4f6);color:var(--text,#111);font:700 14px var(--font,inherit)}'
+    + '.scp-b.bm{border-color:#f59e0b;background:#fffbeb;color:#92400e}.scp-b.del{color:#b91c1c}.scp-b.go{background:#16a34a;border-color:#16a34a;color:#fff}.scp-b.ghost{background:none;border-style:dashed;width:100%;margin-top:8px}'
+    + '.scp-ed{display:flex;gap:10px;margin-top:6px}.scp-ed label{flex:1;font-size:13px;font-weight:700;display:flex;flex-direction:column;gap:4px}.scp-ed input{font-size:17px;min-height:44px;padding:4px 8px;border-radius:8px;border:1.5px solid var(--border2,#d1d5db)}'
+    + '.scp-all{border:2px solid #111827;border-radius:14px;padding:10px 12px;background:var(--surface,#fff);color:var(--text,#111)}.scp-all>div:not(.rp-small){display:flex;justify-content:space-between;gap:10px;font-size:16px;padding:3px 0}.scp-all b{text-align:right}'
+    + '.scp-on .sco-lines .qty-ctrl::before{content:"Qty";font:800 13px var(--font,inherit);color:var(--text-mid,#4b5563);margin-right:6px;align-self:center}.scp-on .sco-lines .qty-ctrl{display:inline-flex!important;align-items:center}.scp-on .sco-lines .qty-btn{min-width:44px;min-height:44px;font-size:20px}'
+    + '.scp-on .sco-lines .bm-btn{border:1.5px solid #f59e0b!important;background:#fffbeb!important;color:#92400e!important;font-weight:800!important;min-height:44px}';
   document.head.appendChild(st);
 })();
 // ── AI VERSIONS (AI_UNDO=on, logged in; Matt 8 Dec): "Write with AI" never loses the person's own words. If the box
@@ -9451,7 +9451,7 @@ function bmDecorate(list) {
     const it = quote.find(i => String(i.id) === row.dataset.id); if (!it || it.type !== 'bundle') return;
     const front = row.querySelector('.quote-item'); if (!front || front.querySelector('.bm-btn')) return;
     if (it.mod) { const t = document.createElement('div'); t.className = 'bm-tag'; t.textContent = '✏️ Modified for this job'; front.insertBefore(t, front.firstChild.nextSibling); }
-    const b = document.createElement('button'); b.type = 'button'; b.className = 'pl-btn bm-btn' + (it.mod ? ' has' : ''); b.textContent = typeof spOn === 'function' && spOn() ? '✏️ Edit this bundle' : '✏️ Change parts for this job';
+    const b = document.createElement('button'); b.type = 'button'; b.className = 'pl-btn bm-btn' + (it.mod ? ' has' : ''); b.textContent = typeof scpOn === 'function' && scpOn() ? '✏️ Edit this bundle' : '✏️ Change parts for this job';
     b.addEventListener('click', e => { e.stopPropagation(); bmOpen(it.id); }); front.appendChild(b);
   });
 }
