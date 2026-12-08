@@ -1266,6 +1266,7 @@ body.sm-on .top-logo-mark{width:26px;height:26px;font-size:14px}
 .tj-time{flex:0 0 64px;font-weight:800;font-size:15px;color:#c2410c}.tj-main{flex:1;min-width:0;display:flex;flex-direction:column}.tj-main b{font-size:16px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.tj-main span{font-size:13px;color:#475569;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .tj-no{flex:0 0 auto;font-weight:700;color:#1e3a5f;font-size:14px}.tj-wk summary{min-height:44px;display:flex;align-items:center;font-weight:700;color:#1e3a5f;cursor:pointer}.tj-day{font-size:13px;font-weight:700;color:#64748b;margin:8px 0 0}
 .tj-manual{width:100%;min-height:48px;margin:8px 0 0;border:2px dashed #cbd5e1;border-radius:14px;background:#fff;font:700 16px var(--font);color:#334155}
+.qp-seen{display:inline-block;font-size:12.5px;font-weight:700;color:#065f46;background:#ecfdf5;border-radius:999px;padding:2px 8px}
 </style>
 </head>
 <body>
@@ -11797,7 +11798,7 @@ function qpRow(r, cur) {
   return '<div class="qp-item' + (cur ? ' cur' : '') + '">'
     + (cur ? '<div class="qp-top"><b>' + escHtml(r.client || '(no client name)') + '</b><span class="qp-cur">CURRENT</span></div><div class="qp-addr">' + escHtml(r.address || '') + '</div>' : '')
     + '<div class="qp-line">Job <b>' + escHtml(r.jobNumber) + '</b> · ' + (r.kind === 'draft' ? 'Draft (saved version ' + r.draftVersion + ', not sent yet)' : 'Quote ' + escHtml(r.quoteNo) + ' · version ' + r.version) + ' · <b>' + qpMoney(r.totalInc) + '</b></div>'
-    + '<div class="qp-line">' + pill(r.status) + (r.outcome ? ' ' + pill(r.outcome) : '') + (r.flag ? ' <span class="qp-pill call">📞 ' + escHtml(r.flag) + '</span>' : '') + ' ' + escHtml(r.byName ? (r.kind === 'draft' ? 'saved by ' : 'sent by ') + r.byName : '') + ' · ' + escHtml(qpDate(r.at)) + '</div>'
+    + '<div class="qp-line">' + (r.viewedAt && r.status === 'Viewed' ? '' : pill(r.status)) + (r.viewedAt ? ' <span class="qp-seen">👀 Viewed ' + escHtml(new Date(r.viewedAt).toLocaleString('en-AU', { weekday: 'short', day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' })) + '</span>' : '') + (r.outcome ? ' ' + pill(r.outcome) : '') + (r.flag ? ' <span class="qp-pill call">📞 ' + escHtml(r.flag) + '</span>' : '') + ' ' + escHtml(r.byName ? (r.kind === 'draft' ? 'saved by ' : 'sent by ') + r.byName : '') + ' · ' + escHtml(qpDate(r.at)) + '</div>'
     + (r.signedAt ? '<div class="qp-line small">Accepted by ' + escHtml(r.signedBy || '') + ' on ' + escHtml(qpDate(r.signedAt)) + (Math.abs(r.quotedInc - r.totalInc) > 0.004 ? ' (quoted ' + qpMoney(r.quotedInc) + ')' : '') + '</div>' : '')
     + (r.supersededBy ? '<div class="qp-line small">Replaced by a newer version' + (r.supersededHow === 'discard' ? ' (discarded' + (r.archived ? '' : ', restored') + ')' : ' (kept)') + '. The client\'s old link points to the latest one.</div>' : '')
     + sm8
