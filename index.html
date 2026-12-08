@@ -7854,6 +7854,91 @@ document.addEventListener('click', e => { if (e.target.closest && e.target.close
   const st = document.createElement('style'); st.textContent = css; document.head.appendChild(st);
 })();
 
+// ── SLIM TOP RIBBON (SLIM_BAR, Matt 8 Dec) ─────────────────────────────────────────────────────────────────
+// Logged in, guided quote, switch on: ONE compact sticky ribbon instead of four bars. The step bar (numbers, the current
+// step's name), the job number, client and address in small text (the job / box mismatch warning replaces them in red),
+// the GP chip (tap: Price, as before) with a small ▾ for the target, 🏷 Discount and "Show each option", and a ⋯ Quote menu
+// holding 🔎 Open an earlier quote and 🗑 Clear quote / start again (same dialogs as before). The hint is one small line
+// (tap it to read it all). Drop-downs float over the page, so the page never jumps. Switch off = exactly as before.
+function slbOn() { return !!(CURRENT_USER && PILOT_UI && typeof cqFeat !== 'undefined' && cqFeat && cqFeat.slimBar && document.getElementById('gq-bar')); }
+const SLB_CSS = '#screen-quote.slb-on>#qf-bar{display:none!important}'
+  + '.slb-row{flex:none;display:flex;flex-wrap:wrap;align-items:center;gap:0 6px;padding:0 6px;background:var(--surface);border-bottom:1px solid var(--border);position:relative;z-index:6}'
+  + '.slb-on .slb-row>.gq-bar{flex:1 1 330px;min-width:0;padding:0;border:0;gap:2px;background:transparent;z-index:auto}'
+  + '.slb-on .slb-row .gq-step{min-height:44px;min-width:44px;flex-direction:row;gap:5px;padding:0 2px;border-radius:8px}'
+  + '.slb-on .slb-row .gq-step:not(.on) .gq-t{display:none}.slb-on .slb-row .gq-step.on{flex:2.4;padding:0 6px}'
+  + '.slb-on .slb-row .gq-step .gq-n{width:24px;height:24px;font-size:13px;flex:none}.slb-on .slb-row .gq-step .gq-t{font-size:13px}'
+  + '.slb-r2{flex:1 1 300px;min-width:0;display:flex;align-items:center;gap:4px;position:relative;min-height:44px}'
+  + '.slb-info{flex:1 1 auto;min-width:0;font-size:12px;line-height:1.3;color:var(--text-mid);cursor:pointer}.slb-info[hidden]{display:none}'
+  + '.slb-on #qf-cur{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:12px}'
+  + '.slb-on #qf-cur .qf-addr{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin:0;font-size:12px;opacity:.85}'
+  + '.slb-on #qf-cur.slb-isbad{font-size:0;white-space:normal}.slb-on #qf-cur.slb-isbad .qf-addr{display:none}'
+  + '.slb-on #qf-cur .qf-bad{margin:0;padding:0;font-size:12px;line-height:1.25;font-weight:700;color:#b91c1c;background:none;border:0;white-space:normal;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}'
+  + 'body.dark .slb-on #qf-cur .qf-bad{color:#fca5a5}'
+  + '.slb-on .slb-row .gq-gp{flex:none;flex-wrap:nowrap;padding:0;border:0;background:transparent;gap:2px;z-index:auto;position:static}'
+  + '.slb-on .slb-row .gq-gp .qs-chip-gp{min-height:44px;padding:0 10px;font-size:13px}.slb-on .slb-row .gq-gp>.gq-each{display:none}'
+  + '.slb-gpt,.slb-qbtn{flex:none;min-height:44px;min-width:44px;padding:0 8px;border-radius:10px;border:1px solid var(--border2);background:var(--surface);color:var(--text);font:800 14px var(--font);cursor:pointer;white-space:nowrap}'
+  + '.slb-qbtn[hidden]{display:none}.slb-gpt[aria-expanded=true],.slb-qbtn[aria-expanded=true]{background:#1e3a5f;color:#fff;border-color:#1e3a5f}'
+  + '.slb-menu,.slb-gpx{position:absolute;right:0;top:calc(100% + 2px);z-index:30;background:var(--surface);border:1px solid var(--border2);border-radius:12px;box-shadow:0 10px 28px rgba(0,0,0,.22);padding:6px;display:flex;flex-direction:column;gap:6px}'
+  + '.slb-menu{min-width:250px}.slb-gpx{width:min(380px,calc(100vw - 12px))}.slb-menu[hidden],.slb-gpx[hidden]{display:none}'
+  + '.slb-menu>button{min-height:48px;text-align:left;padding:0 12px;border-radius:10px;border:1px solid var(--border2);background:var(--surface);color:var(--text);font:700 15px var(--font);cursor:pointer}'
+  + '.slb-menu>button[data-slbclear]{color:#b91c1c}'
+  + '.slb-gpx .gq-gphr{white-space:normal;font-size:13px;opacity:.85}.slb-gpx .gq-gpdisc{white-space:normal;text-align:left;padding:6px 10px}.slb-gpx .gq-each{margin:0}'
+  + '.slb-on .gq-hint{padding:3px 10px;font-size:13px;line-height:1.35;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;cursor:pointer}.slb-on .gq-hint.slb-hx{white-space:normal}';
+function slbMenu(open) { const m = document.getElementById('slb-menu'), b = document.getElementById('slb-qbtn'); if (!m) return; m.hidden = !open; if (b) b.setAttribute('aria-expanded', open ? 'true' : 'false'); }
+function slbGpx(open) { const m = document.getElementById('slb-gpx'), b = document.getElementById('slb-gpt'); if (!m) return; m.hidden = !open; if (b) b.setAttribute('aria-expanded', open ? 'true' : 'false'); }
+function slbUndo() {   // switch went off (or logged out): put every bar back where it was
+  const $ = id => document.getElementById(id), row = $('slb-row'), scr = $('screen-quote'); if (!row) return;
+  const hint = $('gq-hint'), gp = $('gq-gp'), bar = $('gq-bar');
+  if (bar) row.parentNode.insertBefore(bar, row); if (gp) row.parentNode.insertBefore(gp, row);
+  ['gq-gphr', 'gq-gpdisc', 'gq-each'].forEach(id => { const e = $(id); if (e && gp) gp.appendChild(e); });
+  const cur = $('qf-cur'), qb = $('qf-bar'); if (cur && qb) { cur.classList.remove('slb-isbad'); qb.prepend(cur); }
+  ['slb-gpt', 'slb-gpx'].forEach(id => { const e = $(id); if (e) e.remove(); });
+  row.remove(); if (scr) scr.classList.remove('slb-on'); if (hint) hint.classList.remove('slb-hx');
+}
+function slbSync() {
+  const $ = id => document.getElementById(id), scr = $('screen-quote'); if (!scr) return;
+  if (!slbOn()) { if ($('slb-row')) slbUndo(); return; }
+  if (!$('slb-css')) { const st = document.createElement('style'); st.id = 'slb-css'; st.textContent = SLB_CSS; document.head.appendChild(st); }
+  let row = $('slb-row');
+  if (!row || !row.contains($('gq-bar'))) {
+    if (row) row.remove();
+    const bar = $('gq-bar'), gp = $('gq-gp');
+    row = document.createElement('div'); row.id = 'slb-row'; row.className = 'slb-row';
+    row.innerHTML = '<div class="slb-r2" id="slb-r2"><div class="slb-info" id="slb-info" title="Tap to read it all"></div>'
+      + '<button type="button" class="slb-qbtn" id="slb-qbtn" aria-haspopup="menu" aria-expanded="false">⋯ Quote</button>'
+      + '<div class="slb-menu" id="slb-menu" role="menu" hidden><button type="button" role="menuitem" data-slbopen>🔎 Open an earlier quote</button><button type="button" role="menuitem" data-slbclear>🗑 Clear quote / start again</button></div></div>';
+    bar.parentNode.insertBefore(row, bar); row.insertBefore(bar, row.firstChild);
+    if (gp) { $('slb-r2').insertBefore(gp, $('slb-qbtn')); if (!$('slb-gpt')) gp.insertAdjacentHTML('beforeend', '<button type="button" class="slb-gpt" id="slb-gpt" aria-expanded="false" aria-label="GP details and discount">▾</button>'); }
+    if (!$('slb-gpx')) $('slb-r2').insertAdjacentHTML('beforeend', '<div class="slb-gpx" id="slb-gpx" hidden></div>');
+    scr.classList.add('slb-on');
+  }
+  const gpx = $('slb-gpx');
+  ['gq-gphr', 'gq-gpdisc', 'gq-each'].forEach(id => { const e = $(id); if (e && e.parentNode !== gpx) gpx.appendChild(e); });
+  const gp = $('gq-gp'); if (gp && gp.hidden) slbGpx(false);
+  const q = typeof qfOn === 'function' && qfOn(), info = $('slb-info'), cur = $('qf-cur');
+  if (cur && cur.parentNode !== info) info.appendChild(cur);
+  if (cur) cur.classList.toggle('slb-isbad', !!cur.querySelector('.qf-bad'));
+  info.hidden = !q; $('slb-qbtn').hidden = !q; if (!q) slbMenu(false);
+  const h = $('gq-hint'); if (h && h.title !== h.textContent) h.title = h.textContent;
+}
+if (typeof gqRenderBar === 'function') { const slbRb = gqRenderBar; gqRenderBar = function () { const r = slbRb.apply(this, arguments); try { slbSync(); } catch (e) {} return r; }; }
+if (typeof gqGpRender === 'function') { const slbGr = gqGpRender; gqGpRender = function () { const r = slbGr.apply(this, arguments); try { slbSync(); } catch (e) {} return r; }; }
+if (typeof qfRender === 'function') { const slbQr = qfRender; qfRender = function () { const r = slbQr.apply(this, arguments); try { slbSync(); } catch (e) {} return r; }; }
+if (typeof renderQuote === 'function') { const slbRq = renderQuote; renderQuote = function () { const r = slbRq.apply(this, arguments); try { slbSync(); } catch (e) {} return r; }; }
+document.addEventListener('click', e => {
+  const t = e.target; if (!t || !t.closest || !document.getElementById('slb-row')) return;
+  if (t.closest('#slb-qbtn')) { slbGpx(false); slbMenu(document.getElementById('slb-menu').hidden); return; }
+  if (t.closest('[data-slbopen]')) { slbMenu(false); qfSheet(); return; }
+  if (t.closest('[data-slbclear]')) { slbMenu(false); qfClearAsk(); return; }
+  if (t.closest('#slb-gpt')) { slbMenu(false); slbGpx(document.getElementById('slb-gpx').hidden); return; }
+  if (!t.closest('#slb-menu')) slbMenu(false);
+  if (!t.closest('#slb-gpx') || t.closest('#gq-gpdisc')) slbGpx(false);
+  if (t.closest('#slb-info')) { const c = document.getElementById('qf-cur'); if (c && typeof showToast === 'function') showToast(c.innerText.replace(/\s*\n\s*/g, ' · ')); return; }
+  const h = t.closest('.slb-on #gq-hint'); if (h) h.classList.toggle('slb-hx');
+});
+document.addEventListener('keydown', e => { if (e.key === 'Escape') { slbMenu(false); slbGpx(false); } });
+document.addEventListener('input', e => { if (e.target && e.target.id === 'job-number-input' && document.getElementById('slb-row')) setTimeout(() => { try { slbSync(); } catch (x) {} }, 0); });
+
 // ── QUOTE DRAFTS ON THIS PHONE (Step A) ─────────────────────────────────────
 // Logged-in staff only (the shared PIN app is unchanged). Every change to the quote is saved on this phone,
 // filed under the job number in the box (or "no job number yet"), per person. Reopening the app brings the
