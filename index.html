@@ -1260,6 +1260,12 @@ body.sm-on .top-logo-mark{width:26px;height:26px;font-size:14px}
 .rd-i{display:flex;align-items:center;gap:10px;padding:8px 0;border-top:1px solid #f1f5f9;font-size:15px}.rd-m{flex:0 0 28px;height:28px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-weight:800;color:#fff}
 .rd-i.ok .rd-m{background:#16a34a}.rd-i.bad .rd-m{background:#dc2626}.rd-i.amb .rd-m{background:#d97706}.rd-i.bad .rd-t{color:#991b1b;font-weight:600}.rd-t{flex:1;min-width:0}
 .rd-fix{flex:0 0 auto;min-height:44px;padding:0 12px;border:1px solid #dc2626;border-radius:10px;background:#fff;color:#b91c1c;font:700 14px var(--font)}.rd-i.amb .rd-fix{border-color:#d97706;color:#b45309}
+.tj-card{background:#fff;border-radius:18px;padding:12px;margin:0 0 14px;box-shadow:0 2px 8px rgba(0,0,0,.08)}.tj-h{display:flex;justify-content:space-between;align-items:center;font-size:18px;margin:0 0 6px}
+.tj-ref{min-width:44px;min-height:44px;border:1px solid #e2e8f0;border-radius:12px;background:#fff;font-size:20px}.tj-note{font-size:14px;color:#475569;padding:6px 0}
+.tj-row{display:flex;align-items:center;gap:10px;width:100%;min-height:60px;padding:8px 10px;margin:6px 0;border:1px solid #e2e8f0;border-radius:14px;background:#f8fafc;text-align:left;font:inherit;color:#0f172a}
+.tj-time{flex:0 0 64px;font-weight:800;font-size:15px;color:#c2410c}.tj-main{flex:1;min-width:0;display:flex;flex-direction:column}.tj-main b{font-size:16px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.tj-main span{font-size:13px;color:#475569;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tj-no{flex:0 0 auto;font-weight:700;color:#1e3a5f;font-size:14px}.tj-wk summary{min-height:44px;display:flex;align-items:center;font-weight:700;color:#1e3a5f;cursor:pointer}.tj-day{font-size:13px;font-weight:700;color:#64748b;margin:8px 0 0}
+.tj-manual{width:100%;min-height:48px;margin:8px 0 0;border:2px dashed #cbd5e1;border-radius:14px;background:#fff;font:700 16px var(--font);color:#334155}
 </style>
 </head>
 <body>
@@ -8086,6 +8092,7 @@ async function cqRefresh() {
   cqOn = false;
   cqFeat = {};
   if (CURRENT_USER) { try { cqFeat = await (await fetch(PROXY + '/client-quote/status', { signal: AbortSignal.timeout(6000) })).json(); cqOn = !!cqFeat.on; } catch (e) {} }
+  if (typeof tjLoad === 'function') try { tjLoad(false); } catch (e) {}   // TODAY_JOBS: Home may have been drawn before the switches arrived
   cqRender(); if (PILOT_UI && typeof renderQuote === 'function') renderQuote();
   if (PILOT_UI && typeof renderHome === 'function') renderHome();
   if (typeof bcRender === 'function') bcRender();
@@ -12146,6 +12153,51 @@ document.addEventListener('click', e => {
   if (e.target.closest('#rd-btn')) { rdShow(); return; }
   const f = e.target.closest('[data-rdfix]'); if (f) gqGo(f.dataset.rdfix);
 });
+
+// ── TODAY'S JOBS ON HOME (TODAY_JOBS=on, logged in; Matt 8 Dec) ───────────────────────────────────────────────────
+// The person's ServiceM8 jobs today (and the rest of this week): tap one = a blank quote already tied to that job.
+// Read only. "Enter a job number" stays for anything else.
+function tjOn() { return !!(PILOT_UI && CURRENT_USER && typeof cqFeat !== 'undefined' && cqFeat && cqFeat.todayJobs); }
+let tjData = null, tjErr = '', tjAt = 0, tjBusy = false;
+const tjTime = s => { const m = /(\d{4})-(\d{2})-(\d{2}) (\d{2}):(\d{2})/.exec(s || ''); if (!m) return ''; const h = +m[4], ap = h >= 12 ? 'pm' : 'am'; return ((h + 11) % 12 + 1) + ':' + m[5] + ap; };
+const tjDay = s => { const d = new Date((s || '').slice(0, 10) + 'T00:00:00'); return isNaN(d) ? '' : d.toLocaleDateString('en-AU', { weekday: 'short', day: 'numeric', month: 'short' }); };
+function tjRow(r) {
+  return '<button type="button" class="tj-row" data-tjjob="' + escHtml(r.jobNumber) + '"><span class="tj-time">' + escHtml(tjTime(r.start)) + '</span><span class="tj-main"><b>' + escHtml(r.client || 'Job ' + r.jobNumber) + '</b><span>' + escHtml(r.address || '') + '</span></span><span class="tj-no">#' + escHtml(r.jobNumber) + ' ›</span></button>';
+}
+function tjRender() {
+  const home = document.getElementById('screen-home'), grid = home && (home.querySelector('.home-want') || home.querySelector('.home-grid')); if (!grid) return;
+  let c = document.getElementById('tj-card');
+  if (!tjOn()) { if (c) c.hidden = true; return; }
+  if (!c) { c = document.createElement('section'); c.id = 'tj-card'; c.className = 'tj-card'; grid.parentNode.insertBefore(c, grid); }
+  c.hidden = false;
+  const D = tjData, wk = D && D.week || [], byDay = {}; wk.forEach(r => (byDay[r.start.slice(0, 10)] = byDay[r.start.slice(0, 10)] || []).push(r));
+  c.innerHTML = '<div class="tj-h"><b>📅 Your jobs today</b><button type="button" class="tj-ref" data-tjref aria-label="Refresh">↻</button></div>'
+    + (!D ? '<div class="tj-note">' + (tjErr ? escHtml(tjErr) : 'Loading your jobs from ServiceM8…') + '</div>'
+      : !D.staffFound ? '<div class="tj-note">Your login email isn\'t on a ServiceM8 staff member, so your jobs can\'t be shown. Ask an owner to match them, or enter a job number.</div>'
+      : (D.today.length ? D.today.map(tjRow).join('') : '<div class="tj-note">Nothing booked for you today.</div>')
+        + (wk.length ? '<details class="tj-wk"><summary>This week (' + wk.length + ')</summary>' + Object.keys(byDay).sort().map(d => '<div class="tj-day">' + escHtml(tjDay(d)) + '</div>' + byDay[d].map(tjRow).join('')).join('') + '</details>' : ''))
+    + '<button type="button" class="tj-manual" data-tjmanual>⌨ Enter a job number</button>';
+}
+async function tjLoad(fresh) {
+  if (!tjOn() || tjBusy || (!fresh && tjData && Date.now() - tjAt < 120e3)) return tjRender();
+  tjBusy = true; tjErr = ''; if (fresh) tjData = null; tjRender();
+  try { tjData = await authFetch('/today-jobs' + (fresh ? '?fresh=1' : '')); tjAt = Date.now(); }
+  catch (e) { tjErr = 'Couldn\'t load your jobs from ServiceM8 just now. Tap ↻ to try again, or enter a job number.'; }
+  tjBusy = false; tjRender();
+}
+function tjStart(job) {
+  if (typeof qfBuild === 'function') qfBuild(); else goScreen('quote');
+  const box = document.getElementById('job-number-input'); if (!box) return;
+  if (job) { box.value = job; box.dispatchEvent(new Event('input', { bubbles: true })); box.dispatchEvent(new Event('change', { bubbles: true })); }
+  else setTimeout(() => { box.focus(); box.scrollIntoView({ block: 'center' }); }, 100);
+}
+document.addEventListener('click', e => {
+  if (!e.target.closest || !e.target.closest('#tj-card')) return;
+  const r = e.target.closest('[data-tjjob]'); if (r) return tjStart(r.dataset.tjjob);
+  if (e.target.closest('[data-tjmanual]')) return tjStart('');
+  if (e.target.closest('[data-tjref]')) return tjLoad(true);
+});
+if (typeof renderHome === 'function') { const tjRh = renderHome; renderHome = function () { const r = tjRh.apply(this, arguments); try { tjLoad(false); } catch (e) {} return r; }; }
 </script>
 <div id="side-menu" aria-hidden="true"><div class="sm-back" onclick="smClose()"></div><nav class="sm-panel" aria-label="Menu"><div class="sm-hd"><span>Menu</span><button class="sm-close" onclick="smClose()" aria-label="Close menu">✕</button></div><div class="sm-list" id="sm-list"></div><div class="sm-ver" id="sm-ver"></div></nav></div>
 </body>
