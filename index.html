@@ -1235,7 +1235,7 @@ body.sm-on .top-logo-mark{width:26px;height:26px;font-size:14px}
   .home-grid{grid-template-columns:repeat(4,1fr)}
 }
 .bd-box{border:1px solid rgba(37,99,235,.35);background:rgba(37,99,235,.06);border-radius:10px;padding:8px 10px;margin:6px 0}
-.st-sel{display:flex;flex-direction:column;gap:4px;font-size:13px;color:#475569;margin:6px 0 10px}.st-sel select{min-height:44px;font-size:16px;border:1px solid #cbd5e1;border-radius:10px;padding:0 10px;background:#fff}
+.st-sel{display:flex;flex-direction:column;gap:4px;font-size:13px;color:#475569;margin:6px 0 10px}.st-sel select{font-family:inherit;min-height:44px;font-size:16px;border:1px solid #cbd5e1;border-radius:10px;padding:0 10px;background:#fff}
 .st-jnote{font-size:13px;color:#475569;background:#f1f5f9;border-radius:8px;padding:8px 10px;margin:8px 0}
 .st-each{font:inherit;min-height:44px;border:1px solid #cbd5e1;background:#fff;border-radius:10px;padding:0 12px;font-size:14px;color:#0f172a}
 .df-why{font-size:12px;color:#475569;margin:2px 0 4px;line-height:1.3}
@@ -1244,6 +1244,17 @@ body.sm-on .top-logo-mark{width:26px;height:26px;font-size:14px}
 .st-h{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:8px}.st-x{min-width:44px;min-height:44px;border:0;background:#f1f5f9;border-radius:10px;font-size:18px}
 .st-row{display:flex;justify-content:space-between;gap:10px;padding:10px;border-radius:10px;margin:6px 0;border-left:5px solid #16a34a;background:#f0fdf4}.st-row.low{border-left-color:#dc2626;background:#fef2f2}.st-row.all{font-weight:600}.st-box .rp-small{font-size:13px;color:#475569;margin-top:8px}
 .st-row div{display:flex;flex-direction:column;gap:2px}.st-row div:last-child{text-align:right}.st-row span{font-size:12px;color:#475569;font-weight:400}
+#screen-quote.ds-on .qs-discrow,#screen-quote.ds-on #qs-discbox,#screen-quote.ds-on #od-price{display:none!important}
+.ds-step{padding:10px 12px 20px}.ds-card{background:#fff;border:1px solid #e2e8f0;border-radius:14px;padding:12px;margin:0 0 12px}.ds-h{font-weight:800;font-size:17px;margin:0 0 8px}
+.ds-row{display:flex;justify-content:space-between;gap:10px;padding:9px 10px;border-radius:10px;margin:6px 0;border-left:5px solid #94a3b8;background:#f8fafc}.ds-row.ok{border-left-color:#16a34a;background:#f0fdf4}.ds-row.low{border-left-color:#dc2626;background:#fef2f2}
+.ds-row div{display:flex;flex-direction:column;gap:2px;min-width:0}.ds-row div:last-child{text-align:right;flex:0 0 auto}.ds-row span{font-size:12.5px;color:#475569}.ds-row.all b{font-size:17px}
+.ds-note{font-size:13px;color:#475569;margin:4px 0 8px;line-height:1.35}.ds-l{display:flex;flex-direction:column;gap:4px;font-size:13px;color:#475569;margin:0 0 8px}.ds-l select,.ds-in input{font-family:inherit}.ds-l select{min-height:44px;font-size:16px;border:1px solid #cbd5e1;border-radius:10px;padding:0 10px;background:#fff}
+.ds-in{display:flex;gap:8px;align-items:center;flex-wrap:wrap}.ds-in input{flex:1 1 110px;min-width:0;min-height:44px;font-size:16px;border:1px solid #cbd5e1;border-radius:10px;padding:0 10px}
+.ds-unit{display:flex;border:1px solid #cbd5e1;border-radius:10px;overflow:hidden}.ds-unit button{min-width:44px;min-height:44px;border:0;background:#fff;font:700 16px var(--font)}.ds-unit button.on{background:#1e3a5f;color:#fff}
+.ds-b{min-height:44px;padding:0 14px;border:1px solid #cbd5e1;border-radius:10px;background:#fff;font:600 15px var(--font);color:#0f172a}.ds-b.main{background:#f97316;border-color:#f97316;color:#fff}.ds-b.ghost{width:100%}
+.ds-why{font-size:13px;color:#334155;margin:8px 0 0;line-height:1.35}.ds-msg{font-size:13px;color:#b45309;margin:6px 0 0}.ds-now{margin:10px 0 0;display:flex;gap:8px;align-items:center;flex-wrap:wrap;font-size:14px}
+.ds-pvr{display:flex;justify-content:space-between;padding:6px 0;border-bottom:1px solid #f1f5f9;font-size:15px}.ds-pvr.disc b{color:#15803d}.ds-pvr.fin{font-size:17px;border-bottom:0}.ds-pvr.fin b{font-weight:800}
+.ds-link{min-height:44px;margin:10px 0 0;padding:0 14px;border:1px solid #d97706;border-radius:999px;background:rgba(245,158,11,.1);color:#b45309;font:700 15px var(--font)}
 </style>
 </head>
 <body>
@@ -1607,6 +1618,7 @@ body.sm-on .top-logo-mark{width:26px;height:26px;font-size:14px}
               <div class="so-sm8" id="so-sm8" hidden></div>
               <input type="hidden" id="q-ladder" data-qtext="ipd_ladder">
               <input type="hidden" id="q-sections" data-qtext="ipd_sections">
+              <input type="hidden" id="q-dsonly" data-qtext="ipd_dsonly">
               <input type="hidden" id="q-summary" data-qtext="ipd_summary">
               <input type="hidden" id="q-full-bd" data-qtext="ipd_full_bd">
               <div class="so-tools" id="so-tools" hidden>
@@ -3667,6 +3679,7 @@ document.addEventListener('change', e => { const c = e.target.closest && e.targe
 
 // GP_EQUIP: discount offers only when the Job GP is above the target, and only up to the amount that keeps it there
 function dsMax() {   // largest discount (0–0.5) that keeps the Job GP at or above the target; null = no job type / no costs
+  if (quoteJobType && typeof dsOnlyId === 'function' && dsOnlyId()) return dsScopeRoom(dsOnlyId());   // DISC_STEP: one scope only
   if (quoteJobType && typeof scchHasOpts === 'function' && scchHasOpts()) { const r = scchRooms(); if (r) { const v = Object.values(r).filter(x => x != null); return v.length ? Math.max(...v) : null; } }
   if (!quoteJobType) return null; const g = calcGP(), t = jobT(g);
   if (!(g.sellExFull > 0)) return null;
@@ -3698,7 +3711,7 @@ function syncDiscountLine() {
   const per = typeof scchPerLine === 'function' && scchPerLine();   // SCOPE_CHOICES: each option its own discount, never below its base rate
   const amount = per ? Math.round(quote.reduce((s, i) => s + qp(i) * i.qty * scchF(i), 0) * 100) / 100 : Math.round(base * d * 100) / 100;
   if (per && !(amount > 0)) return;
-  const dname = per && quote.some(i => !scchSkip(i) && scchF(i) < d - 1e-9) ? 'Discount (' + fmtPct(quoteDiscountPct) + '% on the options above their base rate)' : 'Discount (' + fmtPct(quoteDiscountPct) + '%)';
+  const dname = per && typeof dsOnlyId === 'function' && dsOnlyId() ? 'Discount on ' + secName(dsOnlyId()) + ' (' + fmtPct(quoteDiscountPct) + '%)' : per && quote.some(i => !scchSkip(i) && scchF(i) < d - 1e-9) ? 'Discount (' + fmtPct(quoteDiscountPct) + '% on the options above their base rate)' : 'Discount (' + fmtPct(quoteDiscountPct) + '%)';
   quote.push({ id: 'discount', type: 'labour', name: dname, code: '', price: -amount, qty: 1, cost: 0, gpCost: 0 });
 }
 function setQuoteDiscount(pct) {
@@ -5365,8 +5378,9 @@ function gqHint() {
 // what shows on each page (the same elements as the scopes screen)
 function gqShow() {
   const $ = id => document.getElementById(id), steps = $('qs-steps'); if (!steps) return;
-  const on = new Set({ preview: ['gq-preview'], job: ['qs-1', 'qs-3', 'gq-client', 'gq-more-job'], photos: ['qs-5', 'gq-more-photos'], scopes: ['sco-box', 'gq-more-scopes'], price: ['qs-8', 'gq-more-price'], review: ['ss-box', 'gq-review', 'sw-card', 'gq-more-review'], send: ['qs-9', 'gq-more-send'] }[gqPage]);
+  const on = new Set({ preview: ['gq-preview'], job: ['qs-1', 'qs-3', 'gq-client', 'gq-more-job'], photos: ['qs-5', 'gq-more-photos'], scopes: ['sco-box', 'gq-more-scopes'], price: ['qs-8', 'gq-more-price'], discount: ['ds-step'], review: ['ss-box', 'gq-review', 'sw-card', 'gq-more-review'], send: ['qs-9', 'gq-more-send'] }[gqPage]);
   [...steps.children].forEach(n => { n.hidden = !on.has(n.id) || (n.id === 'sw-card' && !n.querySelector('.sw-risk')) || (n.id === 'ss-box' && !(typeof ssOn === 'function' && ssOn() && secGet().length)); });   // the safety card only when it has something to ask
+  if (typeof dsRender === 'function') { dsRender(); dsPriceLink(); }
   const scr = $('screen-quote'); scr.dataset.gqpage = gqPage; scr.dataset.gqsub = gqPage === 'scopes' ? (gqSub === 'ask' || !gqSub ? 'ask' : 'scope') : '';
 }
 function gqRenderBar() {
@@ -5473,8 +5487,12 @@ function gqBuild() {
   const b8 = steps.querySelector('#qs-8 .qs-body'); if ($('qs-gpchip')) b8.insertBefore($('qs-gpchip'), b8.querySelector('#quote-totals') || b8.firstChild);
   gqMorePanel('price', [$('cq-stages'), $('sco-gpd')]);
   // Preview page (QUOTE_PREVIEW): what the client will see, before anything is sent
+  if (typeof dsStepOn === 'function' && dsStepOn() && !GQ_PAGES.some(([p]) => p === 'discount')) {   // DISC_STEP
+    GQ_PAGES.splice(GQ_PAGES.findIndex(([p]) => p === 'price') + 1, 0, ['discount', 'Discount']);
+    const ds = document.createElement('section'); ds.id = 'ds-step'; ds.className = 'qs-step open ds-step'; steps.appendChild(ds);
+  }
   if (gqHasPreview()) {
-    GQ_PAGES.splice(5, 0, ['preview', 'Preview']);
+    GQ_PAGES.splice(GQ_PAGES.findIndex(([p]) => p === 'send'), 0, ['preview', 'Preview']);
     const pv = document.createElement('section'); pv.id = 'gq-preview'; pv.className = 'qs-step open gq-preview';
     pv.innerHTML = '<div class="gq-pv-top"><span class="gq-pv-tag">🔒 Not sent yet</span><span id="gq-pv-view"></span></div><div class="gq-pv-msg" id="gq-pv-msg"></div><iframe id="gq-pv-frame" class="gq-pv-frame" title="What the client will see" src="quote.html?draft=1"></iframe><button type="button" class="gq-big ghost" data-gqgo="review">‹ Back to edit</button>';
     steps.appendChild(pv);
@@ -5501,7 +5519,7 @@ function gqBuild() {
 // GP_ALL (logged in, behind its switch): the running GP for every logged-in role, never the client. Sticky under the
 // page bar from Scopes to Send: Job GP and total (green at or above the job type's base rate, red below), the target and
 // GP per labour hour small, and 🏷 Discount with its limit (tap: the Price page with the discount open).
-const GQ_GP_PAGES = ['scopes', 'price', 'review', 'preview', 'send'];
+const GQ_GP_PAGES = ['scopes', 'price', 'discount', 'review', 'preview', 'send'];
 function gqGpOn() { return !!(CURRENT_USER && cqFeat && cqFeat.gpAll && acc('gp')); }
 function gqGpRender() { gqGpRender0(); if (typeof scchChip === 'function') scchChip(); }
 function gqGpRender0() {
@@ -5528,12 +5546,18 @@ function gqGpRender0() {
   else if (m != null) t = '🏷 Discount up to ' + Math.floor(m * 1000) / 10 + '% ($' + Math.floor(base * m).toLocaleString('en-AU') + ')';
   let why = '';
   if (typeof dfOn === 'function' && dfOn() && can && m != null) { const L = dfLabel(applied); if (L) { t = L.t; why = L.why; } }
+  if (typeof dsStepOn === 'function' && dsStepOn() && ty && GQ_PAGES.some(([p]) => p === 'discount')) {   // DISC_STEP: short; the reason is on the Discount step
+    const dl = quote.find(i => i.id === 'discount'), L = !applied && can ? dsLimit('') : null; why = '';
+    if (applied && dl) { t = '🏷 Discount −$' + Math.round(-dl.price).toLocaleString('en-AU'); can = true; } else if (L && L.inc > 0.5) t = '🏷 Discount: up to $' + Math.floor(L.inc).toLocaleString('en-AU'); else if (can) t = '🏷 Discount';
+    b.disabled = false; can = true;
+  }
   if (b.textContent !== t) b.textContent = t; b.disabled = !can;
   if (typeof dfWhyEl === 'function') dfWhyEl(b, typeof dfOn === 'function' && dfOn() ? why : '');
   if (typeof stEachBtn === 'function') stEachBtn();
 }
 document.addEventListener('click', e => {
   const t = e.target.closest && e.target.closest('#gq-gpchip, #gq-gpdisc'); if (!t || t.disabled) return;
+  if (t.id === 'gq-gpdisc' && typeof dsStepOn === 'function' && dsStepOn() && GQ_PAGES.some(([p]) => p === 'discount')) { gqGo('discount'); return; }
   gqGo('price');
   setTimeout(() => {
     if (t.id === 'gq-gpdisc') { const b = document.getElementById('qs-discbtn'), box = document.getElementById('qs-discbox'); if (b && !b.disabled && box && box.hidden) b.click(); if (b) b.scrollIntoView({ block: 'center' }); }
@@ -9003,6 +9027,115 @@ function scAiClear() {
   const h = document.getElementById('q-scope-use'), u = scUse(); u.delete('quote'); h.value = ['quote', 'invoice', 'job'].filter(k => u.has(k)).join(','); h.dispatchEvent(new Event('input', { bubbles: true }));
   document.getElementById('sc-aimsg').textContent = ''; scSync();
 }
+// ── DISCOUNT STEP (DISC_STEP=on, logged in, guided quote; Matt 8 Dec) ───────────────────────────────────────────────
+// Its own step between Price and Review: (1) the total, overall GP and each scope against its own base rate with its
+// headroom; (2) "Offer the client a discount" (the option ladder, off by default; capped so no option goes below its
+// base rate); (3) the technician's discount, $ or %, on the whole job or ONE scope only (q-dsonly, kept with the quote),
+// never below base rate; (4) what the client will see: worked out from the very lines the client page gets.
+function dsStepOn() { return !!(PILOT_UI && CURRENT_USER && typeof cqFeat !== 'undefined' && cqFeat && cqFeat.discStep); }
+function dsOnlyId() { if (!dsStepOn()) return ''; const v = (document.getElementById('q-dsonly') || {}).value || ''; return v && secGet().some(x => x.id === v) && quote.some(i => i.sec === v) ? v : ''; }
+function dsSetOnly(v) { const h = document.getElementById('q-dsonly'); if (!h || h.value === v) return; h.value = v; h.dispatchEvent(new Event('input', { bubbles: true })); }
+let dsRoomC = { k: null, v: null };
+function dsScopeRoom(id) {   // the most % one scope can take off and stay at its own base rate (0–0.5); null = can't tell
+  const ty = stTypeOfSec(id), t = ty ? GP_SETTINGS.targets[ty] : null; if (t == null) return null;
+  const k = JSON.stringify([id, t, typeof stOn === 'function' && stOn(), eqMin(), quote.filter(i => i.sec === id).map(i => [i.id, i.qty, i.price, i.cost, i.gpCost, i.equip, i.mod ? i.mod.parts : 0]), bundleCosts ? Object.keys(bundleCosts).length : 0]);
+  if (dsRoomC.k === k) return dsRoomC.v;
+  const g = gpOf(i => i.sec === id && i.id !== 'discount', { noDisc: true });
+  let r = null; if (g.sellExFull > 0) { r = (g.sellExFull - stMin(g, t)) / (g.sellExFull + (g.eSellEx || 0)); r = Math.max(0, Math.min(0.5, r)); if (r < 0.005) r = 0; }
+  dsRoomC = { k, v: r }; return r;
+}
+let dsUnit = '$', dsTgt = null, dsMsg = '';
+const dsM = v => (v < 0 ? '−$' : '$') + Math.abs(v).toLocaleString('en-AU', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+const dsM0 = v => '$' + Math.floor(v).toLocaleString('en-AU');
+function dsScopeInc(id) { return quote.filter(i => i.sec === id && i.id !== 'discount').reduce((a, i) => a + qp(i) * i.qty, 0); }
+// the most the technician can give on the chosen target: { pct (what the % box allows), inc (dollars), head (headroom inc GST), from }
+function dsLimit(tg) {
+  if (!quoteJobType) return null;
+  if (tg) { const r = dsScopeRoom(tg); if (r == null) return null; const inc = dsScopeInc(tg), x = secGet().find(y => y.id === tg) || {}; return { pct: r, inc: r * inc, head: r * inc, from: [{ name: String(x.name || '').trim() || 'this scope', v: r * inc }] }; }
+  const save = (document.getElementById('q-dsonly') || {}).value || ''; if (save) document.getElementById('q-dsonly').value = '';   // whole job: worked out without the one-scope setting
+  try { const I = dfInfo(); return I ? { pct: I.m, inc: I.inc, head: I.inc, from: I.from } : null; } finally { if (save) document.getElementById('q-dsonly').value = save; }
+}
+// dollars given at d% on the target (each option / scope only down to its own room)
+function dsDollarsAt(d, tg) {
+  if (tg) return Math.min(d, dsScopeRoom(tg) || 0) * dsScopeInc(tg);
+  if (typeof scchHasOpts === 'function' && scchHasOpts()) { const D = scchData(); return D ? D.parts.reduce((a, p) => a + Math.min(d, D.room[p.key] || 0) * D.inc[p.key], 0) : 0; }
+  return d * quote.filter(i => i.id !== 'discount').reduce((a, i) => a + qp(i) * i.qty, 0);
+}
+function dsApply(val, unit, tg) {
+  const L = dsLimit(tg); if (!L || !(L.pct > 0)) { dsMsg = 'No room to discount here: it is at or below its base rate.'; return; }
+  let d, over = false;
+  if (unit === '%') d = Math.max(0, (parseFloat(val) || 0) / 100);
+  else { const want = Math.max(0, parseFloat(String(val).replace(/[$,]/g, '')) || 0); let lo = 0, hi = L.pct; if (dsDollarsAt(hi, tg) <= want) { d = hi; over = want > dsDollarsAt(hi, tg) + 0.5; } else { for (let k = 0; k < 60; k++) { const m = (lo + hi) / 2; if (dsDollarsAt(m, tg) < want) lo = m; else hi = m; } d = lo; } }
+  const capped = over || d > L.pct + 1e-9; d = Math.min(d, L.pct);
+  dsSetOnly(tg || ''); setQuoteDiscount(Math.floor(d * 1000 + 1e-6) / 10);
+  dsMsg = capped ? 'Capped at the most allowed: nothing goes below its base rate.' : '';
+  dsAfter();
+}
+function dsAfter() { try { updateQuoteUI(); } catch (e) {} try { renderQuote(); } catch (e) {} dsRender(); }
+function dsWhy(L) { if (!L) return ''; const pct = Math.floor(L.pct * 1000) / 10; return 'Up to ' + dsM0(L.inc) + ' (' + pct + '%). Headroom above base rate: ' + dsM0(L.head) + (L.from && L.from.length ? ' (' + L.from.slice(0, 3).map(f => f.name.slice(0, 28) + ' ' + dsM0(f.v)).join(', ') + ')' : ''); }
+function dsRender() {
+  const box = document.getElementById('ds-step'); if (!box) return;
+  const scr = document.getElementById('screen-quote'); if (scr) scr.classList.toggle('ds-on', dsStepOn());
+  if (gqPage !== 'discount') return;
+  const gpOk = typeof acc === 'function' ? acc('gp') : true, S = secGet(), g = calcGP(), t = jobT(g), p = v => (v * 100).toFixed(1) + '%';
+  const total = quote.reduce((a, i) => a + qp(i) * i.qty, 0), gp = g.sellEx > 0 ? (g.sellEx - g.cost) / g.sellEx : null;
+  if (dsTgt === null) dsTgt = dsOnlyId();
+  const rows = S.map(x => { const mem = scoMem(x.id).filter(i => i.id !== 'discount'); if (!mem.length) return ''; const inc = mem.reduce((a, i) => a + qp(i) * i.qty, 0), gg = gpOf(i => i.sec === x.id && i.id !== 'discount'), g0 = gpOf(i => i.sec === x.id && i.id !== 'discount', { noDisc: true }), ty = stTypeOfSec(x.id), tt = ty ? GP_SETTINGS.targets[ty] : null;
+    const sg = gg.sellEx > 0 ? (gg.sellEx - gg.cost) / gg.sellEx : null, head = tt != null && g0.sellExFull > 0 ? (g0.sellExFull - stMin(g0, tt)) * 1.1 : null, opt = mem[0].optional;
+    return '<div class="ds-row ' + (sg == null || tt == null ? '' : sg >= tt - 1e-9 ? 'ok' : 'low') + '"><div><b>' + escHtml(String(x.name || '').trim() || '(no name yet)') + '</b><span>' + (opt ? (x.pick ? 'Pick one · group ' + escHtml(x.pick) : 'Optional') + ' · ' : '') + (ty ? JT_NAME[ty] + ' · base ' + Math.round(tt * 100) + '%' : '') + '</span></div><div><b>' + dsM(inc) + '</b>'
+      + (gpOk && sg != null ? '<span>GP ' + p(sg) + (head != null ? ' · ' + (head >= 0.5 ? 'Headroom: ' + dsM0(head) : 'No headroom') : '') + '</span>' : '') + '</div></div>'; }).join('');
+  const Lw = dsLimit(dsTgt || ''), applied = quoteDiscountPct > 0, dl = quote.find(i => i.id === 'discount');
+  const opts = '<option value="">Whole job</option>' + S.filter(x => quote.some(i => i.sec === x.id)).map(x => '<option value="' + escHtml(x.id) + '"' + (dsTgt === x.id ? ' selected' : '') + '>Only: ' + escHtml(String(x.name || '').trim().slice(0, 40) || '(no name yet)') + '</option>').join('');
+  box.innerHTML = '<div class="ds-card"><div class="ds-h">The job</div>'
+    + '<div class="ds-row all ' + (gp == null || t == null ? '' : gp >= t - 1e-9 ? 'ok' : 'low') + '"><div><b>Quote total</b><span>' + (t != null ? 'Base rate ' + p(t) + (typeof stOn === 'function' && stOn() && S.length ? ' (blended by scope)' : '') : 'Pick the job type') + (g.eSellEx > 0 ? ' · major equipment set aside' : '') + '</span></div><div><b>' + dsM(total) + '</b>' + (gpOk && gp != null ? '<span>GP ' + p(gp) + '</span>' : '') + '</div></div>' + rows + '</div>'
+    + '<div class="ds-card"><div class="ds-h">Offer the client a discount</div><div class="ds-note">Off by default: the client gets the full price first and you decide. When on, the client is offered the levels below as they tick more options; each option only comes down as far as its own base rate, so no level can go below it. The client sees the original price, the discount in dollars and the final price. With optional scopes or "pick one" groups the discount works out per option.</div><div id="ds-ld">' + (typeof ldHtml === 'function' && ldOn() ? (quote.some(i => i.optional && i.id !== 'discount') ? ldHtml() : '<div class="ds-note">This quote has no optional scopes, so there is nothing for the client to tick. Use the technician discount below if you want to give one.</div>') : '<div class="ds-note">Not available on this quote.</div>') + '</div></div>'
+    + '<div class="ds-card"><div class="ds-h">Technician discount</div>'
+    + '<label class="ds-l">Apply to<select id="ds-tgt">' + opts + '</select></label>'
+    + '<div class="ds-in"><div class="ds-unit" role="group" aria-label="Dollars or percent"><button type="button" data-dsunit="$" class="' + (dsUnit === '$' ? 'on' : '') + '">$</button><button type="button" data-dsunit="%" class="' + (dsUnit === '%' ? 'on' : '') + '">%</button></div><input id="ds-val" type="number" inputmode="decimal" min="0" step="' + (dsUnit === '$' ? '1' : '0.1') + '" placeholder="' + (dsUnit === '$' ? 'Dollars inc GST' : 'Percent') + '"><button type="button" id="ds-max" class="ds-b">Max</button><button type="button" id="ds-go" class="ds-b main">Apply</button></div>'
+    + '<div class="ds-why" id="ds-why">' + (Lw && Lw.pct > 0 ? escHtml(dsWhy(Lw)) : 'No room to discount ' + (dsTgt ? 'this scope' : 'this job') + ': it is at or below its base rate.') + '</div>'
+    + (dsMsg ? '<div class="ds-msg">' + escHtml(dsMsg) + '</div>' : '')
+    + (applied && dl ? '<div class="ds-now">Given now: <b>' + dsM(-dl.price) + '</b> (' + fmtPct(quoteDiscountPct) + '%' + (dsOnlyId() ? ' on ' + escHtml(secName(dsOnlyId())) + ' only' : ' on the whole job') + ') <button type="button" id="ds-off" class="ds-b">Remove</button></div>' : '') + '</div>'
+    + '<div class="ds-card"><div class="ds-h">What the client will see</div><div id="ds-pv" class="ds-pv">Working it out…</div></div>'
+    + '<button type="button" class="ds-b ghost" data-gqgo="price">‹ Back to Price</button>';
+  dsPreview();
+}
+let dsPvSeq = 0;
+async function dsPreview() {
+  const seq = ++dsPvSeq; let b; try { b = await cqBody(); } catch (e) { b = null; }
+  const el = document.getElementById('ds-pv'); if (!el || seq !== dsPvSeq) return;
+  const lines = (b && b.body && b.body.lines) || (b && b.lines) || []; if (!lines.length) { el.textContent = 'Add items first.'; return; }
+  const ld = typeof ldForSend === 'function' ? ldForSend() : null, r2 = v => Math.round(v * 100) / 100;
+  // the same sums as the client's page (quote.html totalsNow), with the options that start ticked
+  const on = l => !l.optional || !!l.defaultOn, isPct = l => l.discountPct > 0;
+  const base = r2(lines.reduce((t, l) => t + (on(l) && !isPct(l) ? l.qty * l.priceInc : 0), 0));
+  const lineDisc = l => (on(l) && !isPct(l) && l.discPct > 0 ? r2(l.qty * l.priceInc * l.discPct / 100) : 0);
+  const pctDisc = r2(lines.reduce((t, l) => t + (on(l) && isPct(l) ? (l.perLine ? r2(lines.reduce((a, m) => a + lineDisc(m), 0)) : r2(base * l.discountPct / 100)) : 0), 0));
+  const neg = r2(lines.reduce((t, l) => t + (on(l) && !isPct(l) && l.priceInc < 0 ? l.qty * l.priceInc : 0), 0));
+  let lvl = 0; if (ld && ld.levels && ld.levels.length) { const metric = ld.mode === 'value' ? base : lines.filter(l => l.optional && on(l)).length; const got = ld.levels.filter(x => metric >= x.min).pop(); lvl = got ? got.pct : 0; }
+  const savings = lvl > 0 ? r2(lines.reduce((t, l) => t + (on(l) && !isPct(l) && l.priceInc >= 0 ? (l.qty * l.priceInc - lineDisc(l)) * Math.min(lvl, l.ldCap != null ? l.ldCap : lvl) / 100 : 0), 0)) : 0;
+  const original = r2(base - neg), disc = r2(pctDisc - neg + savings), fin = r2(original - disc), anyOpt = lines.some(l => l.optional);
+  el.innerHTML = '<div class="ds-pvr"><span>Original price</span><b>' + dsM(original) + '</b></div><div class="ds-pvr disc"><span>Discount</span><b>' + (disc > 0.004 ? '−' + dsM(disc) : '$0.00') + '</b></div><div class="ds-pvr fin"><span>Final price (inc GST)</span><b>' + dsM(fin) + '</b></div>'
+    + '<div class="ds-note">' + (anyOpt ? 'With the options that start ticked; the client\'s total and discount change as they tick options.' : 'Exactly as the client\'s quote page will show it.') + '</div>';
+}
+document.addEventListener('click', e => {
+  const c = e.target.closest ? e.target : null; if (!c || !c.closest('#ds-step, #ds-golink')) return;
+  if (c.closest('#ds-golink')) { gqGo('discount'); return; }
+  const u = c.closest('[data-dsunit]'); if (u) { dsUnit = u.dataset.dsunit; dsRender(); return; }
+  if (c.closest('#ds-max')) { const L = dsLimit(dsTgt || ''); const v = document.getElementById('ds-val'); if (L && v) v.value = dsUnit === '%' ? Math.floor(L.pct * 1000) / 10 : Math.floor(L.inc); return; }
+  if (c.closest('#ds-go')) { dsApply((document.getElementById('ds-val') || {}).value, dsUnit, dsTgt || ''); return; }
+  if (c.closest('#ds-off')) { dsSetOnly(''); setQuoteDiscount(0); dsMsg = ''; dsAfter(); return; }
+});
+document.addEventListener('change', e => {
+  if (!e.target.closest || !e.target.closest('#ds-step')) return;
+  if (e.target.id === 'ds-tgt') { dsTgt = e.target.value; dsMsg = ''; dsRender(); return; }
+  if (e.target.closest('.ld')) setTimeout(() => { if (gqPage === 'discount') dsRender(); }, 0);
+});
+function dsPriceLink() {
+  const b8 = document.querySelector('#qs-8 .qs-body'); if (!b8) return; let l = document.getElementById('ds-golink');
+  if (!dsStepOn() || !document.getElementById('gq-bar')) { if (l) l.hidden = true; return; }
+  if (!l) { l = document.createElement('button'); l.type = 'button'; l.id = 'ds-golink'; l.className = 'ds-link'; l.textContent = '🏷 Go to Discount ›'; b8.appendChild(l); }
+  l.hidden = false;
+}
 // ── EACH SCOPE ITS OWN WORK TYPE (SCOPE_TYPES=on, logged in; Matt 8 Dec) ──────────────────────────────────────────────
 // One job can mix Maintenance, Construction and Hot water. Each scope carries its own type (x.type, kept with the quote in
 // #q-sections; staff only, never on the client's quote); no type = the job's type (the Job type tab sets the default).
@@ -9721,7 +9854,7 @@ function scchPick(i) { if (!scchOn() || !i || !i.optional || !i.sec) return ''; 
 function scchPartOf(i) { return i.optional ? optKey(i) : 'REQ'; }
 const scchSkip = i => i.id === 'discount' || (i.id === 'uplift' && typeof usCur === 'function' && usCur());
 function scchHasOpts() { return scchOn() && scchQ().some(i => i.optional && !scchSkip(i)); }
-function scchPerLine() { return scchHasOpts() && discountFraction() > 0; }
+function scchPerLine() { return (scchHasOpts() || (typeof dsOnlyId === 'function' && !!dsOnlyId())) && discountFraction() > 0; }
 function scchParts(Q) {
   const out = [{ key: 'REQ', name: 'Required items', pick: '', defaultOn: true }];
   for (const i of Q || scchQ()) { if (!i.optional || scchSkip(i)) continue; const k = optKey(i); if (!out.some(o => o.key === k)) out.push({ key: k, name: i.sec && typeof secName === 'function' ? secName(i.sec) : i.name, pick: scchPick(i), defaultOn: !!i.defaultOn }); }
@@ -9752,7 +9885,7 @@ function scchData() {
 }
 function scchRooms() { const D = scchData(); return D && D.t != null ? D.room : null; }
 function scchFPart(k) { const d = discountFraction(), R = scchRooms(); if (!R) return d; const r = R[k]; return r == null ? 0 : Math.min(d, r); }
-function scchF(i) { return scchFPart(scchPartOf(i)); }
+function scchF(i) { const o = typeof dsOnlyId === 'function' ? dsOnlyId() : ''; if (o) return i.sec === o ? Math.min(discountFraction(), dsScopeRoom(o) || 0) : 0; return scchFPart(scchPartOf(i)); }
 // one part on its own, or a choice the client could make: GP %, GP $ (ex GST), total inc GST, labour hours
 function scchStat(keys, lvPct) {
   const D = scchData(); if (!D) return null; const per = scchPerLine(), d = discountFraction();
@@ -9890,10 +10023,11 @@ function scchBody(b) {
   b.body.lines = b.body.lines.map((l, k) => {
     const r = rows[k], x = Object.assign({}, l), it = r.item || (r.items || [])[0];
     if (r.item && r.item.id === 'discount') { if (per) { x.perLine = true; x.discountPct = quoteDiscountPct; } return x; }
-    if (!has || !it) return x;
+    const only = typeof dsOnlyId === 'function' ? dsOnlyId() : '';
+    if ((!has && !only) || !it) return x;
     const part = scchPartOf(it);
     if (r.sec && r.sec.pick && r.optional) x.pick = r.sec.pick;
-    if (per) { const f = scchFPart(part); if (f > 0) x.discPct = Math.round(f * 100000) / 1000; }
+    if (per) { const f = only ? scchF(it) : scchFPart(part); if (f > 0) x.discPct = Math.round(f * 100000) / 1000; }
     if (L && L.on && R) { const room = R[part], f = per ? scchFPart(part) : d; x.ldCap = room == null ? 0 : Math.max(0, Math.floor((1 - (1 - room) / (1 - f)) * 1000) / 10); }
     return x;
   });
@@ -10111,7 +10245,7 @@ document.addEventListener('click', e => {
 let q9Tab = 'opt';
 function q9Render() {
   const tabs = document.getElementById('q9-tabs'); if (!tabs) return;
-  const hasOpt = !!(CURRENT_USER && PILOT_UI && cqFeat && cqFeat.on && cqFeat.options), hasLd = !!(hasOpt && typeof ldOn === 'function' && ldOn());
+  const hasOpt = !!(CURRENT_USER && PILOT_UI && cqFeat && cqFeat.on && cqFeat.options), hasLd = !!(hasOpt && typeof ldOn === 'function' && ldOn() && !(typeof dsStepOn === 'function' && dsStepOn() && GQ_PAGES.some(([p]) => p === 'discount')));
   tabs.hidden = !hasOpt; tabs.querySelector('[data-q9tab="ld"]').hidden = !hasLd;
   if (!hasLd && q9Tab === 'ld') q9Tab = 'opt';
   tabs.querySelectorAll('[data-q9tab]').forEach(b => { const on = b.dataset.q9tab === q9Tab; b.classList.toggle('on', on); b.setAttribute('aria-selected', String(on)); });
