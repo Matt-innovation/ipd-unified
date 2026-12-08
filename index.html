@@ -12743,6 +12743,107 @@ document.addEventListener('click', e => { const g = e.target.closest && e.target
   + '.qc-list{max-height:60vh;overflow:auto;margin-top:8px}.qc-item{display:block;width:100%;min-height:52px;text-align:left;padding:10px 12px;margin:6px 0;border:1px solid var(--border2);border-radius:10px;background:var(--surface);color:var(--text);font-size:16px}'
   + '.qc-trow.off .qc-item{opacity:.55}.qc-tact{display:flex;gap:8px;margin:-2px 0 8px}.qc-small,.qc-close{min-height:44px;padding:8px 14px;border-radius:10px;border:1px solid var(--border2);background:var(--surface);color:var(--text);font-size:15px}.qc-save{margin-top:8px}';
   document.head.appendChild(st); })();
+// ── HELP ON EVERY SCREEN (HELP_BUTTON=on, logged in; Matt 8 Dec, item 6) ───────────────────────────────────────────
+// A round "?" in the top bar (and in the Quotes page / bundle builder headers) on every logged-in screen. Tap: a sheet with
+// the help for THAT screen: the matching training video (the course videos) and 2-4 plain lines. No video, offline or the
+// video fails: the lines only, plus "Open the full course" when the course is on. One table (HB_HELP) maps screen to help.
+function hbOn() { return !!(PILOT_UI && CURRENT_USER && typeof cqFeat !== 'undefined' && cqFeat && cqFeat.helpButton); }
+const HB_HELP = {
+  home: { sec: 'login', title: 'Your home screen', lines: ['Tap a big button to start: a new quote, stock, labour or search.', 'Your jobs for today show at the top when you have any.', 'The menu at the top left has everything else.'] },
+  stock: { sec: 'stock', title: 'Stock', lines: ['Count what is in the van, then tap Review.', 'Add an item with the + button.', 'Nothing is ordered until you send the order.'] },
+  labour: { sec: 'labour', title: 'Labour', lines: ['Pick the labour type and enter the hours.', 'The Materials allowance covers small parts.', 'Add it to the quote when it looks right.'] },
+  search: { sec: 'search', title: 'Search', lines: ['Type a product, a code or a bundle name.', 'Tap the mic to say it instead.', 'Tap a result to add it to the quote.'] },
+  review: { sec: 'stock', title: 'Stock review', lines: ['Check the counts before the order is made.', 'Change any number by tapping it.', 'Go back to Stock to count again.'] },
+  ai: { sec: 'oldmate', title: 'Ask Old Mate', lines: ['Ask a plumbing or app question in plain words.', 'Old Mate answers from our own notes and standards.', 'Check anything important with the boss.'] },
+  kb: { sec: 'help', title: 'Help pages', lines: ['Find how to do a job in the app.', 'Use Report a problem if something looks wrong.'] },
+  settings: { sec: 'login', title: 'Settings', lines: ['Change your own app settings here.', 'Owners also set prices, GP targets and switches here.', 'Changes save by themselves.'] },
+  users: { sec: 'team', title: 'Staff logins', lines: ['Owners add staff and set what each person can do.', 'A person gets an invite only when an owner taps Invite.'] },
+  kiosk: { sec: 'team', title: 'Staff Kiosk', lines: ['Ask for time off and read notices here.', 'Tap a tab at the top to change what you see.', 'Owners approve time off in the Owner tab.'] },
+  'kiosk:people': { sec: 'team', title: 'People', lines: ['Owners set each person and what they can see.', 'Tick or untick access, then save.'] },
+  'kiosk:results': { sec: 'hub', title: 'Quote results', lines: ['See your quotes sent, won and lost.', 'GP and win rate are worked out for you.'] },
+  'kiosk:quotes': { sec: 'hub', title: 'Quotes', lines: ['Find any quote and see if the client opened it.', 'Tap Open to see it again.'] },
+  guide: { sec: 'guide', title: 'Markup guide', lines: ['Look up the markup for a part or job type.', 'The quote uses these numbers for you.'] },
+  suppliers: { sec: 'team', title: 'Suppliers', lines: ['Find a supplier phone number or account.', 'Tap a number to call it.'] },
+  social: { sec: 'team', title: 'Social media', lines: ['Share job photos for our social pages.', 'Only post photos the client is happy with.'] },
+  training: { sec: 'help', title: 'Training course', lines: ['Do the sections in order.', 'Watch the video, try the steps, then Mark complete.'] },
+  standards: { sec: 'help', title: 'Standards', lines: ['Our plumbing standards and checklists.', 'Ask Old Mate if you are not sure.'] },
+  quote: { sec: 'quote', title: 'The quote', lines: ['Work through the steps along the top.', 'Next and Back are at the bottom.', 'Your quote saves by itself as you go.'] },
+  'quote:job': { sec: 'client', title: 'Step 1: Job', lines: ['Type the ServiceM8 job number. The client and address fill in by themselves.', 'Check the name and address are right.', 'Tap Next when they match.'] },
+  'quote:photos': { sec: 'notes', title: 'Step 2: Photos', lines: ['Take photos of the work area.', 'Draw on a photo to show the client what you mean.', 'Photos help the client say yes.'] },
+  'quote:scopes': { sec: 'quote', title: 'Step 3: Scopes', lines: ['One scope for each part of the job.', 'Add the parts, bundles and labour inside each scope.', 'Write what you will do in plain words, or tap Write with AI.'] },
+  'quote:price': { sec: 'quote', title: 'Step 4: Price', lines: ['Check the total and the GP for each scope.', 'Green is good. Red means it is below the base rate.', 'Tap a scope card to change its lines.'] },
+  'quote:discount': { sec: 'quote', title: 'Step 5: Discount', lines: ['Only give a discount when there is headroom.', 'The app never lets the price go below the base rate.', 'What the client will see is shown at the bottom.'] },
+  'quote:review': { sec: 'send', title: 'Step 6: Review', lines: ['Read the quote the way the client will.', 'Tap Ready to send? Check and fix anything red.'] },
+  'quote:preview': { sec: 'sendclient', title: 'Step 7: Preview', lines: ['This is exactly what the client sees.', 'Nothing has been sent yet.'] },
+  'quote:send': { sec: 'sendclient', title: 'Step 8: Send', lines: ['Send the quote to ServiceM8 and to the client.', 'You get an alert when the client opens it.', 'The quote is saved as a new version each time you send.'] },
+  quotes: { sec: 'sendclient', title: 'Quotes', lines: ['Find any quote by client, address or job number.', 'Viewed shows when the client last opened it.', 'Tap Open to see it, or Copy link to send it again.'] },
+  bundles: { sec: 'bundles', title: 'Bundle builder', lines: ['Owners build and change bundles here.', 'Tap Test this bundle to see the price before you save.', 'Nothing changes in ServiceM8 until you tap Confirm, and you can undo it.'] },
+  sheet: { sec: 'help', title: 'Help', lines: ['Close this page with the button at the top.', 'Use Report a problem if something looks wrong.'] },
+};
+function hbWhere() {
+  const bb = document.getElementById('bb-back'); if (bb && !bb.hidden) return 'bundles';
+  const hs = document.getElementById('hub-sheet'); if (hs && !hs.hidden) return document.getElementById('qp-root') ? 'quotes' : 'sheet';
+  const a = typeof activeScreen === 'string' ? activeScreen : 'home';
+  if (a === 'quote' && typeof gqPage === 'string' && document.getElementById('gq-bar')) return HB_HELP['quote:' + gqPage] ? 'quote:' + gqPage : 'quote';
+  if (a === 'kiosk' && typeof kTab === 'string' && HB_HELP['kiosk:' + kTab]) return 'kiosk:' + kTab;
+  return HB_HELP[a] ? a : 'home';
+}
+function hbBtnHtml(id) { return '<button type="button" class="hb-btn" id="' + id + '" data-hb aria-label="Help for this screen">?</button>'; }
+function hbSync() {
+  const on = hbOn();
+  const tr = document.querySelector('.top-right'), b = document.getElementById('hb-btn');
+  if (!on) { document.querySelectorAll('[data-hb]').forEach(x => x.remove()); return; }
+  if (tr && !b) tr.insertAdjacentHTML('afterbegin', hbBtnHtml('hb-btn'));
+  const hh = document.querySelector('#hub-sheet:not([hidden]) .hub-sh-head'); if (hh && !hh.querySelector('[data-hb]')) hh.insertAdjacentHTML('beforeend', hbBtnHtml('hb-btn-sheet'));
+  const bt = document.querySelector('#bb-back:not([hidden]) .bb-top'); if (bt && !bt.querySelector('[data-hb]')) bt.insertAdjacentHTML('beforeend', hbBtnHtml('hb-btn-bb'));
+}
+function hbVideo(sec) {
+  if (typeof trSec !== 'function') return null;
+  const s = trSec(sec); return s && s.video ? s.video : null;
+}
+function hbClose() { const b = document.getElementById('hb-back'); if (b) b.remove(); }
+function hbOpen(key) {
+  key = key || hbWhere(); const h = HB_HELP[key] || HB_HELP.home; hbClose();
+  const v = navigator.onLine === false ? null : hbVideo(h.sec);
+  const vid = v && v.file ? '<video id="hb-video" src="' + escHtml(v.file) + '"' + (v.poster ? ' poster="' + escHtml(v.poster) + '"' : '') + ' controls playsinline preload="metadata" title="' + escHtml(h.title) + ' (video)"></video>'
+    : v && v.embed ? '<iframe id="hb-video" src="' + escHtml(v.embed) + '" title="' + escHtml(h.title) + ' (video)" allow="autoplay; fullscreen; picture-in-picture; encrypted-media" allowfullscreen></iframe>' : '';
+  const course = typeof trCourse !== 'undefined' && trCourse && document.getElementById('screen-training');
+  const back = document.createElement('div'); back.id = 'hb-back'; back.className = 'hb-back'; back.dataset.hbkey = key;
+  back.innerHTML = '<div class="hb-sheet" role="dialog" aria-modal="true" aria-labelledby="hb-title"><div class="hb-hd"><b id="hb-title">❓ ' + escHtml(h.title) + '</b><button type="button" class="hb-x" data-hbclose aria-label="Close help">✕</button></div>'
+    + (vid ? '<div class="hb-vid" id="hb-vid">' + vid + '</div>' : '<div class="hb-novid" id="hb-novid">' + (navigator.onLine === false ? '📶 No signal, so the video cannot play. Here are the steps.' : '📄 Here are the steps for this screen.') + '</div>')
+    + '<ul class="hb-lines">' + h.lines.map(l => '<li>' + escHtml(l) + '</li>').join('') + '</ul>'
+    + (course ? '<button type="button" class="hb-course" data-hbcourse>🎓 Open the full course</button>' : '')
+    + '<button type="button" class="hb-done" data-hbclose>Got it</button></div>';
+  document.body.appendChild(back);
+  const ve = document.getElementById('hb-video');
+  const fail = () => { const w = document.getElementById('hb-vid'); if (w) w.outerHTML = '<div class="hb-novid" id="hb-novid">🎬 The video did not load. Here are the steps.</div>'; };
+  if (ve && ve.tagName === 'VIDEO') { ve.addEventListener('error', fail); fetch(ve.getAttribute('src'), { method: 'HEAD', cache: 'no-store' }).then(r => { if (!r.ok) fail(); }).catch(fail); }
+}
+document.addEventListener('click', e => {
+  const t = e.target; if (!t || !t.closest) return;
+  if (t.closest('[data-hb]')) { e.preventDefault(); e.stopPropagation(); hbOpen(); return; }
+  const back = document.getElementById('hb-back'); if (!back) return;
+  if (t === back || t.closest('[data-hbclose]')) { hbClose(); return; }
+  if (t.closest('[data-hbcourse]')) { hbClose(); if (typeof hubSheetClose === 'function') hubSheetClose(); if (typeof bbClose === 'function') bbClose(); goScreen('training'); }
+}, true);
+(function () {
+  const st = document.createElement('style');
+  st.textContent = '.hb-btn{width:44px;height:44px;min-width:44px;border-radius:50%;border:2px solid #f97316;background:#fff;color:#c2410c;font-size:22px;font-weight:900;line-height:1;display:inline-flex;align-items:center;justify-content:center;padding:0;cursor:pointer;flex:0 0 auto}'
+    + '.hub-sh-head .hb-btn,.bb-top .hb-btn{margin-left:auto}'
+    + '.hb-back{position:fixed;inset:0;z-index:10600;background:rgba(0,0,0,.45);display:flex;align-items:flex-end;justify-content:center}'
+    + '.hb-sheet{background:#fff;color:#111827;width:100%;max-width:640px;max-height:92vh;overflow-y:auto;border-radius:18px 18px 0 0;padding:14px 16px calc(16px + env(safe-area-inset-bottom));box-shadow:0 -8px 30px rgba(0,0,0,.35)}'
+    + '.hb-hd{display:flex;align-items:center;gap:10px;margin-bottom:10px}.hb-hd b{flex:1;font-size:19px}'
+    + '.hb-x{width:44px;height:44px;border-radius:12px;border:1px solid #d1d5db;background:#f9fafb;font-size:18px}'
+    + '.hb-vid video,.hb-vid iframe{width:100%;max-height:52vh;border:0;border-radius:12px;background:#000;display:block}.hb-vid iframe{aspect-ratio:16/9;height:auto}'
+    + '.hb-novid{background:#fff7ed;border-radius:12px;padding:10px 12px;font-weight:700;color:#9a3412}'
+    + '.hb-lines{margin:12px 0;padding-left:22px;font-size:17px;line-height:1.45}.hb-lines li{margin:4px 0}'
+    + '.hb-btn,.hb-x,.hb-course,.hb-done{font-family:inherit}.hb-course,.hb-done{display:block;width:100%;min-height:52px;border-radius:14px;font-size:17px;font-weight:800;margin-top:8px}'
+    + '.hb-course{background:#fff;border:2px solid #f97316;color:#c2410c}.hb-done{background:#f97316;border:0;color:#fff}';
+  document.head.appendChild(st);
+  const wrap = (name, after) => { const f = window[name]; if (typeof f !== 'function') return; window[name] = function () { const r = f.apply(this, arguments); try { after(); } catch (e) {} return r; }; };
+  ['goScreen', 'renderHome', 'hubSheet', 'bbRender', 'bbOpen', 'setKTab', 'gqGo'].forEach(n => wrap(n, hbSync));
+  setInterval(hbSync, 1500);
+})();
 </script>
 <div id="side-menu" aria-hidden="true"><div class="sm-back" onclick="smClose()"></div><nav class="sm-panel" aria-label="Menu"><div class="sm-hd"><span>Menu</span><button class="sm-close" onclick="smClose()" aria-label="Close menu">✕</button></div><div class="sm-list" id="sm-list"></div><div class="sm-ver" id="sm-ver"></div></nav></div>
 </body>
