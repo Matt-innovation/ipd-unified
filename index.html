@@ -1235,6 +1235,15 @@ body.sm-on .top-logo-mark{width:26px;height:26px;font-size:14px}
   .home-grid{grid-template-columns:repeat(4,1fr)}
 }
 .bd-box{border:1px solid rgba(37,99,235,.35);background:rgba(37,99,235,.06);border-radius:10px;padding:8px 10px;margin:6px 0}
+.st-sel{display:flex;flex-direction:column;gap:4px;font-size:13px;color:#475569;margin:6px 0 10px}.st-sel select{min-height:44px;font-size:16px;border:1px solid #cbd5e1;border-radius:10px;padding:0 10px;background:#fff}
+.st-jnote{font-size:13px;color:#475569;background:#f1f5f9;border-radius:8px;padding:8px 10px;margin:8px 0}
+.st-each{font:inherit;min-height:44px;border:1px solid #cbd5e1;background:#fff;border-radius:10px;padding:0 12px;font-size:14px;color:#0f172a}
+.df-why{font-size:12px;color:#475569;margin:2px 0 4px;line-height:1.3}
+.st-ov{position:fixed;inset:0;background:rgba(15,23,42,.45);z-index:9000;display:flex;align-items:flex-end;justify-content:center}.st-ov[hidden]{display:none}
+.st-box{background:#fff;width:100%;max-width:560px;max-height:85vh;overflow:auto;border-radius:16px 16px 0 0;padding:14px 14px calc(14px + env(safe-area-inset-bottom))}
+.st-h{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:8px}.st-x{min-width:44px;min-height:44px;border:0;background:#f1f5f9;border-radius:10px;font-size:18px}
+.st-row{display:flex;justify-content:space-between;gap:10px;padding:10px;border-radius:10px;margin:6px 0;border-left:5px solid #16a34a;background:#f0fdf4}.st-row.low{border-left-color:#dc2626;background:#fef2f2}.st-row.all{font-weight:600}.st-box .rp-small{font-size:13px;color:#475569;margin-top:8px}
+.st-row div{display:flex;flex-direction:column;gap:2px}.st-row div:last-child{text-align:right}.st-row span{font-size:12px;color:#475569;font-weight:400}
 </style>
 </head>
 <body>
@@ -3449,7 +3458,9 @@ function chQty(id, delta) {
 }
 function clearQuote() { if (typeof qdStash === 'function') qdStash('cleared'); quote=[]; quoteJobType=null; quoteDiscountPct=0; document.querySelectorAll('[data-qtext]').forEach(t=>{t.value='';try{localStorage.removeItem(t.dataset.qtext)}catch(e){}}); const qd=document.getElementById('qd-custom'); if(qd) qd.value=''; updateQuoteUI(); renderQuote(); renderQResults(); }
 function updateQuoteUI() {
+  if (typeof dfHeal === 'function') dfHeal();
   syncDiscountLine();
+  if (typeof stJobNote === 'function') setTimeout(stJobNote, 0);
   if (typeof spCheck === 'function') setTimeout(spCheck, 0);
   if (typeof blSync === 'function') setTimeout(blSync, 0);
   if (typeof qsRender === 'function') setTimeout(qsRender, 0);
@@ -3537,7 +3548,7 @@ function isGstFreeLine(i) {
 function calcGP(opt) {
   const all = !!(opt && opt.all), eq = !all && eqOn(), P = typeof usCur === 'function' ? usCur() : null;
   const noD = !!(opt && opt.noDisc), perL = !noD && typeof scchPerLine === 'function' && scchPerLine(); let dI = 0, dE = 0;   // SCOPE_CHOICES: each part its own discount   // P: uplift in the prices
-  let sellInc = 0, sellEx = 0, cost = 0, hasBundle = false, noCost = 0, bundlesNoCost = 0, eSellInc = 0, eSellEx = 0, eCost = 0, hours = 0;
+  let sellInc = 0, sellEx = 0, cost = 0, hasBundle = false, noCost = 0, bundlesNoCost = 0, eSellInc = 0, eSellEx = 0, eCost = 0, hours = 0, minSell = 0;
   const equip = [];
   for (const i of quote) {
     if (i.type === 'bundle' && typeof scchBundleHours === 'function') hours += scchBundleHours(i) * (Number(i.qty) || 1);
@@ -3570,6 +3581,7 @@ function calcGP(opt) {
     }
     if (eq && i.type !== 'bundle' && eqIsSet(i)) { addD(); eSellInc += lineInc; eSellEx += isGstFreeLine(i) ? lineInc : lineInc / 1.1; eCost += lineCost; equip.push({ name: i.name, id: i.id, inc: lineInc, cost: lineCost }); continue; }
     addD(); sellInc += lineInc;
+    { const tl = typeof stLineRate === 'function' ? stLineRate(i) : null; if (tl != null) minSell += lineCost / (1 - tl); }   // SCOPE_TYPES: each line at its own scope's base rate
     sellEx  += isGstFreeLine(i) ? lineInc : lineInc / 1.1;
     cost    += lineCost;
   }
@@ -3579,7 +3591,7 @@ function calcGP(opt) {
   if (perL) { sellInc -= dI; sellEx -= dE; }
   else if (eq && equip.length) { sellInc -= d * (sellInc + eSellInc); sellEx -= d * (sellEx + eSellEx); }
   else { sellInc *= (1 - d); sellEx *= (1 - d); }
-  return { sellInc, sellEx, cost, hasBundle, noCost, sellExFull, bundlesNoCost, equip, eSellInc, eSellEx, eCost, hours };
+  return { sellInc, sellEx, cost, hasBundle, noCost, sellExFull, bundlesNoCost, equip, eSellInc, eSellEx, eCost, hours, minSell };
 }
 // ── MAJOR EQUIPMENT (GP_EQUIP=on, logged in) ─────────────────────────────────
 // An item costing eqMin() or more per unit (ex GST, default $550; owners change it) is major equipment: the headline
@@ -3629,7 +3641,7 @@ function eqPanelHtml(g) {
   if (g.equip.length) out.push('<div class="eq-set">Set aside: ' + g.equip.map(e => escHtml(e.name.slice(0, 44)) + (e.from ? ' (from ' + escHtml(e.from.length > 70 ? e.from.slice(0, 68).replace(/\s+\S*$/, '') + '…' : e.from) + ')' : '') + ' ' + money(e.inc)).join(', ') + '</div>');
   // how this was worked out: the whole job, never one line alone
   if (g.sellEx > 0) {
-    const tgt = quoteJobType ? GP_SETTINGS.targets[quoteJobType] : null;
+    const tgt = quoteJobType ? jobT(g) : null;
     out.push('<div class="eq-how">How this was worked out: job sell ' + m2(g.sellEx) + ' ex GST' + (discountFraction() > 0 ? ' (after the discount)' : '') + ' − job cost ' + m2(g.cost) + ' = GP ' + m2(g.sellEx - g.cost) + ' (' + ((g.sellEx - g.cost) / g.sellEx * 100).toFixed(1) + '%)'
       + (g.equip.length ? '. Set aside: sell ' + m2(g.eSellEx) + ' ex GST, cost ' + m2(g.eCost) : '') + (tgt != null ? '. Target ' + Math.round(tgt * 100) + '% (' + (JT_LONG[quoteJobType] || 'building / reno / hot water') + ')' : '') + '. Sell is ex GST; costs are ex GST.</div>');
   }
@@ -3656,9 +3668,9 @@ document.addEventListener('change', e => { const c = e.target.closest && e.targe
 // GP_EQUIP: discount offers only when the Job GP is above the target, and only up to the amount that keeps it there
 function dsMax() {   // largest discount (0–0.5) that keeps the Job GP at or above the target; null = no job type / no costs
   if (quoteJobType && typeof scchHasOpts === 'function' && scchHasOpts()) { const r = scchRooms(); if (r) { const v = Object.values(r).filter(x => x != null); return v.length ? Math.max(...v) : null; } }
-  if (!quoteJobType) return null; const t = GP_SETTINGS.targets[quoteJobType], g = calcGP();
+  if (!quoteJobType) return null; const g = calcGP(), t = jobT(g);
   if (!(g.sellExFull > 0)) return null;
-  const m = x => Math.max(0, Math.min(0.5, (x.sellExFull - x.cost / (1 - t)) / (x.sellExFull + (x.eSellEx || 0))));
+  const m = x => Math.max(0, Math.min(0.5, (x.sellExFull - stMin(x, t)) / (x.sellExFull + (x.eSellEx || 0))));
   const c = typeof gpCombos === 'function' ? gpCombos() : null;   // with options: whatever the client picks must still hold the target
   const r = c && c.list.length ? Math.min(...c.list.map(x => m(x.g))) : m(g);
   return r < 0.005 ? 0 : r;   // under 0.5% (a rounding crumb after Add uplift) is not room: "No room to discount"
@@ -3672,7 +3684,7 @@ function dsGate() {
   const cu = document.getElementById('qd-custom'); if (cu) { cu.max = m != null ? String(Math.floor(m * 1000) / 10) : '50'; cu.closest('span').hidden = !room; }
   const mx = row.querySelector('.gp-max-btn'); if (mx) mx.hidden = !room;
   if (!note) { note = document.createElement('div'); note.id = 'ds-none'; note.className = 'ds-none'; row.appendChild(note); }
-  note.hidden = room || m == null; note.textContent = !acc('gp') || !acc('discounts') ? 'No discount can be given on this job.' : 'No room to discount: the Job GP is at or below the ' + (quoteJobType ? Math.round(GP_SETTINGS.targets[quoteJobType] * 100) : '') + '% target.';
+  note.hidden = room || m == null; note.textContent = !acc('gp') || !acc('discounts') ? 'No discount can be given on this job.' : 'No room to discount: the Job GP is at or below the ' + (quoteJobType ? Math.round(jobT() * 100) : '') + '% target.';
 }
 // ── QUOTE DISCOUNT (whole quote, %) ──────────────────────────────────────────
 function discountFraction() { return Math.min(50, Math.max(0, quoteDiscountPct || 0)) / 100; }
@@ -3705,10 +3717,9 @@ function onCustomDiscount(box) {
 // Largest % that keeps GP at or above target: GP = (S(1−d) − C) / S(1−d) ≥ T  →  d ≤ 1 − C / (S(1−T))
 function setMaxDiscount() {
   if (!quoteJobType) { showToast('Choose the job type first'); return; }
-  const target = GP_SETTINGS.targets[quoteJobType];
-  const g = calcGP();
+  const g = calcGP(), target = jobT(g);
   if (g.sellExFull <= 0) { showToast('Add items to the quote first'); return; }
-  const dMax = (g.sellExFull - g.cost / (1 - target)) / (g.sellExFull + (g.eSellEx || 0));   // = 1 − C/(S(1−T)) with nothing set aside
+  const dMax = (g.sellExFull - stMin(g, target)) / (g.sellExFull + (g.eSellEx || 0));   // = 1 − C/(S(1−T)) with nothing set aside
   if (dMax <= 0) { setQuoteDiscount(0); showToast('No discount possible — GP is below target even at full price'); return; }
   const pct = Math.min(50, Math.floor(dMax * 1000) / 10);   // round DOWN to 0.1% so target still holds
   const box = document.getElementById('qd-custom'); if (box) box.value = [0, 5, 10, 15].includes(pct) ? '' : pct;
@@ -3750,7 +3761,7 @@ function renderGP() {
     const gp = (g.sellEx - g.cost) / g.sellEx;
     // A discount that takes GP below target always shows red (no amber band).
     const cls = gp >= target - 1e-9 ? 'ok' : (discountFraction() > 0 ? 'bad' : (gp >= target - GP_SETTINGS.amberBand - 1e-9 ? 'warn' : 'bad'));
-    const lowestInc = g.cost / (1 - target) * 1.1;   // lowest sell (inc GST) that still hits target
+    const lowestInc = stMin(g, target) * 1.1;   // lowest sell (inc GST) that still hits target
     const room = g.sellInc - lowestInc;
     const money = v => (v < 0 ? '−$' : '$') + Math.abs(v).toFixed(2);
     body = `<div class="gp-bar ${cls}"><span class="gp-pct">${eqOn() ? 'Job GP' : 'GP'} ${(gp * 100).toFixed(1)}%</span><span class="gp-target">Target ${pctTxt(target)}</span></div>`
@@ -4583,7 +4594,7 @@ function updateQuoteBar0() {
     const gp = (g.sellEx - g.cost) / g.sellEx;
     gpEl.textContent = 'GP ' + (gp * 100).toFixed(1) + '%';
     if (quoteJobType) {
-      const target = GP_SETTINGS.targets[quoteJobType];
+      const target = jobT();
       gpEl.classList.add(gp >= target - 1e-9 ? 'ok' : (discountFraction() > 0 ? 'bad' : (gp >= target - GP_SETTINGS.amberBand - 1e-9 ? 'warn' : 'bad')));
     }
   } else gpEl.textContent = 'GP —';
@@ -4823,8 +4834,7 @@ function upliftUnitsToTarget(g, target) {
 }
 function addUpliftToTarget() {
   if (!quoteJobType) { showToast('Choose the job type on the Quote screen first'); goScreen('quote'); return; }
-  const target = GP_SETTINGS.targets[quoteJobType];
-  const g = calcGP();
+  const g = calcGP(), target = jobT(g);
   if (g.sellEx <= 0) { showToast('Add items to the quote first'); return; }
   const gp = (g.sellEx - g.cost) / g.sellEx;
   if (typeof usOn === 'function' && usOn()) {   // uplift in the prices: every option reaches the target by itself
@@ -5077,7 +5087,7 @@ function scoHint() {
 }
 function scoCardHead(x) {
   const mem = scoMem(x.id), P = typeof usCur === 'function' ? usCur() : null, tot = mem.reduce((a, i) => a + qpP(P, i) * i.qty, 0), g = scoGp(mem);
-  const fl = quoteJobType && GP_SETTINGS.targets[quoteJobType], opt = mem[0] && mem[0].optional;
+  const fl = quoteJobType && (typeof stOn === 'function' && stOn() ? stSecRate(x.id) : GP_SETTINGS.targets[quoteJobType]), opt = mem[0] && mem[0].optional;
   return '<span class="sco-chev" aria-hidden="true">▸</span><span class="sco-tt"><span class="sco-name">' + escHtml(String(x.name || '').trim() || 'New scope (no name yet)') + '</span>'
     + '<span class="sco-meta">' + mem.length + ' line' + (mem.length === 1 ? '' : 's') + (opt ? ' · <b class="sco-optb">Optional</b>' : '') + (typeof scchScopeHead === 'function' && scchScopeHead(x, mem) != null ? scchScopeHead(x, mem) : g ? ' · <span class="sco-gp ' + (fl && g.gp < fl - 1e-9 ? 'low' : 'ok') + '">GP ' + Math.round(g.gp * 100) + '%</span>' : '') + '</span></span>'
     + '<span class="sco-price">' + scoMoney(tot) + '</span>';
@@ -5086,7 +5096,7 @@ function scoCardBody(x) {
   const plain = scoPlainBundle(x), key = plain ? String(x.fromBundle) : 'S:' + x.id, mem = scoMem(x.id);
   let opt = mem[0] && mem[0].optional, optLab = !opt ? 'Required · tap to make it optional' : mem[0].defaultOn ? 'Optional · starts ticked for the client' : 'Optional · starts unticked for the client';
   if (opt && x.pick && typeof scchOn === 'function' && scchOn()) optLab = mem[0].defaultOn ? 'Group ' + x.pick + ' · starts chosen for the client' : 'Group ' + x.pick + ' · alternative (tap: start with this one chosen)';
-  return '<label class="sco-l">Name the client reads<input class="sco-in" data-scof="name" maxlength="80" value="' + escHtml(x.name || '') + '" placeholder="e.g. Replace vanity and tapware" autocomplete="off"></label>'
+  return (typeof stSelHtml === 'function' ? stSelHtml(x) : '') + '<label class="sco-l">Name the client reads<input class="sco-in" data-scof="name" maxlength="80" value="' + escHtml(x.name || '') + '" placeholder="e.g. Replace vanity and tapware" autocomplete="off"></label>'
     + (String(x.name || '').trim() ? '' : '<div class="sco-chips">' + SCO_NAMES.map(n => '<button type="button" class="sco-chip" data-sconame="' + escHtml(n) + '">' + escHtml(n) + '</button>').join('') + '</div>')
     + '<div class="sco-sug" data-scosug hidden></div>'
     + '<label class="sco-l">Scope of Work (the client reads this)<textarea class="sco-in sco-ta" data-scof="desc" rows="4" maxlength="2000" placeholder="What this part of the job includes, e.g. Supply and install a new vanity, basin mixer and waste…">' + escHtml(x.desc || '') + '</textarea></label>'
@@ -5501,7 +5511,7 @@ function gqGpRender0() {
   const show = gqGpOn() && GQ_GP_PAGES.includes(gqPage) && lines.length > 0;
   if (el.hidden !== !show) el.hidden = !show; if (!show) return;
   const total = quote.reduce((t, i) => t + qp(i) * i.qty, 0), g = calcGP(), gp = g.sellEx > 0 ? (g.sellEx - g.cost) / g.sellEx : null;
-  const ty = quoteJobType, floor = ty ? GP_SETTINGS.targets[ty] : null;
+  const ty = quoteJobType, floor = ty ? jobT(g) : null;
   const chip = document.getElementById('gq-gpchip'), cls = 'qs-chip-gp ' + (gp == null || floor == null ? 'none' : gp >= floor - 1e-9 ? 'ok' : 'low');
   const ct = (gp == null ? 'GP —' : 'GP ' + Math.floor(gp * 100 + 1e-6) + '%') + ' · $' + Math.round(total).toLocaleString('en-AU');
   if (chip.textContent !== ct) chip.textContent = ct; if (chip.className !== cls) chip.className = cls;
@@ -5516,7 +5526,11 @@ function gqGpRender0() {
   else if (room === false) { t = 'No room to discount'; can = false; }
   else if (room === null) { t = 'Discount: no costs yet'; can = false; }
   else if (m != null) t = '🏷 Discount up to ' + Math.floor(m * 1000) / 10 + '% ($' + Math.floor(base * m).toLocaleString('en-AU') + ')';
+  let why = '';
+  if (typeof dfOn === 'function' && dfOn() && can && m != null) { const L = dfLabel(applied); if (L) { t = L.t; why = L.why; } }
   if (b.textContent !== t) b.textContent = t; b.disabled = !can;
+  if (typeof dfWhyEl === 'function') dfWhyEl(b, typeof dfOn === 'function' && dfOn() ? why : '');
+  if (typeof stEachBtn === 'function') stEachBtn();
 }
 document.addEventListener('click', e => {
   const t = e.target.closest && e.target.closest('#gq-gpchip, #gq-gpdisc'); if (!t || t.disabled) return;
@@ -5643,13 +5657,13 @@ function usOn() { return !!(PILOT_UI && CURRENT_USER && typeof cqFeat !== 'undef
 function optKey(i) { return i.sec && typeof secOf === 'function' && secOf(i) ? 'S:' + i.sec : String(i.id); }   // a section is one option
 function usGroupOf(i) { return i.optional ? optKey(i) : 'required'; }
 let usKey = null, usPlanNow = null, usLock = 0, usRaw = 0;
-function usSig() { return JSON.stringify([quote.map(i => [i.id, i.type, i.price, i.qty, i.optional ? 1 : 0, i.sec || '', i.cost, i.gpCost, i.equip, i.eqOff, i.markup]), quoteDiscountPct, eqOn(), eqMin(), bundleCosts ? Object.keys(bundleCosts).length : 0]); }
+function usSig() { return JSON.stringify([quote.map(i => [i.id, i.type, i.price, i.qty, i.optional ? 1 : 0, i.sec || '', i.cost, i.gpCost, i.equip, i.eqOff, i.markup]), quoteDiscountPct, eqOn(), eqMin(), typeof stOn === 'function' && stOn() ? secGet().map(x => x.type || '').join() + JSON.stringify(GP_SETTINGS.targets) : 0, bundleCosts ? Object.keys(bundleCosts).length : 0]); }
 // the job cost / sell of each group, at the base prices (no uplift)
 function usGroups(lines) {
   usRaw++;
   try {
     const groups = {};
-    for (const k of new Set(lines.map(usGroupOf))) { const g = gpOf(x => x.id !== 'uplift' && x.id !== 'discount' && usGroupOf(x) === k); groups[k] = { c: g.cost, s: g.sellExFull, e: g.eSellEx || 0 }; }
+    for (const k of new Set(lines.map(usGroupOf))) { const g = gpOf(x => x.id !== 'uplift' && x.id !== 'discount' && usGroupOf(x) === k); groups[k] = { c: typeof stOn === 'function' && stOn() && g.minSell > 0 && quoteJobType ? g.minSell * (1 - gpPriceTarget(quoteJobType)) : g.cost, s: g.sellExFull, e: g.eSellEx || 0 }; }
     return groups;
   } finally { usRaw--; }
 }
@@ -6565,6 +6579,7 @@ async function hubReport() {
     + (fuOn() && T.followedUp != null ? card('Followed up', T.followedUp) + card('Won after a follow-up', T.wonAfterFollowUp) + card('Won $ after a follow-up', hubMoney(T.valueWonAfterFollowUp)) : '') + '</div>'
     + '<div class="hub-note">Win rate = won out of the quotes with a result (won + lost). One job counts once, however many times it was revised. Results come from ServiceM8 first (Work Order or Completed = won, Unsuccessful = lost), then the client accepting or saying no thanks online.</div>'
     + hubChart(r.series)
+    + (Array.isArray(r.byType) && r.byType.length ? '<div class="k-sub">By work type (from each scope&#39;s type; a mixed quote counts under each)</div><div class="hub-table-wrap"><table class="hub-table"><thead><tr><th>Work type</th><th>Sent</th><th>Won</th><th>Lost</th><th>Win %</th><th>Quoted ex GST</th><th>GP %</th></tr></thead><tbody>' + r.byType.map(x => '<tr><td>' + escHtml(JT_NAME[x.type] || x.type) + '</td><td>' + x.sent + '</td><td>' + x.won + '</td><td>' + x.lost + '</td><td>' + (x.winRate == null ? '—' : x.winRate + '%') + '</td><td>' + hubMoney(x.sellEx) + '</td><td>' + (x.gp == null ? '—' : x.gp + '%') + '</td></tr>').join('') + '</tbody></table></div>' : '')
     + (!r.own && r.people.length ? '<div class="k-sub">By person (tap to see their quotes)</div><div class="hub-table-wrap"><table class="hub-table"><thead><tr><th>Person</th><th>Sent</th><th>Won</th><th>Lost</th><th>Open</th><th>Win %</th><th>Quoted</th><th>Won $</th><th>Avg GP</th></tr></thead><tbody>'
       + r.people.map(p => '<tr data-who="' + p.id + '"' + (p.id === hubRep.who ? ' class="on"' : '') + '><td>' + escHtml(p.name) + '</td><td>' + p.sent + '</td><td>' + p.won + '</td><td>' + p.lost + '</td><td>' + p.open + '</td><td>' + (p.winRate == null ? '—' : p.winRate + '%') + '</td><td>' + hubMoney(p.valueQuoted) + '</td><td>' + hubMoney(p.valueWon) + '</td><td>' + (p.avgGp == null ? '—' : p.avgGp + '%') + '</td></tr>').join('') + '</tbody></table></div>' : '')
     + '<div class="k-sub">' + (who || r.own ? 'Quotes' : 'All quotes') + ' (' + r.quotes.length + ')</div>'
@@ -8287,7 +8302,7 @@ async function cqSend() {
   if (typeof qfSendOk === 'function' && !(await qfSendOk())) return;   // QUOTE_FRESH: the quote must match its job
   const btn = document.getElementById('cq-send'); btn.disabled = true; btn.textContent = 'Making the link…';
   try {
-    if (typeof hubOn === 'function' && hubOn()) try { const g = calcGP(); if (g.sellEx > 0) built.body.gp = { pct: Math.round((g.sellEx - g.cost) / g.sellEx * 1000) / 10, profitEx: Math.round((g.sellEx - g.cost) * 100) / 100, complete: !g.hasBundle && !g.noCost }; } catch (e) {}
+    if (typeof hubOn === 'function' && hubOn()) try { const g = calcGP(); if (g.sellEx > 0) built.body.gp = { pct: Math.round((g.sellEx - g.cost) / g.sellEx * 1000) / 10, profitEx: Math.round((g.sellEx - g.cost) * 100) / 100, complete: !g.hasBundle && !g.noCost }; if (built.body.gp && typeof stGpTypes === 'function') { const ty = stGpTypes(); if (ty) built.body.gp.types = ty; } } catch (e) {}
     if (typeof qpBeforeLink === 'function' && !(await qpBeforeLink(job, built.body))) { btn.disabled = false; btn.textContent = '🔗 Send to client'; return; }
     const j = await authFetch('/client-quote', { method: 'POST', body: JSON.stringify(built.body) });
     const preview = j.link.replace('/quote.html#', '/quote.html?staff=1#');
@@ -8988,6 +9003,114 @@ function scAiClear() {
   const h = document.getElementById('q-scope-use'), u = scUse(); u.delete('quote'); h.value = ['quote', 'invoice', 'job'].filter(k => u.has(k)).join(','); h.dispatchEvent(new Event('input', { bubbles: true }));
   document.getElementById('sc-aimsg').textContent = ''; scSync();
 }
+// ── EACH SCOPE ITS OWN WORK TYPE (SCOPE_TYPES=on, logged in; Matt 8 Dec) ──────────────────────────────────────────────
+// One job can mix Maintenance, Construction and Hot water. Each scope carries its own type (x.type, kept with the quote in
+// #q-sections; staff only, never on the client's quote); no type = the job's type (the Job type tab sets the default).
+// Every line is judged at its own scope's base rate: the lowest sell that holds the base rates is the sum of each line's
+// cost / (1 − its rate) (calcGP minSell). The whole job's base rate is the blend of the scopes' rates, weighted by each
+// scope's value at its base rate (= 1 − cost / minSell), so "at or above" means every scope's cost is covered.
+function stOn() { return !!(PILOT_UI && CURRENT_USER && typeof cqFeat !== 'undefined' && cqFeat && cqFeat.scopeTypes); }
+function stTypeOfSec(id) { if (!stOn() || !id) return quoteJobType; const x = secGet().find(y => y.id === id); return x && x.type && jtList().includes(x.type) ? x.type : quoteJobType; }
+function stLineRate(i) { const ty = stTypeOfSec(i && i.sec); return ty && GP_SETTINGS.targets[ty] != null ? GP_SETTINGS.targets[ty] : null; }
+function stMin(g, t) { return stOn() && g && g.minSell > 0 ? g.minSell : g.cost / (1 - t); }   // lowest sell ex GST that holds the base rate(s)
+function jobT(g) { const t = quoteJobType ? GP_SETTINGS.targets[quoteJobType] : null; if (t == null || !stOn()) return t; g = g || calcGP(); return g && g.minSell > 0 && g.cost > 0 ? 1 - g.cost / g.minSell : t; }
+function stSecRate(id) { const ty = stTypeOfSec(id); return ty ? GP_SETTINGS.targets[ty] : null; }
+function stSelHtml(x) {
+  if (!stOn() || !x) return '';
+  const own = x.type && jtList().includes(x.type) ? x.type : '';
+  return '<label class="st-sel">Work type (staff only)<select data-stsel="' + escHtml(x.id) + '"><option value="">' + escHtml('Job default' + (quoteJobType ? ': ' + JT_NAME[quoteJobType] + ' · base ' + Math.round(GP_SETTINGS.targets[quoteJobType] * 100) + '%' : '')) + '</option>'
+    + jtList().map(t => '<option value="' + t + '"' + (own === t ? ' selected' : '') + '>' + JT_NAME[t] + ' · base ' + Math.round(GP_SETTINGS.targets[t] * 100) + '%</option>').join('') + '</select></label>';
+}
+function stTag(x) { if (!stOn() || !x) return ''; const ty = stTypeOfSec(x.id); return ty ? ' · ' + JT_NAME[ty] + ' base ' + Math.round(GP_SETTINGS.targets[ty] * 100) + '%' : ''; }
+function stRefresh() { for (const f of ['updateQuoteUI', 'renderQuote', 'scoRender', 'scpRender', 'gqGpRender0']) if (typeof window[f] === 'function') try { window[f](); } catch (e) { console.log(f, e); } }
+document.addEventListener('change', e => {
+  const s = e.target.closest && e.target.closest('[data-stsel]'); if (!s || !stOn()) return;
+  secSet(secGet().map(x => { if (x.id !== s.dataset.stsel) return x; const y = { ...x }; if (s.value) y.type = s.value; else delete y.type; return y; }));
+  stRefresh();
+});
+// each scope on its own (and the lines outside a scope): type, base rate, GP, headroom left above its base rate (after any discount)
+function stEachRows() {
+  const S = secGet(), out = [], keepOut = i => i.id !== 'discount';
+  for (const x of S) { const g = gpOf(i => keepOut(i) && i.sec === x.id); if (!(g.sellEx > 0)) continue; const ty = stTypeOfSec(x.id), t = GP_SETTINGS.targets[ty]; out.push({ name: String(x.name || '').trim() || '(no name yet)', ty, t, gp: (g.sellEx - g.cost) / g.sellEx, head: g.sellEx - stMin(g, t), sellEx: g.sellEx }); }
+  const g = gpOf(i => keepOut(i) && !(i.sec && S.some(x => x.id === i.sec)));
+  if (g.sellEx > 0 && quoteJobType) { const t = GP_SETTINGS.targets[quoteJobType]; out.push({ name: 'Other lines', ty: quoteJobType, t, gp: (g.sellEx - g.cost) / g.sellEx, head: g.sellEx - stMin(g, t), sellEx: g.sellEx }); }
+  return out;
+}
+function stEachBtn() {
+  const d = document.getElementById('gq-gpdisc'); if (!d) return; let b = document.getElementById('st-each');
+  const show = stOn() && !!quoteJobType && secGet().length > 0 && !(document.getElementById('gq-gp') || {}).hidden;
+  if (!show) { if (b) b.hidden = true; return; }
+  if (!b) { b = document.createElement('button'); b.type = 'button'; b.id = 'st-each'; b.className = 'st-each'; b.textContent = 'Show each scope'; d.after(b); }
+  b.hidden = false;
+}
+function stEachOpen() {
+  const R = stEachRows(), g = calcGP(), t = jobT(g), m = v => (v < 0 ? '−$' : '$') + Math.round(Math.abs(v)).toLocaleString('en-AU'), p = v => (v * 100).toFixed(1) + '%';
+  let ov = document.getElementById('st-ov'); if (!ov) { ov = document.createElement('div'); ov.id = 'st-ov'; ov.className = 'st-ov'; document.body.appendChild(ov); }
+  ov.innerHTML = '<div class="st-box" role="dialog" aria-label="Each scope"><div class="st-h"><b>Each scope against its own base rate</b><button type="button" class="st-x" data-stx aria-label="Close">✕</button></div>'
+    + R.map(r => '<div class="st-row ' + (r.gp >= r.t - 1e-9 ? 'ok' : 'low') + '"><div><b>' + escHtml(r.name) + '</b><span>' + JT_NAME[r.ty] + ' · base ' + Math.round(r.t * 100) + '%</span></div><div><b>GP ' + p(r.gp) + '</b><span>' + (r.head >= 0 ? 'Headroom: ' + m(r.head * 1.1) : 'Below base: ' + m(r.head * 1.1)) + '</span></div></div>').join('')
+    + (g.sellEx > 0 && t != null ? '<div class="st-row all ' + ((g.sellEx - g.cost) / g.sellEx >= t - 1e-9 ? 'ok' : 'low') + '"><div><b>Whole job</b><span>Blended base ' + p(t) + ' (each scope weighted by its value)' + (g.eSellEx > 0 ? '; major equipment set aside' : '') + '</span></div><div><b>GP ' + p((g.sellEx - g.cost) / g.sellEx) + '</b><span>Headroom: ' + m((g.sellEx - stMin(g, t)) * 1.1) + '</span></div></div>' : '')
+    + '<div class="rp-small">Headroom is inc GST, after any discount already given. Work types are staff only: the client never sees them.</div></div>';
+  ov.hidden = false;
+}
+document.addEventListener('click', e => {
+  if (e.target.closest && e.target.closest('#st-each')) { stEachOpen(); return; }
+  const ov = document.getElementById('st-ov'); if (ov && !ov.hidden && (e.target === ov || (e.target.closest && e.target.closest('[data-stx]')))) ov.hidden = true;
+});
+// for Reports: the sell and cost of each work type in the quote
+function stGpTypes() { if (!stOn()) return null; const out = []; for (const t of jtList()) { const g = gpOf(i => i.id !== 'discount' && stTypeOfSec(i.sec) === t); if (g.sellEx > 0) out.push({ type: t, sellEx: Math.round(g.sellEx * 100) / 100, cost: Math.round(g.cost * 100) / 100 }); } return out.length ? out : null; }
+function stJobNote() {
+  document.querySelectorAll('.gp-type-row').forEach(r => {
+    let n = r.nextElementSibling;
+    if (stOn()) { if (!n || !n.classList.contains('st-jnote')) { n = document.createElement('div'); n.className = 'st-jnote'; n.textContent = 'This sets the default work type for every scope. Each scope can have its own type (on its card in Scopes and Price).'; r.after(n); } }
+    else if (n && n.classList.contains('st-jnote')) n.remove();
+  });
+}
+// ── DISCOUNT FIXES (DISC_FIX=on, logged in; Matt 8 Dec after job 7701) ─────────────────────────────────────────────
+// 1. The Discount button shows the true dollars (each part only down to its own base rate) and the reason.
+// 2. A line added into an optional scope goes with its scope (as the client's quote already shows it), so the GP,
+//    the discount room and the price range match what the client sees.
+function dfOn() { return !!(PILOT_UI && CURRENT_USER && typeof cqFeat !== 'undefined' && cqFeat && cqFeat.discFix); }
+function dfHeal() {
+  if (!dfOn() || typeof secGet !== 'function') return false; let ch = false;
+  for (const x of secGet()) {
+    const mem = quote.filter(i => i.sec === x.id && !i.ownLine && i.id !== 'discount' && i.id !== 'uplift'); if (mem.length < 2) continue; const f = mem[0];
+    for (const i of mem.slice(1)) {
+      if (!!i.optional === !!f.optional && (!f.optional || !!i.defaultOn === !!f.defaultOn)) continue;
+      if (f.optional) { i.optional = true; if (f.defaultOn) i.defaultOn = true; else delete i.defaultOn; } else { delete i.optional; delete i.defaultOn; }
+      ch = true;
+    }
+  }
+  return ch;
+}
+// the most discount the rules allow (inc GST) and where the headroom is
+function dfInfo() {
+  if (!quoteJobType) return null; const m = dsMax(); if (m == null) return null;
+  const all = quote.filter(i => i.id !== 'discount').reduce((t, i) => t + qp(i) * i.qty, 0);
+  if (typeof scchHasOpts === 'function' && scchHasOpts()) {
+    const D = scchData(); if (!D || D.t == null) return null; let inc = 0; const from = [];
+    for (const p of D.parts) { const r = D.room[p.key] || 0; if (r > 0) { const v = r * D.inc[p.key]; inc += v; from.push({ name: p.name, v }); } }
+    return { inc, pct: all > 0 ? inc / all : 0, from: from.sort((a, b) => b.v - a.v), m };
+  }
+  const inc = all * m, from = [];
+  if (secGet().length > 1 || (stOn() && secGet().length)) for (const r of stEachRows()) { if (r.head > 0.5) from.push({ name: r.name, v: r.head * 1.1 }); }
+  return { inc, pct: m, from: from.sort((a, b) => b.v - a.v), m };
+}
+function dfWhy(I) {
+  if (!I || !(I.inc > 0.5)) return '';
+  const $ = v => '$' + Math.floor(v).toLocaleString('en-AU');
+  return 'Headroom above base rate: ' + $(I.inc) + (I.from.length ? ' (' + I.from.slice(0, 3).map(f => f.name.slice(0, 24) + ' ' + $(f.v)).join(', ') + (I.from.length > 3 ? ', …' : '') + ')' : '');
+}
+function dfLabel(applied) {
+  const I = dfInfo(); if (!I) return null;
+  const pct = Math.floor(I.pct * 1000) / 10, t = (applied ? '🏷 ' + quoteDiscountPct + '% off · ' : '🏷 ') + 'Up to $' + Math.floor(I.inc).toLocaleString('en-AU') + ' (' + pct + '%)';
+  return { t, why: dfWhy(I) };
+}
+function dfWhyEl(b, why) {
+  let w = document.getElementById('df-why');
+  if (!why) { if (w) w.hidden = true; return; }
+  if (!w) { w = document.createElement('div'); w.id = 'df-why'; w.className = 'df-why'; b.after(w); }
+  w.hidden = false; if (w.textContent !== why) w.textContent = why;
+}
 // ── EACH SCOPE ITS OWN SMALL JOB (SCOPE_PRICE=on, logged in, scopes; Matt 8 Dec after job 7701) ──────────────────────
 // 1. The Price page shows a card per scope (name, Included / Optional / Pick one, price inc GST, GP and GP per labour hour)
 //    with the overall total and GP under them; a card opens to its lines, changed right there (Qty, hours and rate,
@@ -9012,7 +9135,7 @@ function scpGp(x, mem) {   // GP %, GP $ and GP per labour hour of one scope (st
   const g = scoGp(mem); if (!g) return null;
   let sellEx = 0, hrs = 0; const P = typeof usCur === 'function' ? usCur() : null;
   for (const i of mem) { const inc = qpP(P, i) * i.qty; sellEx += isGstFreeLine(i) ? inc : inc / 1.1; if (i.type === 'labour' && i.hours) hrs += Number(i.hours) * (Number(i.qty) || 1); if (i.type === 'bundle' && typeof scchBundleHours === 'function') hrs += scchBundleHours(i) * (Number(i.qty) || 1); }
-  const gd = sellEx * g.gp, fl = quoteJobType && GP_SETTINGS.targets[quoteJobType];
+  const gd = sellEx * g.gp, fl = quoteJobType && (typeof stOn === 'function' && stOn() ? stSecRate(x.id) : GP_SETTINGS.targets[quoteJobType]);
   return { txt: 'GP ' + Math.round(g.gp * 100) + '% · ' + scoMoney(gd) + (hrs > 0 ? ' · ' + scoMoney(gd / hrs) + '/h' : ''), low: !!(fl && g.gp < fl - 1e-9) };
 }
 function scpRow(i) {
@@ -9044,8 +9167,8 @@ function scpRender() {
     const tag = x.pick && mem[0] && mem[0].optional ? 'Pick one · group ' + x.pick : mem[0] && mem[0].optional ? 'Optional' : 'Included';
     return '<details class="scp-card' + (g && g.low ? ' low' : '') + '" data-scpsco="' + escHtml(x.id) + '"' + (scpOpen.has(x.id) ? ' open' : '') + '><summary><span class="scp-n">' + (k + 1) + '. ' + escHtml(String(x.name || '').trim() || '(no name yet)') + '</span>'
       + '<span class="scp-tag ' + (tag === 'Included' ? 'inc' : 'opt') + '">' + escHtml(tag) + '</span><span class="scp-pr">' + scoMoney(tot) + ' <small>inc GST</small></span>'
-      + (g && g.txt ? '<span class="scp-gp ' + (g.low ? 'low' : 'ok') + '">' + escHtml(g.txt) + (g.low ? ' ⚠ below the base rate' : '') + '</span>' : '') + '<span class="scp-open">' + mem.length + ' line' + (mem.length === 1 ? '' : 's') + ' · tap to see and change</span></summary>'
-      + '<div class="scp-body">' + (mem.length ? mem.map(scpRow).join('') : '<div class="rp-small">Nothing in this scope yet.</div>')
+      + (g && g.txt ? '<span class="scp-gp ' + (g.low ? 'low' : 'ok') + '">' + escHtml(g.txt) + (g.low ? ' ⚠ below the base rate' : '') + (typeof stTag === 'function' ? escHtml(stTag(x)) : '') + '</span>' : '') + '<span class="scp-open">' + mem.length + ' line' + (mem.length === 1 ? '' : 's') + ' · tap to see and change</span></summary>'
+      + '<div class="scp-body">' + (typeof stSelHtml === 'function' ? stSelHtml(x) : '') + (mem.length ? mem.map(scpRow).join('') : '<div class="rp-small">Nothing in this scope yet.</div>')
       + '<div class="scp-adds"><button type="button" class="scp-b" data-scpadd="labour">＋ Labour</button><button type="button" class="scp-b" data-scpadd="mats">＋ Materials</button><button type="button" class="scp-b" data-scpadd="bundles">＋ Bundle</button></div>'
       + '<button type="button" class="scp-b ghost" data-scpwords>Name and wording: open this scope ›</button></div></details>';
   }).join('');
@@ -9511,7 +9634,7 @@ function bmRender() {
   body.querySelectorAll('[data-bmdel]').forEach(b => b.onclick = () => upd(+b.dataset.bmdel, (ps, k) => { if (ps[k].added) ps.splice(k, 1); else ps[k].qty = 0; }));
   body.querySelectorAll('[data-bmback]').forEach(b => b.onclick = () => upd(+b.dataset.bmback, (ps, k) => { const o = orig.find(x => (x.uuid && x.uuid === ps[k].uuid) || x.name === ps[k].name); ps[k].qty = o && o.qty > 0 ? o.qty : 1; }));
   body.querySelectorAll('[data-bmswap]').forEach(b => b.onclick = () => { const k = +b.dataset.bmswap; bmSt.swap = bmSt.swap === k ? -1 : k; const q = document.getElementById('bm-q'); q.placeholder = bmSt.swap >= 0 ? '🔁 Swap ' + bmParts()[k].name.slice(0, 40) + ' for: search products' : '➕ Add a part: search products'; bmRender(); if (bmSt.swap >= 0) q.focus(); });
-  const d = bmDelta(it), g = calcGP(), gp = g.sellEx > 0 ? (g.sellEx - g.cost) / g.sellEx : null, floor = quoteJobType ? GP_SETTINGS.targets[quoteJobType] : null;
+  const d = bmDelta(it), g = calcGP(), gp = g.sellEx > 0 ? (g.sellEx - g.cost) / g.sellEx : null, floor = quoteJobType ? jobT(g) : null;
   const base = m ? m.basePrice : bmSt.base, now = Number(it.price) || 0;
   document.getElementById('bm-sum').innerHTML = 'Bundle price <b id="bm-price">$' + now.toFixed(2) + '</b>' + (Math.abs(now - base) > 0.004 ? ' <span class="rp-small">(was $' + base.toFixed(2) + ')</span>' : '')
     + (gp != null && (typeof acc !== 'function' || acc('gp')) ? ' · <span id="bm-gp" class="' + (floor == null ? '' : gp >= floor - 1e-9 ? 'ok' : 'low') + '">Job GP ' + Math.floor(gp * 100 + 1e-6) + '%</span>' : '')
@@ -9614,15 +9737,15 @@ function scchBundleHours(i) {
 // per part: the GP inputs before any discount, its room to discount (to its base rate), its price, its hours
 function scchData() {
   if (!scchOn()) return null;
-  const Q = scchQ(), t = quoteJobType ? GP_SETTINGS.targets[quoteJobType] : null;
-  const key = [quoteJobType, t, eqMin(), bundleCosts ? Object.keys(bundleCosts).length : 0, JSON.stringify(secGet().map(x => [x.id, x.pick || ''])),
+  const Q = scchQ(), t0 = quoteJobType ? GP_SETTINGS.targets[quoteJobType] : null, stK = typeof stOn === 'function' && stOn() ? JSON.stringify(secGet().map(x => x.type || '')) + JSON.stringify(GP_SETTINGS.targets) : '';
+  const key = [quoteJobType, t0, stK, eqMin(), bundleCosts ? Object.keys(bundleCosts).length : 0, JSON.stringify(secGet().map(x => [x.id, x.pick || ''])),
     JSON.stringify(Q.filter(i => i.id !== 'discount').map(i => [i.id, i.qty, i.price, i.optional ? 1 : 0, i.defaultOn ? 1 : 0, i.sec || '', i.cost, i.gpCost, i.equip, i.eqOff, i.hours, i.mod ? i.mod.parts : 0]))].join('|');
   if (scchC.k === key) return scchC.v;
-  const parts = scchParts(Q), v = { t, parts, g: {}, room: {}, inc: {} };
+  const t = t0 != null && stK ? jobT(scchCalc(Q, i => !scchSkip(i))) : t0, parts = scchParts(Q), v = { t, parts, g: {}, room: {}, inc: {} };
   for (const p of parts) {
     const keep = i => !scchSkip(i) && scchPartOf(i) === p.key, g = scchCalc(Q, keep); v.g[p.key] = g;
     v.inc[p.key] = Q.filter(keep).reduce((a, i) => a + qp(i) * i.qty, 0);
-    const r = t != null && g.sellExFull > 0 ? Math.max(0, Math.min(0.5, (g.sellExFull - g.cost / (1 - t)) / (g.sellExFull + (g.eSellEx || 0)))) : null;
+    const r = t != null && g.sellExFull > 0 ? Math.max(0, Math.min(0.5, (g.sellExFull - (stK ? stMin(g, t) : g.cost / (1 - t))) / (g.sellExFull + (g.eSellEx || 0)))) : null;
     v.room[p.key] = r == null ? null : r < 0.005 ? 0 : r;
   }
   scchC = { k: key, v }; return v;
@@ -9718,7 +9841,7 @@ function scchScopeGp(x, mem) {
   const g = scchCalc(scchQ(), i => i.sec === x.id && !scchSkip(i)); if (!(g.sellExFull > 0)) return { txt: '', low: false };
   const part = scchPartOf(mem[0]), room = D.room[part], f = scchPerLine() ? (room == null ? 0 : Math.min(discountFraction(), room)) : discountFraction();
   const s = g.sellExFull - f * (g.sellExFull + (g.eSellEx || 0)), gp = (s - g.cost) / s, hrs = g.hours || 0;
-  return { txt: 'GP ' + Math.round(gp * 100) + '% · ' + scchM(s - g.cost) + (hrs > 0 ? ' · ' + scchM((s - g.cost) / hrs) + '/h' : ''), low: D.t != null && gp < D.t - 1e-9 };
+  return { txt: 'GP ' + Math.round(gp * 100) + '% · ' + scchM(s - g.cost) + (hrs > 0 ? ' · ' + scchM((s - g.cost) / hrs) + '/h' : ''), low: D.t != null && gp < (typeof stOn === 'function' && stOn() ? stSecRate(x.id) : D.t) - 1e-9 };
 }
 function scchScopeHead(x, mem) {
   const r = scchScopeGp(x, mem); if (!r) return null;
@@ -9801,7 +9924,7 @@ function ldLevels() {
     const q = c.list.filter(x => metric(x) >= lv.min);
     if (!q.length) return { ...lv, eff: lv.pct, capped: false, low: null, never: true };
     if (typeof scchHasOpts === 'function' && scchHasOpts() && scchRooms()) { const lows = q.map(x => scchStat(new Set(['REQ', ...[...x.on].map(String)]), lv.pct).gp).filter(v => v != null); return { ...lv, eff: lv.pct, capped: false, low: lows.length ? Math.min(...lows) : null }; }
-    const cap = Math.min(...q.map(x => { const g = x.g, dmax = (g.sellExFull - g.cost / (1 - t)) / (g.sellExFull + (g.eSellEx || 0)); return 1 - (1 - dmax) / (1 - m); }));
+    const cap = Math.min(...q.map(x => { const g = x.g, dmax = (g.sellExFull - stMin(g, t)) / (g.sellExFull + (g.eSellEx || 0)); return 1 - (1 - dmax) / (1 - m); }));
     const eff = Math.max(0, Math.min(lv.pct, Math.floor(cap * 1000) / 10)), dT = 1 - (1 - m) * (1 - eff / 100);
     return { ...lv, eff, capped: eff < lv.pct - 1e-9, low: Math.min(...q.map(x => gpAt(x.g, dT)).filter(v => v != null)) };
   });
@@ -9959,14 +10082,14 @@ function qsJtRender() {
   const box = document.getElementById('qs-jt'); if (!box) return;
   const b = (k, t, sub) => '<button type="button" class="qs-jtbtn' + (quoteJobType === k ? ' on' : '') + '" data-qsjt="' + k + '" aria-pressed="' + (quoteJobType === k) + '">' + t + '<small>' + sub + '</small></button>';
   const hint = quoteJobType === 'construction' && jtHasHotWater() ? '<div class="qs-jthint" id="qs-jthint">This quote has hot water on it and was saved as Construction. Hot water is now its own job type. <button type="button" class="q-btn" data-qsjt="hotwater">Switch to Hot water</button></div>' : '';
-  const h = '<div class="qs-jtrow jt3">' + b('maintenance', 'Maintenance', 'repairs, leaks, blockages, service calls') + b('construction', 'Construction', 'building, renovation') + b('hotwater', 'Hot water', 'hot water units, replacements') + '</div>' + hint + (acc('gp') ? '<div class="qs-note">This sets the GP targets in the background.</div>' : '');
+  const h = '<div class="qs-jtrow jt3">' + b('maintenance', 'Maintenance', 'repairs, leaks, blockages, service calls') + b('construction', 'Construction', 'building, renovation') + b('hotwater', 'Hot water', 'hot water units, replacements') + '</div>' + hint + (typeof stOn === 'function' && stOn() ? '<div class="st-jnote">This sets the default work type for every scope. Each scope can have its own type (Maintenance, Construction or Hot water) on its card in Scopes and Price.</div>' : '') + (acc('gp') ? '<div class="qs-note">This sets the GP targets in the background.</div>' : '');
   if (box.innerHTML !== h) box.innerHTML = h;
 }
 document.addEventListener('click', e => { const b = e.target.closest && e.target.closest('[data-qsjt]'); if (!b) return; setQuoteJobType(b.dataset.qsjt); qsJtRender(); if (typeof qsRender === 'function') qsRender(); });
 function qsDiscRoom() {   // null = can't tell yet (no job type / no costs); else true/false
   if (!quoteJobType) return null;
   if (typeof eqOn === 'function' && eqOn()) { const m = dsMax(); return m == null ? null : m > 1e-9; }
-  const g = qsGp(0); return g == null ? null : g > GP_SETTINGS.targets[quoteJobType] + 1e-9;
+  const g = qsGp(0); return g == null ? null : g > jobT() + 1e-9;
 }
 function qsDiscBtn() {
   const btn = document.getElementById('qs-discbtn'), box = document.getElementById('qs-discbox'), now = document.getElementById('qs-discnow'); if (!btn || !box) return;
@@ -10614,7 +10737,7 @@ function qsChip() {
   const lines = quote.filter(i => i.id !== 'discount'), total = quote.reduce((t, i) => t + qp(i) * i.qty, 0);
   if (!lines.length) { c.hidden = true; return; }
   const g = calcGP(), gp = g.sellEx > 0 ? (g.sellEx - g.cost) / g.sellEx : null, ty = quoteJobType;
-  const floor = ty ? GP_SETTINGS.targets[ty] : null, lim = ty && typeof gpClientLimit === 'function' && typeof eqOn === 'function' && eqOn() ? gpClientLimit(ty) : floor;
+  const floor = ty ? jobT(g) : null, lim = ty && typeof stOn === 'function' && stOn() ? floor : ty && typeof gpClientLimit === 'function' && typeof eqOn === 'function' && eqOn() ? gpClientLimit(ty) : floor;
   const cls = gp == null || !ty ? 'none' : gp >= lim - 1e-9 ? 'ok' : gp >= floor - 1e-9 ? 'mid' : 'low';
   const t = (gp == null ? 'GP —' : 'GP ' + Math.round(gp * 100) + '%') + ' · $' + Math.round(total).toLocaleString('en-AU');
   c.hidden = false; if (c.textContent !== t) c.textContent = t; c.className = 'qs-chip-gp ' + cls;
@@ -10700,7 +10823,7 @@ function qsMarks() {
   const scr = document.getElementById('screen-quote'); if (!scr || !scr.classList.contains('qs-on')) return;
   scr.classList.toggle('qs-nocq', !(CURRENT_USER && cqOn));
   const val = id => ((document.getElementById(id) || {}).value || '').trim();
-  const lines = quote.filter(i => i.id !== 'discount'), target = quoteJobType ? GP_SETTINGS.targets[quoteJobType] : null, gp = qsGp(discountFraction());
+  const lines = quote.filter(i => i.id !== 'discount'), target = quoteJobType ? jobT() : null, gp = qsGp(discountFraction());
   const gpLow = target != null && gp != null && gp < target - 1e-9;
   const done = {
     1: /^\d{1,8}$/.test(val('job-number-input')),
@@ -10746,7 +10869,7 @@ function qsDiscRender() {
   const priv = !acc('gp') || !acc('discounts');
   if (!lines.length) { box.innerHTML = '<div class="qs-note">' + (priv ? 'Add lines to the quote to see what discount you can give.' : 'Add lines to the quote to see the GP and what discount you can give.') + '</div>'; return; }
   if (!quoteJobType) { box.innerHTML = '<div class="qs-note">' + (priv ? 'Choose the job type above to see the discount you can give.' : 'Choose the job type above to see the GP minimum and the discount you can give.') + '</div>'; return; }
-  const target = GP_SETTINGS.targets[quoteJobType], g = calcGP(), pct = v => (v * 100).toFixed(1) + '%';
+  const g = calcGP(), target = jobT(g), pct = v => (v * 100).toFixed(1) + '%';
   const base = lines.reduce((s, i) => s + qp(i) * i.qty, 0);
   if (!(g.sellExFull > 0)) { box.innerHTML = '<div class="qs-note">No costs known for these lines yet, so GP can\'t be worked out.</div>'; return; }
   const now = qsGp(discountFraction()), full = qsGp(0);
@@ -10772,7 +10895,7 @@ document.addEventListener('click', e => {
   const b = e.target.closest && e.target.closest('[data-qsdisc]'); if (!b) return;
   const k = b.dataset.qsdisc, lines = quote.filter(i => i.id !== 'discount'), base = lines.reduce((s, i) => s + qp(i) * i.qty, 0);
   let p = k === 'dol' ? Math.min(50, Math.floor((parseFloat(qsDollar) || 0) / base * 1000) / 10) : +k.slice(1);
-  const v = qsGp(p / 100), target = quoteJobType ? GP_SETTINGS.targets[quoteJobType] : 0;
+  const v = qsGp(p / 100), target = quoteJobType ? jobT() : 0;
   if (p > 0 && v != null && v < target - 1e-9 && !confirm('This discount takes GP to ' + (v * 100).toFixed(1) + '%, below the ' + Math.round(target * 100) + '% minimum. Apply it anyway?')) return;
   setQuoteDiscount(p); showToast(p ? 'Discount ' + p + '% applied' : 'Discount removed');
 });

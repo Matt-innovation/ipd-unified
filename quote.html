@@ -206,19 +206,23 @@ const scheduleHtml = () => { const t = totalsNow(); return `<table><tbody>
         ${t.stages.map((x, i) => `<tr><td>Stage ${i + 1}: ${esc(x.name)}<div class="note">Invoiced when this stage is complete</div></td><td class="q"></td><td class="a">${aud(x.amountInc)}</td></tr>`).join('')}
       </tbody></table>
       <div class="tot"><span>Total (inc GST)</span><span>${aud(t.totalInc)}</span></div>`; };
+// DISC_FIX (Q.ldHonest): levels capped per option = say the dollars, never a flat % the client may not get
+const ldCapped = () => !!(Q.ldHonest && Q.lines.some(l => l.ldCap != null));
+const ldAtNext = pct => r2(Q.lines.reduce((t, l, i) => t + (lineOn(l, i) && !(l.discountPct > 0) && l.priceInc >= 0 ? (l.qty * l.priceInc - lineDiscOf(l, i)) * Math.min(pct, l.ldCap != null ? l.ldCap : pct) / 100 : 0), 0));
 const ladderMsgD = t => { const n = t.ladder && t.ladder.next;
   if (Q.signed) return t.discountInc ? `You saved ${aud(t.discountInc)}.` : '';
-  if (!Q.ladder) return ''; const atLeast = n ? r2((t.totalInc + t.savings) * n.pct / 100) : 0;
-  const nx = n ? (t.ladder.mode === 'value' ? ` Add ${aud(n.more)} more and you save at least ${aud(atLeast)}.` : ` Add ${n.more === 1 ? 'one more option' : n.more + ' more options'} and you save at least ${aud(atLeast)}.`) : '';
+  if (!Q.ladder) return ''; const atLeast = n ? (ldCapped() ? ldAtNext(n.pct) : r2((t.totalInc + t.savings) * n.pct / 100)) : 0;
+  const more = n ? (t.ladder.mode === 'value' ? `Add ${aud(n.more)} more` : `Add ${n.more === 1 ? 'one more option' : n.more + ' more options'}`) : '';
+  const nx = n ? (ldCapped() && !(atLeast > t.savings + 0.004) ? ` ${more} to save more.` : ` ${more} and you save at least ${aud(atLeast)}.`) : '';
   return t.savings ? `You're saving ${aud(t.discountInc)}.${nx}` : nx.trim(); };
-const ladderMsg = t => { if (Q.dollarView) return ladderMsgD(t); const n = t.ladder && t.ladder.next; if (Q.signed) return t.savings ? `You saved ${aud(t.savings)} (${t.ladder.pct}% for the options chosen).` : '';
+const ladderMsg = t => { if (Q.dollarView || ldCapped()) return ladderMsgD(t); const n = t.ladder && t.ladder.next; if (Q.signed) return t.savings ? `You saved ${aud(t.savings)} (${t.ladder.pct}% for the options chosen).` : '';
   if (!Q.ladder) return ''; const nx = n ? (t.ladder.mode === 'value' ? ` Add ${aud(n.more)} more to save ${n.pct}%.` : ` Add ${n.more === 1 ? 'one more option' : n.more + ' more options'} to save ${n.pct}%.`) : '';
   return t.savings ? `You're saving ${aud(t.savings)} (${t.ladder.pct}%).${nx}` : nx.trim(); };
 const totalsHtml = () => { const t = totalsNow(), lm = ladderMsg(t);
   if (dollarView(t)) return `<div class="tot orig"><span>Original price</span><span id="tot-orig">${aud(t.originalInc)}</span></div><div class="tot sav"><span>Discount</span><span id="tot-disc">−${aud(t.discountInc)}</span></div>${lm ? `<div class="ladder" id="ladder-msg">${esc(lm)}</div>` : ''}<div class="tot big"><span>Your price (inc GST)</span><span id="tot-total">${aud(t.totalInc)}</span></div>
       <div class="tot note"><span>Includes GST of</span><span>${aud(t.gstInc)}</span></div>
       ${t.deposit ? `<div class="tot dep"><span>Deposit due on acceptance (20%)</span><span>${aud(t.deposit)}</span></div>` : ''}`;
-  return `${!t.chosenAny && !Q.signed ? `<div class="ladder none" id="none-msg">${NONE_MSG}</div>` : ''}${t.savings ? `<div class="tot sav"><span>Option savings (${t.ladder.pct}%)</span><span>−${aud(t.savings)}</span></div>` : ''}${lm ? `<div class="ladder" id="ladder-msg">${esc(lm)}</div>` : ''}<div class="tot big"><span>Total (inc GST)</span><span id="tot-total">${aud(t.totalInc)}</span></div>
+  return `${!t.chosenAny && !Q.signed ? `<div class="ladder none" id="none-msg">${NONE_MSG}</div>` : ''}${t.savings ? `<div class="tot sav"><span>Option savings${ldCapped() ? '' : ` (${t.ladder.pct}%)`}</span><span>−${aud(t.savings)}</span></div>` : ''}${lm ? `<div class="ladder" id="ladder-msg">${esc(lm)}</div>` : ''}<div class="tot big"><span>Total (inc GST)</span><span id="tot-total">${aud(t.totalInc)}</span></div>
       <div class="tot note"><span>Includes GST of</span><span>${aud(t.gstInc)}</span></div>
       ${t.deposit ? `<div class="tot dep"><span>Deposit due on acceptance (20%)</span><span>${aud(t.deposit)}</span></div>` : ''}`; };
 const imgUrl = (x, size) => (x.thumbUrl ? API + (size === 'full' ? x.fullUrl : x.thumbUrl) : API + '/client-quote/' + id + '/image/' + x.id + '?size=' + size);
@@ -521,7 +525,7 @@ async function buildPdf(doc, logo) {
   doc.line(L, y - 2, R, y - 2); y += 4; need(20);
   const TT = totalsNow();
   if (dollarView(TT)) { doc.setFont('helvetica', 'normal'); doc.setFontSize(10); doc.text('Original price', 120, y); doc.text(aud(TT.originalInc), R, y, { align: 'right' }); y += 5.5; doc.text('Discount', 120, y); doc.text('-' + aud(TT.discountInc), R, y, { align: 'right' }); y += 5.5; }
-  else if (TT.savings) { doc.setFont('helvetica', 'normal'); doc.setFontSize(10); doc.text(`Option savings (${TT.ladder.pct}%)`, 120, y); doc.text('-' + aud(TT.savings), R, y, { align: 'right' }); y += 5.5; }
+  else if (TT.savings) { doc.setFont('helvetica', 'normal'); doc.setFontSize(10); doc.text(ldCapped() ? 'Option savings' : `Option savings (${TT.ladder.pct}%)`, 120, y); doc.text('-' + aud(TT.savings), R, y, { align: 'right' }); y += 5.5; }
   doc.setFont('helvetica', 'bold'); doc.setFontSize(12); doc.text(dollarView(TT) ? 'Your price (inc GST)' : 'Total (inc GST)', 120, y); doc.text(aud(TT.totalInc), R, y, { align: 'right' }); y += 5.5;
   doc.setFont('helvetica', 'normal'); doc.setFontSize(9.5); doc.text('Includes GST of', 120, y); doc.text(aud(TT.gstInc), R, y, { align: 'right' }); y += 5;
   if (TT.deposit) { doc.setFont('helvetica', 'bold'); doc.text('Deposit due on acceptance (20%)', 120, y); doc.text(aud(TT.deposit), R, y, { align: 'right' }); y += 5; }
