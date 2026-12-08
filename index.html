@@ -1255,6 +1255,11 @@ body.sm-on .top-logo-mark{width:26px;height:26px;font-size:14px}
 .ds-why{font-size:13px;color:#334155;margin:8px 0 0;line-height:1.35}.ds-msg{font-size:13px;color:#b45309;margin:6px 0 0}.ds-now{margin:10px 0 0;display:flex;gap:8px;align-items:center;flex-wrap:wrap;font-size:14px}
 .ds-pvr{display:flex;justify-content:space-between;padding:6px 0;border-bottom:1px solid #f1f5f9;font-size:15px}.ds-pvr.disc b{color:#15803d}.ds-pvr.fin{font-size:17px;border-bottom:0}.ds-pvr.fin b{font-weight:800}
 .ds-link{min-height:44px;margin:10px 0 0;padding:0 14px;border:1px solid #d97706;border-radius:999px;background:rgba(245,158,11,.1);color:#b45309;font:700 15px var(--font)}
+.rd-btn{width:100%;min-height:52px;margin:0 0 10px;border:2px solid #16a34a;border-radius:14px;background:#f0fdf4;color:#166534;font:800 17px var(--font)}
+.rd-box{border:1px solid #e2e8f0;border-radius:14px;padding:10px 12px;margin:0 0 12px;background:#fff}.rd-h{font-weight:800;font-size:17px;margin:2px 0 8px}
+.rd-i{display:flex;align-items:center;gap:10px;padding:8px 0;border-top:1px solid #f1f5f9;font-size:15px}.rd-m{flex:0 0 28px;height:28px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-weight:800;color:#fff}
+.rd-i.ok .rd-m{background:#16a34a}.rd-i.bad .rd-m{background:#dc2626}.rd-i.amb .rd-m{background:#d97706}.rd-i.bad .rd-t{color:#991b1b;font-weight:600}.rd-t{flex:1;min-width:0}
+.rd-fix{flex:0 0 auto;min-height:44px;padding:0 12px;border:1px solid #dc2626;border-radius:10px;background:#fff;color:#b91c1c;font:700 14px var(--font)}.rd-i.amb .rd-fix{border-color:#d97706;color:#b45309}
 </style>
 </head>
 <body>
@@ -5381,6 +5386,7 @@ function gqShow() {
   const on = new Set({ preview: ['gq-preview'], job: ['qs-1', 'qs-3', 'gq-client', 'gq-more-job'], photos: ['qs-5', 'gq-more-photos'], scopes: ['sco-box', 'gq-more-scopes'], price: ['qs-8', 'gq-more-price'], discount: ['ds-step'], review: ['ss-box', 'gq-review', 'sw-card', 'gq-more-review'], send: ['qs-9', 'gq-more-send'] }[gqPage]);
   [...steps.children].forEach(n => { n.hidden = !on.has(n.id) || (n.id === 'sw-card' && !n.querySelector('.sw-risk')) || (n.id === 'ss-box' && !(typeof ssOn === 'function' && ssOn() && secGet().length)); });   // the safety card only when it has something to ask
   if (typeof dsRender === 'function') { dsRender(); dsPriceLink(); }
+  if (typeof rdBtn === 'function') rdBtn();
   const scr = $('screen-quote'); scr.dataset.gqpage = gqPage; scr.dataset.gqsub = gqPage === 'scopes' ? (gqSub === 'ask' || !gqSub ? 'ask' : 'scope') : '';
 }
 function gqRenderBar() {
@@ -12076,6 +12082,70 @@ async function seChanges() {
     seWire(el);
   } catch (e) { el.innerHTML = '<div class="se-err">' + escHtml(e.message) + '</div>'; }
 }
+
+// ── READY TO SEND (READY_CHECK=on, logged in, guided quote; Matt 8 Dec) ───────────────────────────────────────────
+// One tap before Send shows a short list: green ticks, red items with "Fix this" (jumps to the right step), amber notes.
+// Send to client / Send to ServiceM8 run it too: staff must fix the red items; owners can send anyway after a warning.
+function rdOn() { return !!(PILOT_UI && CURRENT_USER && typeof cqFeat !== 'undefined' && cqFeat && cqFeat.readyCheck && document.getElementById('gq-bar')); }
+async function rdChecks() {
+  const out = [], add = (ok, text, fix, amber) => out.push({ ok, text, fix, amber: !!amber });
+  let built = null; try { built = await cqBody0(); } catch (e) {}
+  const job = cqJob(), cl = (typeof cqClientGet === 'function' && cqClientGet(job)) || null, contacts = (cl && cl.contacts) || [];
+  const mail = contacts.find(c => c.email && CQ_EMAIL.test(c.email));
+  add(!!mail, mail ? 'Client email: ' + mail.email : 'No client email: add one so the quote can be sent', 'job');
+  const mm = typeof qfMismatch === 'function' ? qfMismatch() : '', cp = cl && typeof cqClientProblem === 'function' ? cqClientProblem(cl) : '';
+  add(!!job && !mm && !cp, !job ? 'No job number' : mm || cp || 'Job ' + job + ', client and address match', 'job');
+  const S = secGet().filter(x => quote.some(i => i.sec === x.id && i.id !== 'discount'));
+  const nm = x => '"' + (String(x.name || '').trim() || 'a scope with no name') + '"';
+  const noWords = S.filter(x => !String(x.desc || '').trim() && !(typeof scoPlainBundle === 'function' && scoPlainBundle(x)));
+  add(!noWords.length, noWords.length ? 'No scope of work written for ' + noWords.map(nm).join(', ') : 'Every scope has its scope of work', 'scopes');
+  const zero = S.filter(x => !(quote.filter(i => i.sec === x.id && i.id !== 'discount').reduce((a, i) => a + qp(i) * i.qty, 0) > 0.004));
+  add(!zero.length, zero.length ? zero.map(nm).join(', ') + ' ' + (zero.length > 1 ? 'are' : 'is') + ' at $0' : 'No scope at $0', 'price');
+  if (typeof acc !== 'function' || acc('gp')) {
+    const g = calcGP(), t = jobT(g), low = S.filter(x => { const gg = gpOf(i => i.sec === x.id && i.id !== 'discount'), r = typeof stSecRate === 'function' ? stSecRate(x.id) : t; return gg.sellEx > 0 && r != null && (gg.sellEx - gg.cost) / gg.sellEx < r - 1e-9; });
+    const jl = g.sellEx > 0 && t != null && (g.sellEx - g.cost) / g.sellEx < t - 1e-9;
+    add(!low.length && !jl, low.length ? 'GP below its base rate: ' + low.map(nm).join(', ') : jl ? 'The job GP is below the base rate' : t == null ? 'Pick the job type' : 'GP at or above the base rate on every scope', 'price');
+  }
+  const mixed = S.filter(x => { const m = quote.filter(i => i.sec === x.id && !i.ownLine && i.id !== 'discount' && i.id !== 'uplift'); return m.some(i => !!i.optional !== !!m[0].optional); });
+  const groups = {}; S.forEach(x => { const m = quote.find(i => i.sec === x.id); if (x.pick && m && m.optional) (groups[x.pick] = groups[x.pick] || []).push(x); });
+  const lone = Object.entries(groups).filter(([, a]) => a.length < 2).map(([k]) => k);
+  add(!mixed.length && !lone.length, mixed.length ? 'Part optional, part included: ' + mixed.map(nm).join(', ') : lone.length ? 'Pick one group ' + lone.join(', ') + ' has only one option' : 'Optional and pick-one scopes set up correctly', 'scopes');
+  const pics = built && built.body && Array.isArray(built.body.images) ? built.body.images.length : 0;
+  add(pics > 0, pics ? pics + ' photo' + (pics === 1 ? '' : 's') + ' for the client' : 'No photos for the client (add some if the job needs them)', 'photos', true);
+  return out;
+}
+const rdRed = L => L.filter(x => !x.ok && !x.amber);
+function rdHtml(L) {
+  const red = rdRed(L);
+  return '<div class="rd-h">' + (red.length ? '⚠ ' + red.length + ' thing' + (red.length > 1 ? 's' : '') + ' to fix before sending' : '✅ Ready to send') + '</div>'
+    + L.map(x => '<div class="rd-i ' + (x.ok ? 'ok' : x.amber ? 'amb' : 'bad') + '"><span class="rd-m">' + (x.ok ? '✓' : x.amber ? '!' : '✕') + '</span><span class="rd-t">' + escHtml(x.text) + '</span>' + (x.ok ? '' : '<button type="button" class="rd-fix" data-rdfix="' + x.fix + '">Fix this ›</button>') + '</div>').join('');
+}
+async function rdShow() {
+  const L = await rdChecks(); let box = document.getElementById('rd-box');
+  const host = document.querySelector('#qs-9 .qs-body'); if (!host) return L;
+  if (!box) { box = document.createElement('div'); box.id = 'rd-box'; box.className = 'rd-box'; host.insertBefore(box, host.firstChild); }
+  box.hidden = false; box.innerHTML = rdHtml(L); box.scrollIntoView({ block: 'start' }); return L;
+}
+function rdBtn() {
+  const host = document.querySelector('#qs-9 .qs-body'); if (!host) return; let b = document.getElementById('rd-btn');
+  if (!rdOn()) { if (b) b.hidden = true; const x = document.getElementById('rd-box'); if (x) x.hidden = true; return; }
+  if (!b) { b = document.createElement('button'); b.type = 'button'; b.id = 'rd-btn'; b.className = 'rd-btn'; b.textContent = '✅ Ready to send? Check'; host.insertBefore(b, host.firstChild); }
+  b.hidden = false;
+}
+// before either Send: red items stop staff; owners can go ahead after a warning
+async function rdGate(what) {
+  if (!rdOn()) return true;
+  const L = await rdShow(), red = rdRed(L); if (!red.length) return true;
+  if (typeof qpOwner === 'function' && qpOwner()) return confirm(red.length + ' thing' + (red.length > 1 ? 's' : '') + ' still to fix:\n• ' + red.map(x => x.text).join('\n• ') + '\n\n' + what + ' anyway?');
+  showToast('Fix the red items first, then send'); return false;
+}
+if (typeof cqSend === 'function') { const rdCq = cqSend; cqSend = async function () { if (!(await rdGate('Send to client'))) return; return rdCq.apply(this, arguments); }; }
+if (typeof sendQuoteToSM8 === 'function') { const rdSm = sendQuoteToSM8; sendQuoteToSM8 = async function () { if (!(await rdGate('Send to ServiceM8'))) return; return rdSm.apply(this, arguments); }; }
+document.addEventListener('click', e => {
+  if (!e.target.closest) return;
+  if (e.target.closest('#rd-btn')) { rdShow(); return; }
+  const f = e.target.closest('[data-rdfix]'); if (f) gqGo(f.dataset.rdfix);
+});
 </script>
 <div id="side-menu" aria-hidden="true"><div class="sm-back" onclick="smClose()"></div><nav class="sm-panel" aria-label="Menu"><div class="sm-hd"><span>Menu</span><button class="sm-close" onclick="smClose()" aria-label="Close menu">✕</button></div><div class="sm-list" id="sm-list"></div><div class="sm-ver" id="sm-ver"></div></nav></div>
 </body>
