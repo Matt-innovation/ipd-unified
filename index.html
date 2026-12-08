@@ -3828,14 +3828,14 @@ async function sendQuoteToSM8() {
   if (typeof soConfirmJobDesc==='function' && jobNumber && !soConfirmJobDesc(jobNumber, jobDescription)) jobDescription='';   // keep ServiceM8's
   showToast('Sending to ServiceM8...');
   try {
-    const res=await fetch(PROXY+'/send-quote',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(sm8SendBody(totalInc,jobNumber,jobDescription,invoiceDescription,diaryNote,sbT))});
+    const res=await fetch(PROXY+'/send-quote',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(typeof smoBody==='function'?smoBody(sm8SendBody(totalInc,jobNumber,jobDescription,invoiceDescription,diaryNote,sbT)):sm8SendBody(totalInc,jobNumber,jobDescription,invoiceDescription,diaryNote,sbT))});
     const data=await res.json();
     if(res.ok&&data.success){
       showToast(data.practice ? '🎓 Practice only, nothing was sent' : '✅ Quote sent to ServiceM8!');
       if (!data.practice && typeof sgLearn === 'function') sgLearn('sent');
       if (!data.practice && jobNumber && jobDescription && typeof soSm8 !== 'undefined' && (data.texts || {}).jobDescription && data.texts.jobDescription.result === 'saved') soSm8[jobNumber] = jobDescription;
       if (typeof qdMark === 'function') qdMark('sentAt');
-      if (typeof vrAfterSend === 'function') vrAfterSend('sm8');
+      { const vp = typeof vrAfterSend === 'function' ? vrAfterSend('sm8') : null; if (!data.practice && typeof smoSent === 'function') smoSent('sm8', jobNumber, vp); }
       const banner=document.createElement('div');
       banner.style.cssText='padding:10px 14px;background:rgba(74,222,128,.1);font-size:12px;color:#16a34a;text-align:center;border-bottom:1px solid rgba(74,222,128,.2)';
       if (data.practice) { const b2 = document.createElement('button'); b2.type = 'button'; b2.setAttribute('data-trreal', ''); b2.textContent = 'Real job? Make it a real quote'; b2.style.cssText = 'display:block;margin:8px auto 0;padding:8px 12px;border-radius:8px;border:0;background:#111;color:#fff;font-weight:700;font-size:13px'; setTimeout(() => banner.appendChild(b2), 0); }
@@ -7260,6 +7260,7 @@ async function vrAfterSend(kind, linkId) {
     const job = qdJob, j = await authFetch('/quote-versions/' + job, { method: 'POST', body: JSON.stringify({ draft: vrDraftBody(), baseVersion: vrBaseGet(job) }) });
     await authFetch('/quote-versions/' + job + '/sent', { method: 'POST', body: JSON.stringify({ version: j.version, kind, linkId }) });
     vrBaseSet(job, j.version);
+    return j.version;
   } catch (e) {}
 }
 // what changed between two drafts (by line), in plain words
@@ -8444,7 +8445,7 @@ async function cqSend() {
     out.scrollIntoView({ behavior: 'smooth', block: 'center' });
     showToast('✅ Client quote link made');
     if (typeof qdMark === 'function') qdMark('linkAt');
-    if (typeof vrAfterSend === 'function') vrAfterSend('link', j.id);
+    { const vp = typeof vrAfterSend === 'function' ? vrAfterSend('link', j.id) : null; if (!j.practice && typeof smoSent === 'function') smoSent('link', job, vp); }
     if (document.getElementById('gq-bar')) out.insertAdjacentHTML('beforeend', '<div class="gq-sent"><b>Sent.</b> The client\'s link shows this version of the quote. Need a change? <button type="button" class="gq-big alt" data-gqresend>✏️ Edit and resend</button><div class="eq-small">' + (typeof qpOn === 'function' && qpOn() ? 'Edit and resend makes a NEW link and a new saved version. You choose to keep or discard this one, and its link will point the client to the new one.' : 'Edit and resend makes a NEW link and a new saved version. The old link keeps showing this version, so send the client the new link.') + '</div></div>');
   } catch (e) { out.innerHTML = '<div class="cq-result" style="background:rgba(220,38,38,.08);border-color:rgba(220,38,38,.3)">❌ ' + escHtml(e.message) + '</div>'; }
   btn.disabled = false; btn.textContent = '🔗 Send to client';
@@ -9342,6 +9343,65 @@ function dfWhyEl(b, why) {
   if (!why) { if (w) w.hidden = true; return; }
   if (!w) { w = document.createElement('div'); w.id = 'df-why'; w.className = 'df-why'; b.after(w); }
   w.hidden = false; if (w.textContent !== why) w.textContent = why;
+}
+// ── OPTIONAL SCOPES IN SERVICEM8 + THE PDF OF EVERY SEND (SM8_OPTIONS=on, logged in; Matt 8 Dec) ─────────────────────
+// ServiceM8 has no "optional" line. Sent before the client chooses: the included work goes as real priced lines (its total
+// = what the client pays if they tick nothing extra, discount included); each optional scope / "pick one" option goes as
+// a $0 heading line (quantity, price, cost 0) "OPTIONAL (not included in total): Name $X inc GST" or "PICK ONE (group A,
+// not included in total): ...", after the included lines, and the Billing text gets an "OPTIONAL ITEMS (not included in
+// the total)" section. When the client accepts, the automatic send (ACCEPT_AUTO) puts in exactly what they chose (the
+// stored send is unchanged). Every version sent (ServiceM8 or a client link) also goes into the job diary as a PDF,
+// marked SENT, awaiting acceptance, with a note (server: sm8-sent.js).
+function smoOn() { return !!(PILOT_UI && CURRENT_USER && typeof cqFeat !== 'undefined' && cqFeat && cqFeat.sm8Options); }
+function smoSplit() {
+  const P = typeof usCur === 'function' ? usCur() : null, r2 = v => Math.round(v * 100) / 100;
+  const opt = quote.filter(i => i.optional && i.id !== 'discount' && i.id !== 'uplift'); if (!opt.length) return null;
+  const req = quote.filter(i => !i.optional && i.id !== 'discount' && !(P && i.id === 'uplift')), groups = [];
+  for (const i of opt) {
+    const k = optKey(i); let g = groups.find(x => x.key === k);
+    if (!g) { const x = i.sec && typeof secOf === 'function' ? secOf(i) : null; g = { key: k, name: String(x ? x.name || 'Labour and materials' : i.name).trim(), pick: typeof scchPick === 'function' ? scchPick(i) : '', inc: 0 }; groups.push(g); }
+    g.inc += qpP(P, i) * i.qty;
+  }
+  groups.forEach(g => { g.inc = r2(g.inc); });
+  groups.sort((a, b) => (a.pick ? 1 : 0) - (b.pick ? 1 : 0) || String(a.pick).localeCompare(String(b.pick)));
+  const reqInc = req.reduce((t, i) => t + qpP(P, i) * i.qty, 0);
+  const disc = quoteDiscountPct > 0 ? (typeof scchPerLine === 'function' && scchPerLine() ? req.reduce((t, i) => t + qpP(P, i) * i.qty * scchF(i), 0) : reqInc * discountFraction()) : 0;
+  return { groups, reqInc: r2(reqInc), disc: r2(disc), totalInc: r2(reqInc - disc) };
+}
+const smoM = v => '$' + Number(v || 0).toLocaleString('en-AU', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+const smoLabel = g => (g.pick ? 'PICK ONE (group ' + g.pick + ', not included in total): ' : 'OPTIONAL (not included in total): ') + g.name + ' ' + smoM(g.inc) + ' inc GST';
+function smoText(sp) {
+  const plain = sp.groups.filter(g => !g.pick), picks = [...new Set(sp.groups.filter(g => g.pick).map(g => g.pick))];
+  let t = 'OPTIONAL ITEMS (not included in the total)\nThe quote total is for the included work only. The client chooses these online; ServiceM8 is then updated to exactly what they accept.';
+  if (plain.length) t += '\n' + plain.map(g => '- Optional: ' + g.name + ': ' + smoM(g.inc) + ' inc GST').join('\n');
+  for (const p of picks) t += '\nPick one (group ' + p + ', the client chooses one of these):\n' + sp.groups.filter(g => g.pick === p).map(g => '- ' + g.name + ': ' + smoM(g.inc) + ' inc GST').join('\n');
+  return t;
+}
+function smoBody(body) {
+  if (!smoOn() || !body || !Array.isArray(body.quoteItems)) return body; const sp = smoSplit(); if (!sp) return body;
+  const list = typeof usCur === 'function' && usCur() ? quote.filter(i => i.id !== 'uplift') : quote;
+  if (list.length !== body.quoteItems.length) return body;
+  const items = [];
+  list.forEach((i, k) => { const it = body.quoteItems[k]; if (i.id === 'discount') { if (sp.disc > 0) items.push({ ...it, qty: 1, price: -sp.disc }); return; } if (!i.optional) items.push(it); });
+  for (const g of sp.groups) items.push({ name: smoLabel(g).slice(0, 255), qty: 0, price: 0, cost: 0, code: '', type: 'labour', lineKind: 'materials', heading: true });
+  const txt = smoText(sp), out = { ...body, quoteItems: items, totalInc: sp.totalInc };
+  if (out.scopeBilling) out.scopeBilling += '\n\n' + txt; else out.invoiceDescription = (out.invoiceDescription ? out.invoiceDescription + '\n\n' : '') + txt;
+  return out;
+}
+// what the PDF of this version shows: the included rows as the client sees them, the options, the included total
+function smoPdf() {
+  const rows = typeof clientViewRows === 'function' ? clientViewRows() : [], sp = smoSplit(), P = typeof usCur === 'function' ? usCur() : null;
+  const isDisc = r => r.item && r.item.id === 'discount';
+  const included = rows.filter(r => !r.optional && !isDisc(r)).map(r => ({ name: r.name, desc: r.desc || '', qty: r.qty, priceInc: r.priceInc }));
+  if (sp) return { included, options: sp.groups.map(g => ({ name: g.name, priceInc: g.inc, pick: g.pick })), originalInc: sp.reqInc, discountInc: sp.disc, totalInc: sp.totalInc };
+  const total = quote.reduce((t, i) => t + qpP(P, i) * i.qty, 0), d = quote.filter(i => i.id === 'discount').reduce((t, i) => t - qpP(P, i) * i.qty, 0);
+  return { included, options: [], originalInc: Math.round((total + d) * 100) / 100, discountInc: Math.round(d * 100) / 100, totalInc: Math.round(total * 100) / 100 };
+}
+async function smoSent(kind, job, versionP) {
+  if (!smoOn() || !job || (typeof trPracticeOn === 'function' && trPracticeOn())) return;
+  const pdf = smoPdf(); let version = null; try { version = await versionP; } catch (e) {}
+  try { const r = await authFetch('/sm8-sent', { method: 'POST', body: JSON.stringify({ jobNumber: job, version, kind, pdf }) }); showToast('📎 Quote PDF' + (version ? ' v' + version : '') + ' added to the job diary'); return r; }
+  catch (e) { showToast('⚠ ' + e.message); }
 }
 // ── EACH SCOPE ITS OWN SMALL JOB (SCOPE_PRICE=on, logged in, scopes; Matt 8 Dec after job 7701) ──────────────────────
 // 1. The Price page shows a card per scope (name, Included / Optional / Pick one, price inc GST, GP and GP per labour hour)
