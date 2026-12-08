@@ -1285,6 +1285,8 @@ body.sm-on .top-logo-mark{width:26px;height:26px;font-size:14px}
 .oq-err{color:#991b1b;font-size:13px;margin:4px 0}.oq-note{font-size:13px;color:#57534e;margin:6px 0}
 .oq-btn{min-height:44px;padding:0 16px;margin:6px 6px 0 0;border-radius:10px;border:1px solid #d6d3d1;background:#fff;font:inherit;font-weight:700;color:#1f2937}
 .cq-result.oq-wait{background:#fffbeb;border-color:#f59e0b;color:#78350f;font-weight:700}
+body.sm-simple #gq-more-price,body.sm-simple #gq-more-send,body.sm-simple label:has(#gq-editlines),body.sm-simple label:has(#gq-showbd),body.sm-simple label.st-sel,body.sm-simple #slb-gpt,body.sm-simple #slb-gpx,body.sm-simple #st-each,body.sm-simple .scp-ed label:has([data-scpr]),body.sm-simple [data-scpmat],body.sm-simple [data-scpbm],body.sm-simple label.ds-l:has(#ds-tgt),body.sm-simple .sm-x{display:none!important}
+.sm-me{min-height:44px;display:flex;align-items:center;gap:8px}
 </style>
 </head>
 <body>
@@ -13069,6 +13071,60 @@ function oqAfterFeat() { oqFeatCache(); oqRender(); if (oqOn()) { oqSchedule(800
 if (typeof renderHome === 'function') { const oqRh = renderHome; renderHome = function () { const r = oqRh.apply(this, arguments); try { oqRender(); } catch (e) {} return r; }; }
 if (typeof qpLoad === 'function') { const oqQl = qpLoad; qpLoad = async function () { const r = await oqQl.apply(this, arguments); try { oqRender(); } catch (e) {} return r; }; }
 if (typeof cqRender === 'function') { const oqCr = cqRender; cqRender = function () { const r = oqCr.apply(this, arguments); try { oqRender(); } catch (e) {} return r; }; }
+// ── SIMPLE MODE (SIMPLE_MODE=on, logged in; Matt 8 Dec, item 8) ─────────────────────────────────────────────────────
+// Everyone is in Simple mode unless their Staff Kiosk profile has the tick "Advanced tools (More options)" (owners and
+// admins have it by default, staff do not). Simple mode only HIDES things, it never changes a quote: a quote made with
+// the advanced tools keeps every setting and sends exactly the same. Hidden in Simple mode:
+//   Price page More options (payment stages, GP details, Add uplift to reach target, GP base rates)
+//   Send page More options (optional lines, offer a discount tab, full breakdown, invoice wording, download, show everything)
+//   Scopes page: "Show quantity, Edit and Delete on each line" and "Show this scope's materials and labour to the client"
+//   the work type picker on each scope (the Job type still sets it), the Rate box in Hours and rate (hours stay),
+//   Edit this bundle (one job) and the materials editor, the ▾ GP details in the top row and Show each scope,
+//   Discount step: Offer the client a discount and Apply to (the technician discount on the whole job, with its cap, stays),
+//   Home: the Bundle builder tile.
+// People with the tick see everything as before, with More options closed until opened (remembered for each person on
+// this phone), and can pick "Simple mode for me" on the Job page under More options (kept with them on the server).
+function smOn() { return !!(PILOT_UI && CURRENT_USER && typeof cqFeat !== 'undefined' && cqFeat && cqFeat.simpleMode); }
+function smTick() {
+  const a = CURRENT_USER && CURRENT_USER.access;
+  if (a && Object.prototype.hasOwnProperty.call(a, 'advanced')) return !!a.advanced;
+  return !!(CURRENT_USER && (CURRENT_USER.canManageUsers || ['owner', 'admin'].includes(CURRENT_USER.role)));
+}
+function smSimple() { return smOn() && (!smTick() || !!(CURRENT_USER.accessSet && CURRENT_USER.accessSet._simple)); }
+const smKey = () => 'ipd_sm_more_' + ((CURRENT_USER && CURRENT_USER.id) || '');
+function smMoreGet() { try { return JSON.parse(localStorage.getItem(smKey()) || '[]'); } catch (e) { return []; } }
+document.addEventListener('toggle', e => {
+  const d = e.target; if (!smOn() || !d || !d.classList || !d.classList.contains('gq-more') || d.dataset.smBusy) return;
+  const s = new Set(smMoreGet()); if (d.open) s.add(d.id); else s.delete(d.id);
+  try { localStorage.setItem(smKey(), JSON.stringify([...s])); } catch (x) {}
+}, true);
+function smApply() {
+  const on = smOn(), simple = smSimple(), b = document.body; if (!b) return;
+  b.classList.toggle('sm-simple', simple);
+  if (!on) { const me = document.getElementById('sm-me'); if (me) me.remove(); return; }
+  // More options: closed until the person opens it; remembered for them
+  const open = new Set(smMoreGet());
+  document.querySelectorAll('details.gq-more').forEach(d => { if (d.dataset.smr) return; d.dataset.smr = '1'; if (open.has(d.id) && !d.open) { d.dataset.smBusy = '1'; d.open = true; setTimeout(() => { delete d.dataset.smBusy; }, 0); } });
+  // Discount step: the client offer card
+  document.querySelectorAll('#ds-step .ds-card').forEach(c => { const h = c.querySelector('.ds-h'); if (h && /Offer the client a discount/.test(h.textContent)) c.classList.add('sm-x'); });
+  // "Simple mode for me": only for people with the tick
+  const mb = document.querySelector('#gq-more-job .gq-more-b'); let me = document.getElementById('sm-me');
+  if (smTick() && mb) {
+    if (!me) { me = document.createElement('label'); me.id = 'sm-me'; me.className = 'qs-same sm-me'; me.innerHTML = '<input type="checkbox" id="sm-me-cb"> Simple mode for me (hides More options and the advanced tools on my phone and iPad)'; mb.appendChild(me); }
+    const cb = me.querySelector('input'), want = !!(CURRENT_USER.accessSet && CURRENT_USER.accessSet._simple); if (cb.checked !== want && !cb.dataset.busy) cb.checked = want;
+  } else if (me) me.remove();
+}
+document.addEventListener('change', async e => {
+  if (!e.target || e.target.id !== 'sm-me-cb') return;
+  const cb = e.target; cb.dataset.busy = '1';
+  try { const r = await authFetch('/auth/simple-mode', { method: 'POST', body: JSON.stringify({ simple: cb.checked }) }); if (r && r.user) CURRENT_USER.accessSet = r.user.accessSet || {}; showToast(cb.checked ? 'Simple mode is on for you' : 'Advanced tools are back on for you'); }
+  catch (x) { cb.checked = !cb.checked; showToast('⚠ ' + x.message); }
+  delete cb.dataset.busy; smApply(); if (typeof renderHome === 'function' && document.getElementById('screen-home') && document.getElementById('screen-home').classList.contains('active')) renderHome();
+});
+if (typeof hubTileOk === 'function') { const smTo = hubTileOk; hubTileOk = function (id) { if (id === 'bundlebuilder' && smSimple()) return false; return smTo.apply(this, arguments); }; }
+if (typeof dsRender === 'function') { const smDr = dsRender; dsRender = function () { const r = smDr.apply(this, arguments); smApply(); return r; }; }
+if (typeof gqShow === 'function') { const smGs = gqShow; gqShow = function () { const r = smGs.apply(this, arguments); smApply(); return r; }; }
+setInterval(smApply, 1200);
 </script>
 <div id="side-menu" aria-hidden="true"><div class="sm-back" onclick="smClose()"></div><nav class="sm-panel" aria-label="Menu"><div class="sm-hd"><span>Menu</span><button class="sm-close" onclick="smClose()" aria-label="Close menu">✕</button></div><div class="sm-list" id="sm-list"></div><div class="sm-ver" id="sm-ver"></div></nav></div>
 </body>
