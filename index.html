@@ -3428,15 +3428,16 @@ function runAiSuggest() {
 }
 
 // ── QUOTE ─────────────────────────────────────────────────────────────────────
+function bUid(i) { return String(i && i.id || '').split('~')[0]; }   // SCOPE_PRICE: "<uuid>~<scope>" = the same bundle in another scope
 function addBundle(uuid) {
   const b = bundles.find(x=>x.uuid===uuid); if(!b) return;
-  const ex = quote.find(i=>i.id===uuid);
-  if(ex) ex.qty++; else quote.push({id:uuid,type:'bundle',name:b.name,code:b.code,price:parseFloat(b.price)||0,qty:1});
+  const id = typeof spLineId === 'function' ? spLineId(uuid) : uuid, ex = quote.find(i=>i.id===id);
+  if(ex) ex.qty++; else quote.push({id,type:'bundle',name:b.name,code:b.code,price:parseFloat(b.price)||0,qty:1});
   updateQuoteUI(); renderQResults(); showToast('Added to quote');
 }
 function addReece(code) {
   const r = reeceCache[code]; if(!r) return;
-  const id='r_'+code; const ex=quote.find(i=>i.id===id);
+  const id=typeof spLineId==='function'?spLineId('r_'+code):'r_'+code; const ex=quote.find(i=>i.id===id);
   if(ex) ex.qty++; else quote.push({id,type:'reece',name:r.name,code:r.code,price:parseFloat(r.retail)||0,cost:parseFloat(r.cost)||0,markup:r.markup,qty:1});
   updateQuoteUI(); renderQResults(); showToast('Added to quote');
 }
@@ -3547,7 +3548,7 @@ function calcGP(opt) {
     const fullInc = lineInc, pf = perL ? scchF(i) : 0, addD = () => { if (pf > 0) { dI += pf * fullInc; dE += pf * (isGstFreeLine(i) ? fullInc : fullInc / 1.1); } };
     let lineCost;
     if (i.type === 'bundle') {
-      const bc = bundleCosts && bundleCosts[i.id];
+      const bc = bundleCosts && bundleCosts[bUid(i)];
       // A fully-costed bundle counts even at $0 (e.g. hire of our own equipment).
       if (!bc || bc.unresolved > 0 || !(bc.cost >= 0)) { hasBundle = true; bundlesNoCost++; continue; }
       lineCost = bmCost(i, bc) * i.qty;   // BUNDLE_EDIT: with this job's parts
@@ -3636,7 +3637,7 @@ function eqPanelHtml(g) {
   if (ga.hours > 0 && ga.sellEx > 0) out.push('<div class="eq-small">GP per labour hour: ' + money((ga.sellEx - ga.cost) / ga.hours) + ' an hour (' + (Math.round(ga.hours * 10) / 10) + ' h, everything included)</div>');
   // staff can unflag a set-aside item, or flag a product line; bundles are never chosen as a whole
   const rows = g.equip.map(e => ({ id: e.id, name: e.name + (e.from ? ' (from ' + e.from.slice(0, 40) + ')' : ''), on: true, cost: e.cost }));
-  const offB = []; for (const i of quote) if (i.type === 'bundle' && (i.eqOff || []).length) { const bc = bundleCosts && bundleCosts[i.id]; for (const c of i.eqOff) { const p = bc && (bc.eq || []).find(x => x.code === c); if (p) offB.push({ id: i.id + '|' + c, name: p.name + ' (from ' + i.name.slice(0, 40) + ')', on: false, cost: p.unit * p.qty * i.qty }); } }
+  const offB = []; for (const i of quote) if (i.type === 'bundle' && (i.eqOff || []).length) { const bc = bundleCosts && bundleCosts[bUid(i)]; for (const c of i.eqOff) { const p = bc && (bc.eq || []).find(x => x.code === c); if (p) offB.push({ id: i.id + '|' + c, name: p.name + ' (from ' + i.name.slice(0, 40) + ')', on: false, cost: p.unit * p.qty * i.qty }); } }
   const prods = quote.filter(i => i.id !== 'discount' && i.type !== 'labour' && i.type !== 'bundle' && !eqIsSet(i)).map(i => ({ id: String(i.id), name: i.name, on: false, cost: (parseFloat(i.cost) || 0) * i.qty }));
   const all = rows.concat(offB, prods);
   if (all.length) out.push('<details class="eq-list"><summary>Major equipment: ' + money(eqMin()) + ' or more each (cost ex GST), set aside by itself' + (eqSet && eqSet.canChange ? '' : ' · set by the owners') + '</summary>'
@@ -3773,7 +3774,7 @@ function exportQuote() {
   const a=document.createElement('a');a.href=url;a.download='IPD_Quote_'+new Date().toISOString().slice(0,10)+'.txt';a.click();URL.revokeObjectURL(url);
 }
 // the Send to ServiceM8 body (also kept with a client link when ACCEPT_AUTO is on)
-function sm8SendBody(totalInc,jobNumber,jobDescription,invoiceDescription,diaryNote,sbT){return {quoteItems:(typeof usCur==='function'&&usCur()?quote.filter(i=>i.id!=='uplift'):quote).map(i=>({name:i.name,qty:i.qty,price:typeof qp==='function'?Math.round(qp(i)*100)/100:i.price,...(typeof usShare==='function'&&usShare(i)?{basePrice:Number(i.price),upliftInc:Math.round(usShare(i)*100)/100}:{}),cost:quoteLineCost(i),code:i.code||'',type:i.type||'reece',uuid:i.type==='bundle'?i.id:'',...(i.type==='bundle'&&i.mod&&typeof bmOn==='function'&&bmOn()?{bundleMod:i.mod.parts.filter(p=>Number(p.qty)>0).map(p=>{const o=(i.mod.orig||[]).find(x=>x.uuid&&x.uuid===p.uuid);return {uuid:p.uuid||'',code:p.code||'',name:p.name,qty:Number(p.qty),sell:Number(p.sell)||0,cost:Number(p.cost)||0,...(typeof blabOn==='function'&&blabOn()&&o&&Math.abs((Number(o.sell)||0)-(Number(p.sell)||0))>0.004?{ownSell:Number(p.sell)||0}:{})};})}:{}),...(i.type==='labour'?{lineKind:lineKindOf(i)}:{})})),totalInc,jobNumber,...(jobDescription?{jobDescription}:{}),...(invoiceDescription?{invoiceDescription}:{}),...(diaryNote?{diaryNote}:{}),...(sbT&&sbT.scopeBilling?{scopeBilling:sbT.scopeBilling}:{})};}
+function sm8SendBody(totalInc,jobNumber,jobDescription,invoiceDescription,diaryNote,sbT){return {quoteItems:(typeof usCur==='function'&&usCur()?quote.filter(i=>i.id!=='uplift'):quote).map(i=>({name:i.name,qty:i.qty,price:typeof qp==='function'?Math.round(qp(i)*100)/100:i.price,...(typeof usShare==='function'&&usShare(i)?{basePrice:Number(i.price),upliftInc:Math.round(usShare(i)*100)/100}:{}),cost:quoteLineCost(i),code:i.code||'',type:i.type||'reece',uuid:i.type==='bundle'?bUid(i):'',...(i.type==='bundle'&&i.mod&&typeof bmOn==='function'&&bmOn()?{bundleMod:i.mod.parts.filter(p=>Number(p.qty)>0).map(p=>{const o=(i.mod.orig||[]).find(x=>x.uuid&&x.uuid===p.uuid);return {uuid:p.uuid||'',code:p.code||'',name:p.name,qty:Number(p.qty),sell:Number(p.sell)||0,cost:Number(p.cost)||0,...(typeof blabOn==='function'&&blabOn()&&o&&Math.abs((Number(o.sell)||0)-(Number(p.sell)||0))>0.004?{ownSell:Number(p.sell)||0}:{})};})}:{}),...(i.type==='labour'?{lineKind:lineKindOf(i)}:{})})),totalInc,jobNumber,...(jobDescription?{jobDescription}:{}),...(invoiceDescription?{invoiceDescription}:{}),...(diaryNote?{diaryNote}:{}),...(sbT&&sbT.scopeBilling?{scopeBilling:sbT.scopeBilling}:{})};}
 async function sendQuoteToSM8() {
   if(!quote.length){showToast('Nothing to send');return;}
   if (typeof qfSendOk === 'function' && !(await qfSendOk())) return;   // QUOTE_FRESH: the quote must match its job
@@ -4553,9 +4554,9 @@ function qLabourAdd(hours) {
   const k = qLabourKind, sct = typeof scoTarget === 'function' ? scoTarget() : null, id = 'qlab_' + k + (sct ? '__' + sct : ''), label = k === 'apprentice' ? 'Apprentice Labour' : 'Standard Labour';
   const ex = quote.find(i => i.id === id);
   const h = Math.round(((ex ? ex.hours : 0) + hours) * 100) / 100;
-  const price = h * qLabourRate(k) * (1 + labourSurcharge / 100) * (1 - labourDiscount / 100);
+  const price = ex && ex.rate >= 0 && typeof spOn === 'function' && spOn() ? h * ex.rate : h * qLabourRate(k) * (1 + labourSurcharge / 100) * (1 - labourDiscount / 100);
   const gpCost = h * (GP_SETTINGS.labourCostPerHour[k] || 0);
-  const line = { id, type: 'labour', name: label + ' (' + h + 'h)', code: '', price: parseFloat(price.toFixed(2)), qty: 1, gpCost: parseFloat(gpCost.toFixed(2)), hours: h };
+  const line = { id, type: 'labour', name: label + ' (' + h + 'h)', code: '', price: parseFloat(price.toFixed(2)), qty: 1, gpCost: parseFloat(gpCost.toFixed(2)), hours: h, ...(ex && ex.rate >= 0 && typeof spOn === 'function' && spOn() ? { rate: ex.rate } : {}) };
   if (ex) Object.assign(ex, line); else quote.push(line);
   updateQuoteUI(); renderQLabour(); showToast('+' + hours + 'h ' + (k === 'apprentice' ? 'apprentice' : 'tradesman'));
 }
@@ -4983,7 +4984,7 @@ const scoOpen = new Set();       // scope cards that are open
 function scoTarget() { return scoMode() && scoT && scoT !== 'new' ? scoT : null; }
 const scoMem = id => quote.filter(i => i.sec === id);
 const scoMoney = v => '$' + (Math.round(v * 100) / 100).toLocaleString('en-AU', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-function scoBundleOf(i) { return i && i.type === 'bundle' ? (bundles || []).find(b => b.uuid === i.id || (b.code && b.code === i.code)) || null : null; }
+function scoBundleOf(i) { return i && i.type === 'bundle' ? (bundles || []).find(b => b.uuid === bUid(i) || (b.code && b.code === i.code)) || null : null; }
 // a scope that is just one bundle, untouched: the client gets the bundle line exactly as before
 function scoPlainBundle(x) { if (!x || !x.fromBundle || x.edited) return false; const m = scoMem(x.id); return m.length === 1 && String(m[0].id) === String(x.fromBundle); }
 function scoNewId() { return 's' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5); }
@@ -5052,7 +5053,7 @@ function scoGp(mem) {
   for (const i of mem) {
     let inc = qpP(P, i) * i.qty, c;
     if (i.type === 'bundle') {
-      const bc = bundleCosts && bundleCosts[i.id]; if (!bc || bc.unresolved > 0 || !(bc.cost >= 0)) { unknown++; continue; }
+      const bc = bundleCosts && bundleCosts[bUid(i)]; if (!bc || bc.unresolved > 0 || !(bc.cost >= 0)) { unknown++; continue; }
       c = bmCost(i, bc) * i.qty;
       if (eq && Array.isArray(bmEq(i, bc))) for (const p of bmEq(i, bc)) { if (!(p.unit >= eqMin() - 1e-9) || (i.eqOff || []).includes(p.code)) continue; const pc = p.unit * p.qty * i.qty, pi = Math.min(inc, (p.retail > 0 ? p.retail : p.unit * 1.1) * p.qty * i.qty); inc -= pi; c -= pc; }
     } else if (i.type === 'labour') c = (parseFloat(i.gpCost) || 0) * i.qty;
@@ -7569,7 +7570,7 @@ document.addEventListener('input', e => {
 // ── REPORT A PROBLEM ─────────────────────────────────────────────────────────
 // Logged-in staff only. Their words plus what the app knows (screen, version, phone, recent errors and — if
 // ticked — the job number and quote lines). Saved on our server and emailed to Matt. Never to ServiceM8.
-const APP_VERSION = '2026-12-08e pilot';   // bump on every release: logged-in phones see the change and refresh (nvCheck)
+const APP_VERSION = '2026-12-08f pilot';   // bump on every release: logged-in phones see the change and refresh (nvCheck)
 const RP_ERRORS = [];
 window.addEventListener('error', e => { RP_ERRORS.push(new Date().toISOString().slice(11, 19) + ' ' + String(e.message || 'error').slice(0, 200) + (e.filename ? ' @' + String(e.filename).split('/').pop() + ':' + e.lineno : '')); if (RP_ERRORS.length > 20) RP_ERRORS.shift(); });
 window.addEventListener('unhandledrejection', e => { RP_ERRORS.push(new Date().toISOString().slice(11, 19) + ' ' + String((e.reason && e.reason.message) || e.reason || 'rejected').slice(0, 200)); if (RP_ERRORS.length > 20) RP_ERRORS.shift(); });
@@ -7967,7 +7968,7 @@ async function qdPriceCheck(d) {
         if (!r) { const j = await (await fetch(PROXY + '/reece-search?q=' + encodeURIComponent(it.code))).json(); r = (j.products || []).find(x => String(x.code) === String(it.code)); if (r) reeceCache[r.code] = r; }
         if (r && Math.abs((parseFloat(r.retail) || 0) - it.price) > 0.004) out.push({ id: it.id, name: it.name, was: it.price, now: parseFloat(r.retail) || 0, cost: parseFloat(r.cost) || 0 });
       } else if (it.type === 'bundle' && bundles.length) {
-        const b = bundles.find(x => x.uuid === it.id); const p = b ? parseFloat(b.price) : NaN;
+        const b = bundles.find(x => x.uuid === bUid(it)); const p = b ? parseFloat(b.price) : NaN;
         if (b && Number.isFinite(p) && Math.abs(p - it.price) > 0.004) out.push({ id: it.id, name: it.name, was: it.price, now: p });
       }
     } catch (e) { /* no signal: say nothing */ }
@@ -8170,7 +8171,7 @@ async function cqBody0() {
   const ladder = typeof ldForSend === 'function' ? ldForSend() : null;
   const summary = typeof ssForSend === 'function' ? ssForSend() : '';
   return { job, client, body: { jobNumber: job, invoiceDescription, images, ...(summary ? { summary } : {}), ...(ladder ? { ladder } : {}), ...(client ? { client } : {}), ...(stages ? { stages } : {}), ...(swOn() ? { swms: swSummary() } : {}), ...(bdOn() ? { view: bdFull() ? 'full' : 'summary' } : {}),
-      lines: clientViewRows().map(r => !r.item ? { name: r.name, ...(bpProducts(r.items).length ? { products: bpProducts(r.items) } : {}), ...(r.summary ? { summary: true } : {}), ...(r.desc ? { desc: r.desc } : {}), qty: 1, priceInc: r.priceInc, ...(cqFeat.options && r.optional ? { optional: true, defaultOn: !!r.defaultOn } : {}), ...(r.breakdown ? { breakdown: r.breakdown } : {}) } : (i => ({ name: (cqFeat.bundleLinks && i.type === 'bundle' && bundleCosts && bundleCosts[i.id] && bundleCosts[i.id].desc) || i.name, qty: Number(i.qty), priceInc: r.priceInc, ...(cqFeat.bundleOptions && i.id === 'discount' && quoteDiscountPct > 0 ? { discountPct: quoteDiscountPct } : {}), ...(cqFeat.options && i.optional ? { optional: true, defaultOn: !!i.defaultOn } : {}), ...(bpProducts([i]).length ? { products: bpProducts([i]) } : {}), ...(cqFeat.productLinks && (i.links || []).filter(k => !(k.auto && bpProducts([i]).length)).length ? { links: i.links.filter(k => !(k.auto && bpProducts([i]).length)).map(k => k.source === 'kc' ? { id: k.id } : { url: k.url, title: k.title, type: k.type }) } : {}) }))(r.item)) } };
+      lines: clientViewRows().map(r => !r.item ? { name: r.name, ...(bpProducts(r.items).length ? { products: bpProducts(r.items) } : {}), ...(r.summary ? { summary: true } : {}), ...(r.desc ? { desc: r.desc } : {}), qty: 1, priceInc: r.priceInc, ...(cqFeat.options && r.optional ? { optional: true, defaultOn: !!r.defaultOn } : {}), ...(r.breakdown ? { breakdown: r.breakdown } : {}) } : (i => ({ name: (cqFeat.bundleLinks && i.type === 'bundle' && bundleCosts && bundleCosts[bUid(i)] && bundleCosts[bUid(i)].desc) || i.name, qty: Number(i.qty), priceInc: r.priceInc, ...(cqFeat.bundleOptions && i.id === 'discount' && quoteDiscountPct > 0 ? { discountPct: quoteDiscountPct } : {}), ...(cqFeat.options && i.optional ? { optional: true, defaultOn: !!i.defaultOn } : {}), ...(bpProducts([i]).length ? { products: bpProducts([i]) } : {}), ...(cqFeat.productLinks && (i.links || []).filter(k => !(k.auto && bpProducts([i]).length)).length ? { links: i.links.filter(k => !(k.auto && bpProducts([i]).length)).map(k => k.source === 'kc' ? { id: k.id } : { url: k.url, title: k.title, type: k.type }) } : {}) }))(r.item)) } };
 }
 // ── EMAIL THE QUOTE (QUOTE_EMAIL, logged in) ────────────────────────────────────────────────────────────────
 // After the client's link is made: an email ready to go. To: the job's main contact from ServiceM8 (ticked), any other
@@ -8938,7 +8939,7 @@ function scAiOn() { return scOn() && !!cqFeat.scopeAi; }
 function ipOn() { return !!(PILOT_UI && CURRENT_USER && typeof cqFeat !== 'undefined' && cqFeat && cqFeat.invoicePast); }
 function scItems() {   // what is on the quote: bundles (with their own description) and products; labour is not work to describe
   return quote.filter(i => i.id !== 'discount' && (i.type === 'bundle' || i.type === 'reece')).map(i => {
-    const b = i.type === 'bundle' ? bundles.find(x => x.uuid === i.id || (x.code && x.code === i.code)) : null;
+    const b = i.type === 'bundle' ? bundles.find(x => x.uuid === bUid(i) || (x.code && x.code === i.code)) : null;
     return { qty: Number(i.qty) || 1, name: String(i.name || '').replace(/\s+/g, ' ').trim(), desc: b && b.notes ? String(b.notes).replace(/\s+/g, ' ').trim() : '', bundle: i.type === 'bundle', bundleUuid: i.type === 'bundle' ? String(i.id) : '' };
   });
 }
@@ -8987,6 +8988,123 @@ function scAiClear() {
   const h = document.getElementById('q-scope-use'), u = scUse(); u.delete('quote'); h.value = ['quote', 'invoice', 'job'].filter(k => u.has(k)).join(','); h.dispatchEvent(new Event('input', { bubbles: true }));
   document.getElementById('sc-aimsg').textContent = ''; scSync();
 }
+// ── EACH SCOPE ITS OWN SMALL JOB (SCOPE_PRICE=on, logged in, scopes; Matt 8 Dec after job 7701) ──────────────────────
+// 1. The Price page shows a card per scope (name, Included / Optional / Pick one, price inc GST, GP and GP per labour hour)
+//    with the overall total and GP under them; a card opens to its lines, changed right there (Qty, hours and rate,
+//    Edit this bundle, Delete, ＋ Labour / Materials / Bundle).
+// 2. On the Scopes page every line always shows its Qty stepper, Edit and Delete; a bundle row says "Edit this bundle".
+// 3. The same bundle (or product) added to another scope is its OWN line in that scope (its own Qty, changes and price),
+//    never merged into the line in the first scope (job 7701: the 2nd downpipe went onto scope 1 as qty 2).
+// Off = as before.
+function spOn() { return !!(PILOT_UI && CURRENT_USER && typeof cqFeat !== 'undefined' && cqFeat && cqFeat.scopePrice && typeof scoMode === 'function' && scoMode()); }
+const spNew = new Map();   // bundle-as-its-own-scope sheet: the line made for each bundle while that sheet is open
+function spLineId(base) {
+  if (!spOn() || typeof scoT === 'undefined' || !scoT) return base;
+  if (scoT === 'new') { const k = spNew.get(base); if (k && quote.some(i => i.id === k)) return k; const id = quote.some(i => i.id === base) ? base + '~n' + Date.now().toString(36) : base; spNew.set(base, id); return id; }
+  const same = quote.find(i => bUid(i) === base && (i.sec === scoT || (!i.sec && i.id === base))); if (same) return same.id;
+  return quote.some(i => i.id === base) ? base + '~' + scoT : base;
+}
+if (typeof scoSheet === 'function') { const spSh = scoSheet; scoSheet = function () { spNew.clear(); return spSh.apply(this, arguments); }; }
+const spOpen = new Set();
+let spEdit = null;   // the labour line being changed on the Price page
+function spGp(x, mem) {   // GP %, GP $ and GP per labour hour of one scope (staff only)
+  const r = typeof scchScopeGp === 'function' ? scchScopeGp(x, mem) : null; if (r) return r;
+  const g = scoGp(mem); if (!g) return null;
+  let sellEx = 0, hrs = 0; const P = typeof usCur === 'function' ? usCur() : null;
+  for (const i of mem) { const inc = qpP(P, i) * i.qty; sellEx += isGstFreeLine(i) ? inc : inc / 1.1; if (i.type === 'labour' && i.hours) hrs += Number(i.hours) * (Number(i.qty) || 1); if (i.type === 'bundle' && typeof scchBundleHours === 'function') hrs += scchBundleHours(i) * (Number(i.qty) || 1); }
+  const gd = sellEx * g.gp, fl = quoteJobType && GP_SETTINGS.targets[quoteJobType];
+  return { txt: 'GP ' + Math.round(g.gp * 100) + '% · ' + scoMoney(gd) + (hrs > 0 ? ' · ' + scoMoney(gd / hrs) + '/h' : ''), low: !!(fl && g.gp < fl - 1e-9) };
+}
+function spRow(i) {
+  const P = typeof usCur === 'function' ? usCur() : null, each = qpP(P, i), lab = i.type === 'labour' && /^qlab_/.test(String(i.id)), mats = i.kind === 'materials';
+  const kind = i.type === 'bundle' ? 'Bundle' : lab ? 'Labour' : mats ? 'Materials' : i.type === 'labour' ? 'Labour' : 'Product';
+  const id = escHtml(String(i.id));
+  if (spEdit === i.id && lab) {
+    const h = Number(i.hours) || 0, rate = h > 0 ? Math.round(Number(i.price) / h * 100) / 100 : 0;
+    return '<div class="sp-line edit" data-spline="' + id + '"><div class="sp-ln">' + escHtml(i.name) + '</div><div class="sp-ed"><label>Hours<input type="number" inputmode="decimal" min="0" step="0.25" data-sph value="' + h + '"></label><label>Rate $/h inc GST<input type="number" inputmode="decimal" min="0" step="1" data-spr value="' + rate + '"></label></div>'
+      + '<div class="sp-btns"><button type="button" class="sp-b go" data-spsave="' + id + '">Save</button><button type="button" class="sp-b" data-spcancel>Cancel</button></div></div>';
+  }
+  return '<div class="sp-line" data-spline="' + id + '"><div class="sp-ln">' + escHtml(i.name) + ' <span class="sp-k">' + kind + '</span>' + (i.mod ? ' <span class="sp-k mod">changed for this job</span>' : '') + (i.optional && i.ownLine ? ' <span class="sp-k">optional</span>' : '') + '</div>'
+    + '<div class="sp-lr">' + (lab ? '<span class="sp-q"><span class="sp-ql">' + (Number(i.hours) || 0) + ' h at ' + scoMoney(Number(i.hours) > 0 ? Number(i.price) / Number(i.hours) : 0) + '/h</span></span>' : '<span class="sp-q"><span class="sp-ql">Qty</span><button type="button" class="sp-qb" data-spqty="' + id + '" data-d="-1" aria-label="One less">−</button><b>' + i.qty + '</b><button type="button" class="sp-qb" data-spqty="' + id + '" data-d="1" aria-label="One more">＋</button></span>')
+    + '<span class="sp-each">' + scoMoney(each) + ' ea</span><b class="sp-tot">' + scoMoney(each * i.qty) + '</b></div>'
+    + '<div class="sp-btns">' + (i.type === 'bundle' && typeof bmOn === 'function' && bmOn() ? '<button type="button" class="sp-b bm" data-spbm="' + id + '">✏️ Edit this bundle</button>' : '')
+    + (lab ? '<button type="button" class="sp-b" data-sphours="' + id + '">✏️ Hours and rate</button>' : mats && i.mat ? '<button type="button" class="sp-b" data-spmat="' + id + '">✏️ Edit materials</button>' : '')
+    + '<button type="button" class="sp-b del" data-spdel="' + id + '">🗑 Delete</button></div></div>';
+}
+function spRender() {
+  const b8 = document.querySelector('#qs-8 .qs-body'); let box = document.getElementById('sp-cards');
+  const on = spOn() && !!document.getElementById('gq-bar') && secGet().length > 0;
+  if (!on) { if (box) box.hidden = true; return; }
+  if (!b8) return;
+  if (!box) { box = document.createElement('div'); box.id = 'sp-cards'; box.className = 'sp-cards'; b8.insertBefore(box, b8.firstChild); }
+  box.hidden = false;
+  const S = secGet(), P = typeof usCur === 'function' ? usCur() : null, gpOk = typeof acc === 'function' ? acc('gp') : true;
+  const cards = S.map((x, k) => {
+    const mem = scoMem(x.id), tot = mem.reduce((a, i) => a + qpP(P, i) * i.qty, 0), g = gpOk ? spGp(x, mem) : null;
+    const tag = x.pick && mem[0] && mem[0].optional ? 'Pick one · group ' + x.pick : mem[0] && mem[0].optional ? 'Optional' : 'Included';
+    return '<details class="sp-card' + (g && g.low ? ' low' : '') + '" data-spsco="' + escHtml(x.id) + '"' + (spOpen.has(x.id) ? ' open' : '') + '><summary><span class="sp-n">' + (k + 1) + '. ' + escHtml(String(x.name || '').trim() || '(no name yet)') + '</span>'
+      + '<span class="sp-tag ' + (tag === 'Included' ? 'inc' : 'opt') + '">' + escHtml(tag) + '</span><span class="sp-pr">' + scoMoney(tot) + ' <small>inc GST</small></span>'
+      + (g && g.txt ? '<span class="sp-gp ' + (g.low ? 'low' : 'ok') + '">' + escHtml(g.txt) + (g.low ? ' ⚠ below the base rate' : '') + '</span>' : '') + '<span class="sp-open">' + mem.length + ' line' + (mem.length === 1 ? '' : 's') + ' · tap to see and change</span></summary>'
+      + '<div class="sp-body">' + (mem.length ? mem.map(spRow).join('') : '<div class="rp-small">Nothing in this scope yet.</div>')
+      + '<div class="sp-adds"><button type="button" class="sp-b" data-spadd="labour">＋ Labour</button><button type="button" class="sp-b" data-spadd="mats">＋ Materials</button><button type="button" class="sp-b" data-spadd="bundles">＋ Bundle</button></div>'
+      + '<button type="button" class="sp-b ghost" data-spwords>Name and wording: open this scope ›</button></div></details>';
+  }).join('');
+  const all = typeof calcGP === 'function' ? calcGP() : null, total = quote.reduce((t, i) => t + qp(i) * i.qty, 0);
+  const gAll = gpOk && all && all.sellEx > 0 ? 'GP ' + Math.round((all.sellEx - all.cost) / all.sellEx * 100) + '% · ' + scoMoney(all.sellEx - all.cost) + (all.hours > 0 ? ' · ' + scoMoney((all.sellEx - all.cost) / all.hours) + '/h' : '') : '';
+  box.innerHTML = '<div class="sp-h">Each scope on its own</div>' + cards
+    + '<div class="sp-all"><div><span>Overall total</span><b>' + scoMoney(total) + ' inc GST</b></div>' + (gAll ? '<div><span>Overall</span><b>' + escHtml(gAll) + '</b></div>' : '') + '<div class="rp-small">Optional and pick-one scopes: the total above counts what the client has ticked to start with.</div></div>';
+}
+document.addEventListener('toggle', e => { const d = e.target; if (d && d.classList && d.classList.contains('sp-card')) { if (d.open) spOpen.add(d.dataset.spsco); else spOpen.delete(d.dataset.spsco); } }, true);
+document.addEventListener('click', e => {
+  const t = e.target.closest && e.target.closest('#sp-cards button'); if (!t) return;
+  const card = t.closest('.sp-card'), sid = card ? card.dataset.spsco : null, d = t.dataset;
+  const it = id => quote.find(i => String(i.id) === String(id));
+  if (d.spqty) { const i = it(d.spqty); if (!i) return; if (i.qty + Number(d.d) <= 0 && !confirm('Take "' + i.name + '" off this scope?')) return; chQty(i.id, Number(d.d)); return; }
+  if (d.spdel) { const i = it(d.spdel); if (i && confirm('Delete "' + i.name + '" from this scope?')) chQty(i.id, -i.qty); return; }
+  if (d.spbm) { if (typeof bmOpen === 'function') bmOpen(d.spbm); return; }
+  if (d.sphours) { spEdit = d.sphours; spRender(); const h = document.querySelector('#sp-cards [data-sph]'); if (h) h.focus(); return; }
+  if (t.hasAttribute('data-spcancel')) { spEdit = null; spRender(); return; }
+  if (d.spsave) {
+    const i = it(d.spsave), row = t.closest('.sp-line'); spEdit = null; if (!i || !row) return spRender();
+    const h = Math.round(parseFloat(row.querySelector('[data-sph]').value) * 100) / 100, r = Math.round(parseFloat(row.querySelector('[data-spr]').value) * 100) / 100;
+    if (!(h > 0)) { if (confirm('No hours: take "' + i.name + '" off this scope?')) chQty(i.id, -i.qty); else spRender(); return; }
+    if (!(r >= 0)) return spRender();
+    const k = (/^qlab_([a-z]+)/.exec(String(i.id)) || [])[1] || 'standard', cph = (GP_SETTINGS.labourCostPerHour || {})[k] || 0;
+    i.hours = h; i.rate = r; i.price = Math.round(h * r * 100) / 100; i.gpCost = Math.round(h * cph * 100) / 100; i.name = (k === 'apprentice' ? 'Apprentice Labour' : 'Standard Labour') + ' (' + h + 'h)';
+    updateQuoteUI(); showToast('Labour changed: ' + h + 'h at $' + r + '/h'); return;
+  }
+  if (d.spmat) { const i = it(d.spmat); if (i && sid) { scoSheet('mats', sid); setTimeout(() => matLoad(i), 0); } return; }
+  if (d.spadd && sid) { scoSheet(d.spadd, sid); return; }
+  if (t.hasAttribute('data-spwords') && sid) { gqGo('scopes', sid); return; }
+}, true);
+// the Scopes page: Qty, Edit and Delete always showing on every line (no "More options" tick needed)
+function spLines() {
+  const scr = document.getElementById('screen-quote'); if (!scr) return;
+  const on = spOn() && !!document.getElementById('gq-bar'), cb = document.getElementById('gq-editlines');
+  scr.classList.toggle('sp-on', on);
+  if (on) scr.classList.add('gq-lines'); else if (!(cb && cb.checked)) scr.classList.remove('gq-lines');
+  if (cb) cb.closest('label').hidden = on;
+}
+if (typeof renderQuote === 'function') { const spRQ = renderQuote; renderQuote = function () { const r = spRQ.apply(this, arguments); try { spLines(); spRender(); } catch (e) {} return r; }; }
+if (typeof gqRefresh === 'function') { const spGR = gqRefresh; gqRefresh = function () { const r = spGR.apply(this, arguments); try { spLines(); spRender(); } catch (e) {} return r; }; }
+(function spCss() {
+  const st = document.createElement('style');
+  st.textContent = '.sp-cards[hidden]{display:none}.sp-cards{margin:0 0 14px}.sp-h{font-size:17px;font-weight:800;margin:0 0 8px}'
+    + '.sp-card{border:2px solid var(--border2,#e5e7eb);border-radius:14px;background:var(--surface,#fff);margin:0 0 10px;color:var(--text,#111)}.sp-card.low{border-color:#fca5a5}.sp-card[open]{border-color:#f97316}'
+    + '.sp-card>summary{list-style:none;cursor:pointer;padding:12px;display:flex;flex-wrap:wrap;gap:4px 10px;align-items:baseline}.sp-card>summary::-webkit-details-marker{display:none}'
+    + '.sp-n{flex:1 1 100%;font-size:17px;font-weight:800}.sp-tag{font-size:12px;font-weight:800;padding:2px 8px;border-radius:999px}.sp-tag.inc{background:#dcfce7;color:#166534}.sp-tag.opt{background:#fef3c7;color:#92400e}'
+    + '.sp-pr{font-size:18px;font-weight:800;margin-left:auto}.sp-pr small{font-size:12px;font-weight:600;color:var(--text-mid,#6b7280)}.sp-gp{flex:1 1 100%;font-size:14px;font-weight:700}.sp-gp.ok{color:#15803d}.sp-gp.low{color:#b91c1c}.sp-open{flex:1 1 100%;font-size:13px;color:#c2410c;font-weight:700}'
+    + '.sp-body{padding:0 12px 12px}.sp-line{border-top:1px solid var(--border2,#e5e7eb);padding:10px 0}.sp-ln{font-weight:700;font-size:15px;line-height:1.3}.sp-k{font-size:11px;font-weight:800;padding:1px 6px;border-radius:6px;background:var(--surface2,#f3f4f6);color:var(--text-mid,#4b5563)}.sp-k.mod{background:#fef3c7;color:#92400e}'
+    + '.sp-lr{display:flex;align-items:center;gap:10px;margin-top:6px;flex-wrap:wrap}.sp-q{display:inline-flex;align-items:center;gap:6px}.sp-ql{font-size:13px;font-weight:800;color:var(--text-mid,#4b5563)}.sp-q b{min-width:28px;text-align:center;font-size:17px}'
+    + '.sp-qb{width:44px;height:44px;border-radius:10px;border:1.5px solid var(--border2,#d1d5db);background:var(--surface2,#f3f4f6);color:var(--text,#111);font:800 20px var(--font,inherit)}.sp-each{font-size:13px;color:var(--text-mid,#6b7280)}.sp-tot{margin-left:auto;font-size:16px}'
+    + '.sp-btns,.sp-adds{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}.sp-b{min-height:44px;padding:4px 12px;border-radius:10px;border:1.5px solid var(--border2,#d1d5db);background:var(--surface2,#f3f4f6);color:var(--text,#111);font:700 14px var(--font,inherit)}'
+    + '.sp-b.bm{border-color:#f59e0b;background:#fffbeb;color:#92400e}.sp-b.del{color:#b91c1c}.sp-b.go{background:#16a34a;border-color:#16a34a;color:#fff}.sp-b.ghost{background:none;border-style:dashed;width:100%;margin-top:8px}'
+    + '.sp-ed{display:flex;gap:10px;margin-top:6px}.sp-ed label{flex:1;font-size:13px;font-weight:700;display:flex;flex-direction:column;gap:4px}.sp-ed input{font-size:17px;min-height:44px;padding:4px 8px;border-radius:8px;border:1.5px solid var(--border2,#d1d5db)}'
+    + '.sp-all{border:2px solid #111827;border-radius:14px;padding:10px 12px;background:var(--surface,#fff);color:var(--text,#111)}.sp-all>div:not(.rp-small){display:flex;justify-content:space-between;gap:10px;font-size:16px;padding:3px 0}.sp-all b{text-align:right}'
+    + '.sp-on .sco-lines .qty-ctrl::before{content:"Qty";font:800 13px var(--font,inherit);color:var(--text-mid,#4b5563);margin-right:6px;align-self:center}.sp-on .sco-lines .qty-ctrl{display:inline-flex!important;align-items:center}.sp-on .sco-lines .qty-btn{min-width:44px;min-height:44px;font-size:20px}'
+    + '.sp-on .sco-lines .bm-btn{border:1.5px solid #f59e0b!important;background:#fffbeb!important;color:#92400e!important;font-weight:800!important;min-height:44px}';
+  document.head.appendChild(st);
+})();
 // ── AI VERSIONS (AI_UNDO=on, logged in; Matt 8 Dec): "Write with AI" never loses the person's own words. If the box
 // already has text, the AI version is shown UNDER the box with "Use this" / "Go back to my original" / "Try again", and
 // nothing in the box changes until "Use this". An empty box takes the AI text at once (as before, e.g. the Scope Summary
@@ -9292,7 +9410,7 @@ function bpProducts(items) {
   for (const i of items || []) {
     if (!i || i.type !== 'bundle' || i.id === 'discount') continue;
     const mod = i.mod && typeof bmOn === 'function' && bmOn() ? i.mod.parts : null, have = mod ? new Set(mod.filter(p => Number(p.qty) > 0).map(p => bmKey(p.code))) : null;
-    for (const p of ((bundleCosts[i.id] || {}).show || [])) {
+    for (const p of ((bundleCosts[bUid(i)] || {}).show || [])) {
       const r = p; if (have && !have.has(bmKey(p.code))) continue; if (seen.has(r.code || r.name)) continue;
       seen.add(r.code || r.name); out.push({ code: r.code || '', name: r.name });
       if (out.length >= 12) return out;
@@ -9333,7 +9451,7 @@ function bmDecorate(list) {
     const it = quote.find(i => String(i.id) === row.dataset.id); if (!it || it.type !== 'bundle') return;
     const front = row.querySelector('.quote-item'); if (!front || front.querySelector('.bm-btn')) return;
     if (it.mod) { const t = document.createElement('div'); t.className = 'bm-tag'; t.textContent = '✏️ Modified for this job'; front.insertBefore(t, front.firstChild.nextSibling); }
-    const b = document.createElement('button'); b.type = 'button'; b.className = 'pl-btn bm-btn' + (it.mod ? ' has' : ''); b.textContent = '✏️ Change parts for this job';
+    const b = document.createElement('button'); b.type = 'button'; b.className = 'pl-btn bm-btn' + (it.mod ? ' has' : ''); b.textContent = typeof spOn === 'function' && spOn() ? '✏️ Edit this bundle' : '✏️ Change parts for this job';
     b.addEventListener('click', e => { e.stopPropagation(); bmOpen(it.id); }); front.appendChild(b);
   });
 }
@@ -9353,7 +9471,7 @@ async function bmOpen(id) {
   bmSt = { it, swap: -1 };
   if (!it.mod) {
     try {
-      const j = await (await fetch(PROXY + '/bundle-costs?bundle=' + encodeURIComponent(it.id))).json();
+      const j = await (await fetch(PROXY + '/bundle-costs?bundle=' + encodeURIComponent(bUid(it)))).json();
       const orig = (j.parts || []).filter(l => l.source !== 'perBundle').map(l => ({ uuid: l.uuid || '', code: l.code || '', name: l.name, qty: Number(l.qty) || 0, cost: bmR2(l.unit), sell: bmR2(l.sell), ...(l.source === 'rule' && BM_LAB.test(String(l.name || '') + ' ' + String(l.code || '')) ? { lab: true } : { lab: false }) }));
       if (!orig.length) throw new Error('no parts');
       bmSt.orig = orig; bmSt.base = Number(it.price) || 0;
@@ -9421,7 +9539,7 @@ function blSync() {
   let changed = false;
   for (const i of quote) {
     if (i.type !== 'bundle' || i.blDone) continue;
-    const bc = bundleCosts[i.id]; if (!bc) continue;
+    const bc = bundleCosts[bUid(i)]; if (!bc) continue;
     i.blDone = true; changed = true;
     for (const p of (bc.show || [])) {
       const url = spUrl(p.code); i.links = i.links || [];
@@ -9491,7 +9609,7 @@ function scchCalc(Q, keep) { if (typeof usCur === 'function') usCur(); const sav
 function scchBundleHours(i) {
   if (!scchOn() || !i || i.type !== 'bundle') return 0;
   if (i.mod && typeof bmOn === 'function' && bmOn()) return i.mod.parts.reduce((t, p) => t + (bmIsLab(p) ? Number(p.qty) || 0 : 0), 0);
-  const bc = bundleCosts && bundleCosts[i.id]; return bc && bc.hours > 0 ? bc.hours : 0;
+  const bc = bundleCosts && bundleCosts[bUid(i)]; return bc && bc.hours > 0 ? bc.hours : 0;
 }
 // per part: the GP inputs before any discount, its room to discount (to its base rate), its price, its hours
 function scchData() {
