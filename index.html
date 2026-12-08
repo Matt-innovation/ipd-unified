@@ -12601,6 +12601,148 @@ document.addEventListener('click', e => {
   if (e.target.closest('[data-tjref]')) return tjLoad(true);
 });
 if (typeof renderHome === 'function') { const tjRh = renderHome; renderHome = function () { const r = tjRh.apply(this, arguments); try { tjLoad(false); } catch (e) {} return r; }; }
+// ── COPY A PAST QUOTE / START FROM A TEMPLATE (QUOTE_COPY=on, logged in; Matt 8 Dec, item 4) ──────────────────────────
+// Two big buttons on the Job step. Copies the scopes (names, descriptions, Included / Optional / Pick one), bundles, lines,
+// quantities and uplift of a past quote or a template. NEVER copies the client, job number, address, contact, photos,
+// notes, safety answers or any discount. Every line is priced again at TODAY'S prices (Reece list, ServiceM8 products,
+// owner Stock items, bundles, labour rates); items no longer available are listed, not copied. If the quote on screen has
+// lines, it asks first (with "save as a draft first", like Clear). Templates: owners and admins save / rename / switch off.
+function qcOn() { return !!(PILOT_UI && CURRENT_USER && typeof cqFeat !== 'undefined' && cqFeat && cqFeat.quoteCopy); }
+const QC_TEXTS = ['ipd_sections', 'ipd_scope', 'ipd_scope_use', 'ipd_summary', 'ipd_full_bd', 'ipd_inv_mode'];
+let qcNote = '';
+function qcBox() {
+  const host = document.querySelector('#qs-1 .qs-body') || document.getElementById('qs-1');
+  let b = document.getElementById('qc-box');
+  if (!qcOn() || !host) { if (b) b.hidden = true; return; }
+  if (!b || b.parentNode !== host) { if (b) b.remove(); b = document.createElement('div'); b.id = 'qc-box'; b.className = 'qc-box'; host.prepend(b); }
+  b.hidden = typeof gqPage !== 'undefined' && gqPage !== 'job';
+  const html = '<div class="qc-row"><button type="button" class="qc-btn" data-qcgo="copy">📋 Copy a past quote</button><button type="button" class="qc-btn" data-qcgo="tpl">🧩 Start from a template</button></div>'
+    + (qcNote ? '<div class="qc-note" id="qc-note">' + qcNote + '</div>' : '');
+  if (b.innerHTML !== html) b.innerHTML = html;
+}
+if (typeof gqShow === 'function') { const _qcShow = gqShow; gqShow = function () { const r = _qcShow.apply(this, arguments); qcBox(); return r; }; }
+function qcSheet(title, inner) {
+  const old = document.getElementById('qc-back'); if (old) old.remove();
+  const back = document.createElement('div'); back.className = 'rp-back'; back.id = 'qc-back';
+  back.innerHTML = '<div class="rp-card" role="dialog" aria-modal="true"><h3>' + title + '</h3>' + inner + '<div class="rp-row"><button type="button" class="qc-close" id="qc-close">Close</button></div></div>';
+  document.body.appendChild(back);
+  back.addEventListener('click', e => { if (e.target === back) back.remove(); });
+  document.getElementById('qc-close').onclick = () => back.remove();
+  return back;
+}
+const qcMoney = v => (v < 0 ? '-' : '') + '$' + Math.abs(Math.round(v * 100) / 100).toLocaleString('en-AU', { minimumFractionDigits: 0, maximumFractionDigits: 2 });
+async function qcCopySheet() {
+  const back = qcSheet('📋 Copy a past quote', '<div class="rp-small">Copies the scopes, bundles and lines at today&#39;s prices. Never the client, job, address or discount.</div><input class="k-input" id="qc-q" type="search" placeholder="Client, address, job number or scope words" autocomplete="off"><div id="qc-list" class="qc-list"><div class="rp-small">Loading…</div></div>');
+  let t = null; const q = document.getElementById('qc-q');
+  q.addEventListener('input', () => { clearTimeout(t); t = setTimeout(() => qcList(q.value), 250); });
+  back.querySelector('#qc-list').onclick = e => { const o = e.target.closest('[data-qcjob]'); if (o) qcFromJob(o.dataset.qcjob, o.dataset.qclink || ''); };
+  qcList('');
+}
+async function qcList(text) {
+  const el = document.getElementById('qc-list'); if (!el) return;
+  let groups = [];
+  try { groups = (await authFetch('/quotes?' + new URLSearchParams({ q: text || '', sort: 'new', limit: '40' }))).groups || []; } catch (e) { el.innerHTML = '<div class="rp-small">' + escHtml(e.message) + '</div>'; return; }
+  el.innerHTML = groups.length ? groups.map(g => { const c = g.current;
+    return '<button type="button" class="qc-item" data-qcjob="' + escHtml(g.jobNumber) + '" data-qclink="' + escHtml(c.kind === 'link' ? c.id : '') + '"><b>Job ' + escHtml(g.jobNumber) + '</b>' + (g.client ? ' · ' + escHtml(g.client) : '')
+      + '<div class="qf-sub">' + escHtml(g.address || '') + '</div><div class="qf-sub">' + escHtml(c.status || '') + ' · $' + escHtml(Number(c.totalInc || 0).toFixed(2)) + (c.byName ? ' · ' + escHtml(c.byName) : '') + '</div></button>'; }).join('')
+    : '<div class="rp-small">' + (String(text || '').trim() ? 'No quotes match.' : 'No past quotes yet.') + '</div>';
+}
+async function qcFromJob(job, link) {
+  let full = null;
+  try { const vs = (await authFetch('/quote-versions/' + job)).versions || []; const pick = (link && vs.find(v => v.linkId === link)) || vs[0]; if (pick) full = await authFetch('/quote-versions/' + job + '/' + pick.version); } catch (e) { showToast('⚠ ' + e.message); return; }
+  if (!full || !full.draft) { showToast('That quote has no saved version to copy.'); return; }
+  qcAsk(full.draft, 'job ' + job);
+}
+async function qcTplSheet() {
+  let r; try { r = await authFetch('/quote-copy/templates?all=1'); } catch (e) { showToast('⚠ ' + e.message); return; }
+  const T = r.templates || [], can = !!r.canEdit, has = quote.some(i => i.id !== 'discount');
+  const back = qcSheet('🧩 Start from a template', (T.length ? '' : '<div class="rp-small">No templates yet.' + (can ? ' Build a quote, then tap Save this quote as a template.' : ' An owner can save one.') + '</div>')
+    + '<div class="qc-list">' + T.map(t => '<div class="qc-trow' + (t.active ? '' : ' off') + '"><button type="button" class="qc-item" data-qctpl="' + escHtml(t.id) + '"' + (t.active ? '' : ' disabled') + '><b>' + escHtml(t.name) + '</b><div class="qf-sub">' + t.lines + ' line' + (t.lines === 1 ? '' : 's') + (t.jobType ? ' · ' + escHtml(t.jobType) : '') + (t.active ? '' : ' · switched off') + '</div></button>'
+      + (can ? '<div class="qc-tact"><button type="button" class="qc-small" data-qcren="' + escHtml(t.id) + '">Rename</button><button type="button" class="qc-small" data-qcact="' + escHtml(t.id) + '" data-on="' + (t.active ? '0' : '1') + '">' + (t.active ? 'Switch off' : 'Switch on') + '</button></div>' : '') + '</div>').join('') + '</div>'
+    + (can && has ? '<button type="button" class="qc-btn qc-save" id="qc-save">💾 Save this quote as a template</button>' : ''));
+  back.querySelector('.rp-card').addEventListener('click', async e => {
+    const p = e.target.closest('[data-qctpl]'); if (p) { const t = T.find(x => x.id === p.dataset.qctpl); if (t && t.draft) qcAsk(t.draft, 'template ' + t.name); return; }
+    const rn = e.target.closest('[data-qcren]'); if (rn) { const t = T.find(x => x.id === rn.dataset.qcren); const n = prompt('New name for this template', t ? t.name : ''); if (!n || !n.trim()) return;
+      try { await authFetch('/quote-copy/templates/' + rn.dataset.qcren, { method: 'POST', body: JSON.stringify({ name: n.trim() }) }); showToast('Renamed'); qcTplSheet(); } catch (er) { showToast('⚠ ' + er.message); } return; }
+    const ac = e.target.closest('[data-qcact]'); if (ac) { const on = ac.dataset.on === '1';
+      if (!on && !confirm('Switch this template off? Staff will not see it. You can switch it on again any time.')) return;
+      try { await authFetch('/quote-copy/templates/' + ac.dataset.qcact, { method: 'POST', body: JSON.stringify({ active: on }) }); showToast(on ? 'Switched on' : 'Switched off'); qcTplSheet(); } catch (er) { showToast('⚠ ' + er.message); } return; }
+    if (e.target.closest('#qc-save')) {
+      const n = prompt('Name for this template (for example: Hot water swap, 26L gas)'); if (!n || !n.trim()) return;
+      const tx = qdTexts(), texts = {}; QC_TEXTS.forEach(k => { if (tx[k] != null) texts[k] = tx[k]; });
+      try { await authFetch('/quote-copy/templates', { method: 'POST', body: JSON.stringify({ name: n.trim(), draft: { lines: quote.filter(i => i.id !== 'discount'), jobType: quoteJobType, texts } }) }); showToast('Saved as a template: ' + n.trim()); qcTplSheet(); } catch (er) { showToast('⚠ ' + er.message); }
+    }
+  });
+}
+function qcAsk(draft, from) {
+  const back0 = document.getElementById('qc-back'); if (back0) back0.remove();
+  const has = quote.some(i => i.id !== 'discount');
+  if (!has) { qcApply(draft, from, false); return; }
+  const old = document.getElementById('qc-ask'); if (old) old.remove();
+  const back = document.createElement('div'); back.className = 'rp-back'; back.id = 'qc-ask';
+  back.innerHTML = '<div class="rp-card" role="dialog" aria-modal="true"><h3>Replace what is on this quote?</h3><div class="rp-small">The scopes and lines from ' + escHtml(from) + ' take the place of the ones on screen. The client and job stay.</div>'
+    + '<label class="qf-clr-save"><input type="checkbox" id="qc-ask-save" checked> Save this quote as a draft first (open it again any time from 🔎 Open an earlier quote)</label>'
+    + '<div class="rp-row qf-clr-row"><button type="button" id="qc-ask-no" class="qc-close">Cancel</button><button type="button" id="qc-ask-yes" class="qc-btn">Replace</button></div></div>';
+  document.body.appendChild(back);
+  back.addEventListener('click', e => { if (e.target === back) back.remove(); });
+  document.getElementById('qc-ask-no').onclick = () => back.remove();
+  document.getElementById('qc-ask-yes').onclick = () => { const save = document.getElementById('qc-ask-save').checked; back.remove(); qcApply(draft, from, save); };
+}
+async function qcReprice(lines) {
+  const out = [], missing = [], codes = [...new Set(lines.filter(i => i.type === 'reece' && i.code).map(i => String(i.code)))];
+  let P = { found: {}, missing: [] }, unchecked = 0;
+  if (codes.length) { try { P = await authFetch('/quote-copy/prices', { method: 'POST', body: JSON.stringify({ codes }) }); } catch (e) { P = null; } }
+  let changed = 0, delta = 0;
+  const labK = i => { const m = /^(?:qlab|labour)_([a-z]+)/.exec(String(i.id || '')); return m ? m[1] : null; };
+  for (const l0 of lines) {
+    const i = JSON.parse(JSON.stringify(l0)), before = (Number(i.price) || 0) * (Number(i.qty) || 0);
+    if (i.id === 'discount') continue;
+    if (i.type === 'bundle') {
+      const b = bundles.find(x => x.uuid === bUid(i)); if (!b) { missing.push(i.name || 'a bundle'); continue; }
+      i.price = parseFloat(b.price) || 0;
+    } else if (i.type === 'reece') {
+      if (!P) unchecked++;
+      else { const f = P.found[String(i.code)]; if (!f) { missing.push(i.name || i.code); continue; } i.price = parseFloat(f.retail) || 0; i.cost = parseFloat(f.cost) || 0; if (f.markup != null) i.markup = f.markup; }
+    } else if (i.type === 'labour' && labK(i) && !i.kind) {
+      const k = labK(i), h = Number(i.hours) || Number((/\((\d+(?:\.\d+)?)h\)/.exec(i.name || '') || /x(\d+(?:\.\d+)?)$/.exec(i.name || '') || [])[1]) || 0;
+      if (h > 0 && typeof qLabourRate === 'function' && qLabourRate(k)) {
+        if (i.rate != null && i.rate >= 0) { i.rate = qLabourRate(k); i.price = Math.round(h * i.rate * 100) / 100; }
+        else i.price = Math.round(h * qLabourRate(k) * (1 + labourSurcharge / 100) * (1 - labourDiscount / 100) * 100) / 100;
+        i.gpCost = Math.round(h * ((GP_SETTINGS.labourCostPerHour || {})[k] || 0) * 100) / 100;
+      }
+    }
+    const after = (Number(i.price) || 0) * (Number(i.qty) || 0);
+    if (Math.abs(after - before) > 0.005) { changed++; delta += after - before; }
+    out.push(i);
+  }
+  return { lines: out, missing, changed, delta, unchecked };
+}
+async function qcApply(draft, from, save) {
+  if (save && qdHas(qdSnap())) { qdSaveNow(); if (typeof vrOn === 'function' && vrOn()) vrPush(); }
+  if (typeof qdStash === 'function') qdStash('replaced');
+  const r = await qcReprice(draft.lines || []);
+  const keep = qdTexts(), texts = {};
+  Object.keys(keep).forEach(k => { if (!QC_TEXTS.includes(k) && k !== 'ipd_ladder' && k !== 'ipd_dsonly') texts[k] = keep[k]; });   // the job own texts stay (job description, notes)
+  QC_TEXTS.forEach(k => { if (draft.texts && draft.texts[k] != null) texts[k] = draft.texts[k]; });
+  if (texts.ipd_sections) { try { const a = JSON.parse(texts.ipd_sections); if (Array.isArray(a)) texts.ipd_sections = JSON.stringify(a.map(x => { const y = { ...x }; Object.keys(y).forEach(k => { if (/photo|pic|img|image/i.test(k)) delete y[k]; }); return y; })); } catch (e) {} }
+  const job = qdJob || ((document.getElementById('job-number-input') || {}).value || '').trim();
+  qdApply({ job, lines: r.lines, jobType: draft.jobType || quoteJobType, discountPct: 0, texts, swms: swState, forJob: typeof qfFor !== 'undefined' ? qfFor : null });
+  qdSaveNow();
+  const parts = [];
+  parts.push(r.changed ? 'Prices updated to today: ' + r.changed + ' line' + (r.changed === 1 ? '' : 's') + ' changed (' + (r.delta >= 0 ? '+' : '') + qcMoney(r.delta) + ').' : 'Prices checked: the same as today.');
+  if (r.missing.length) parts.push('Not copied (no longer available): ' + r.missing.map(escHtml).join(', ') + '.');
+  if (r.unchecked) parts.push('Could not check ' + r.unchecked + ' product price' + (r.unchecked === 1 ? '' : 's') + ' just now: they keep the old price.');
+  qcNote = '✅ Copied from ' + escHtml(from) + '. ' + parts.join(' ');
+  if (typeof gqGo === 'function' && document.getElementById('gq-bar')) gqGo('job'); else qcBox();
+  qcBox(); showToast('Copied from ' + from);
+}
+document.addEventListener('click', e => { const g = e.target.closest && e.target.closest('[data-qcgo]'); if (!g || !qcOn()) return; if (g.dataset.qcgo === 'copy') qcCopySheet(); else qcTplSheet(); });
+(function () { const st = document.createElement('style'); st.textContent = '.qc-box{margin:0 0 12px}.qc-row{display:grid;grid-template-columns:1fr 1fr;gap:10px}@media (max-width:420px){.qc-row{grid-template-columns:1fr}}'
+  + '.qc-btn,.qc-item,.qc-small,.qc-close{font-family:inherit}.qc-btn{min-height:52px;width:100%;font-size:17px;font-weight:700;border-radius:12px;border:2px solid var(--accent,#2563eb);background:var(--surface);color:var(--text);padding:10px 12px}'
+  + '.qc-note{margin-top:10px;padding:10px 12px;border-radius:10px;background:#ecfdf5;color:#065f46;font-size:15px;line-height:1.35}'
+  + '.qc-list{max-height:60vh;overflow:auto;margin-top:8px}.qc-item{display:block;width:100%;min-height:52px;text-align:left;padding:10px 12px;margin:6px 0;border:1px solid var(--border2);border-radius:10px;background:var(--surface);color:var(--text);font-size:16px}'
+  + '.qc-trow.off .qc-item{opacity:.55}.qc-tact{display:flex;gap:8px;margin:-2px 0 8px}.qc-small,.qc-close{min-height:44px;padding:8px 14px;border-radius:10px;border:1px solid var(--border2);background:var(--surface);color:var(--text);font-size:15px}.qc-save{margin-top:8px}';
+  document.head.appendChild(st); })();
 </script>
 <div id="side-menu" aria-hidden="true"><div class="sm-back" onclick="smClose()"></div><nav class="sm-panel" aria-label="Menu"><div class="sm-hd"><span>Menu</span><button class="sm-close" onclick="smClose()" aria-label="Close menu">✕</button></div><div class="sm-list" id="sm-list"></div><div class="sm-ver" id="sm-ver"></div></nav></div>
 </body>
