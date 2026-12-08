@@ -1278,6 +1278,13 @@ body.sm-on .top-logo-mark{width:26px;height:26px;font-size:14px}
 .tj-no{flex:0 0 auto;font-weight:700;color:#1e3a5f;font-size:14px}.tj-wk summary{min-height:44px;display:flex;align-items:center;font-weight:700;color:#1e3a5f;cursor:pointer}.tj-day{font-size:13px;font-weight:700;color:#64748b;margin:8px 0 0}
 .tj-manual{width:100%;min-height:48px;margin:8px 0 0;border:2px dashed #cbd5e1;border-radius:14px;background:#fff;font:700 16px var(--font);color:#334155}
 .qp-seen{display:inline-block;font-size:12.5px;font-weight:700;color:#065f46;background:#ecfdf5;border-radius:999px;padding:2px 8px}
+#oq-off{flex:none;padding:8px 12px;background:#fef3c7;color:#78350f;font-size:13.5px;font-weight:700;text-align:center;border-bottom:1px solid #fcd34d}
+.oq-box{margin:10px 0;padding:10px 12px;border:2px solid #f59e0b;border-radius:12px;background:#fffbeb;color:#1f2937;font-size:14px}
+.oq-h{font-weight:800;margin-bottom:6px}.oq-row{padding:6px 0;border-top:1px solid #fde68a}.oq-row:first-of-type{border-top:0}
+.oq-pill{display:inline-block;padding:2px 9px;border-radius:999px;background:#fde68a;color:#78350f;font-weight:800;font-size:12.5px}.oq-pill.ok{background:#dcfce7;color:#14532d}.oq-pill.bad{background:#fee2e2;color:#7f1d1d}
+.oq-err{color:#991b1b;font-size:13px;margin:4px 0}.oq-note{font-size:13px;color:#57534e;margin:6px 0}
+.oq-btn{min-height:44px;padding:0 16px;margin:6px 6px 0 0;border-radius:10px;border:1px solid #d6d3d1;background:#fff;font:inherit;font-weight:700;color:#1f2937}
+.cq-result.oq-wait{background:#fffbeb;border-color:#f59e0b;color:#78350f;font-weight:700}
 </style>
 </head>
 <body>
@@ -8191,6 +8198,7 @@ async function cqRefresh() {
   cqOn = false;
   cqFeat = {};
   if (CURRENT_USER) { try { cqFeat = await (await fetch(PROXY + '/client-quote/status', { signal: AbortSignal.timeout(6000) })).json(); cqOn = !!cqFeat.on; } catch (e) {} }
+  if (typeof oqAfterFeat === 'function') try { oqAfterFeat(); } catch (e) {}   // OFFLINE_QUEUE: switches remembered on the phone; waiting sends go
   if (typeof tjLoad === 'function') try { tjLoad(false); } catch (e) {}   // TODAY_JOBS: Home may have been drawn before the switches arrived
   cqRender(); if (PILOT_UI && typeof renderQuote === 'function') renderQuote();
   if (PILOT_UI && typeof renderHome === 'function') renderHome();
@@ -8459,7 +8467,7 @@ async function cqSend() {
     if (typeof qdMark === 'function') qdMark('linkAt');
     { const vp = typeof vrAfterSend === 'function' ? vrAfterSend('link', j.id) : null; if (!j.practice && typeof smoSent === 'function') smoSent('link', job, vp); }
     if (document.getElementById('gq-bar')) out.insertAdjacentHTML('beforeend', '<div class="gq-sent"><b>Sent.</b> The client\'s link shows this version of the quote. Need a change? <button type="button" class="gq-big alt" data-gqresend>✏️ Edit and resend</button><div class="eq-small">' + (typeof qpOn === 'function' && qpOn() ? 'Edit and resend makes a NEW link and a new saved version. You choose to keep or discard this one, and its link will point the client to the new one.' : 'Edit and resend makes a NEW link and a new saved version. The old link keeps showing this version, so send the client the new link.') + '</div></div>');
-  } catch (e) { out.innerHTML = '<div class="cq-result" style="background:rgba(220,38,38,.08);border-color:rgba(220,38,38,.3)">❌ ' + escHtml(e.message) + '</div>'; }
+  } catch (e) { out.innerHTML = e.oqQueued ? '<div class="cq-result oq-wait">' + escHtml(e.message) + ' Nothing will be sent twice.</div>' : '<div class="cq-result" style="background:rgba(220,38,38,.08);border-color:rgba(220,38,38,.3)">❌ ' + escHtml(e.message) + '</div>'; if (e.oqQueued && typeof oqRender === 'function') oqRender(); }
   btn.disabled = false; btn.textContent = '🔗 Send to client';
 }
 
@@ -12910,6 +12918,157 @@ document.addEventListener('click', e => {
   ['goScreen', 'renderHome', 'hubSheet', 'bbRender', 'bbOpen', 'setKTab', 'gqGo'].forEach(n => wrap(n, hbSync));
   setInterval(hbSync, 1500);
 })();
+
+// ── WORKS WITH BAD SIGNAL (OFFLINE_QUEUE=on, logged in; Matt 8 Dec, item 7) ─────────────────────────────────────────
+// 1. Saving: the quote is already kept on the phone first (drafts above). With this on, the switches are remembered on
+//    the phone too (so an app opened with no signal still works the same), a copy of the app itself is kept so it opens
+//    with no signal, and changes made with no signal are sent to the server version list as soon as the signal is back.
+//    The server never overwrites: an older phone copy becomes its own version and the two-staff warning says so.
+// 2. Sending: Send to client, Send to ServiceM8 and the quote PDF each carry a one-off key. If the send cannot reach the
+//    server (no signal, or the server is not answering), it waits on the phone ("⏳ Waiting to send") and goes by itself
+//    when the signal is back (and when the app opens), trying again later and later. The server keeps the answer for each
+//    key, so a send it already did (the answer was lost on the way back) is never done twice. A send the server refused
+//    (a real error, not the signal) is shown and not tried again by itself.
+// 3. A plain line under the top bar while there is no signal. Not in the shared PIN app (logged in only).
+const OQ_FEAT = 'ipd_cqfeat_cache', OQ_PATHS = { '/client-quote': 'link', '/send-quote': 'sm8', '/sm8-sent': 'pdf' };
+const OQ_LABEL = { link: 'Quote link for the client', sm8: 'Send to ServiceM8', pdf: 'Quote PDF to the job diary' };
+const OQ_WAIT = '⏳ Waiting to send: no signal right now. It is saved on this phone and will send by itself when you are back online.';
+function oqOn() { return !!(typeof PILOT_UI !== 'undefined' && PILOT_UI && CURRENT_USER && cqFeat && cqFeat.offlineQueue); }
+function oqFeatCache() {
+  if (!CURRENT_USER) return;
+  if (cqFeat && Object.keys(cqFeat).length) { try { if (cqFeat.offlineQueue) localStorage.setItem(OQ_FEAT, JSON.stringify(cqFeat)); else localStorage.removeItem(OQ_FEAT); } catch (e) {} return; }
+  try { const c = JSON.parse(localStorage.getItem(OQ_FEAT) || 'null'); if (c && c.offlineQueue) { cqFeat = { ...c, fromPhone: true }; cqOn = !!c.on; } } catch (e) {}
+}
+const oqKey = () => 'ipd_oq_' + ((CURRENT_USER && CURRENT_USER.id) || '');
+function oqRead() { try { const l = JSON.parse(localStorage.getItem(oqKey()) || '[]'); return Array.isArray(l) ? l : []; } catch (e) { return []; } }
+function oqWrite(l) { const keep = l.filter(x => x.status !== 'sent' || Date.now() - (x.doneAt || 0) < 7 * 864e5).slice(-40); try { localStorage.setItem(oqKey(), JSON.stringify(keep)); } catch (e) { showToast('⚠ Phone storage full: a waiting send could not be kept'); } }
+const oqNewKey = () => ((window.crypto && crypto.randomUUID) ? crypto.randomUUID() : 'k' + Date.now().toString(36) + Math.random().toString(36).slice(2, 14)).replace(/[^\w-]/g, '');
+const oqJobOf = body => { try { return String(JSON.parse(body).jobNumber || ''); } catch (e) { return ''; } };
+let oqInner = window.fetch.bind(window), oqBusy = false, oqTimer = null, oqDelay = 5000;
+(function () {
+  window.fetch = async function (input, init) {
+    const url = typeof input === 'string' ? input : (input && input.url) || '';
+    const method = String((init && init.method) || 'GET').toUpperCase(), path = url.startsWith(PROXY) ? url.slice(PROXY.length).split('?')[0] : '';
+    const kind = method === 'POST' && OQ_PATHS[path];
+    if (!kind || !oqOn() || !init || typeof init.body !== 'string') return oqInner(input, init);
+    const key = oqNewKey(), init2 = { ...init, headers: { ...(init.headers || {}), 'Idempotency-Key': key } };
+    let r; try { r = await oqInner(input, init2); } catch (e) { if (init && init.signal && init.signal.aborted) throw e; return oqQueue(kind, path, init2.body, key); }
+    if ([502, 503, 504].includes(r.status) && !/json/i.test(r.headers.get('content-type') || '')) return oqQueue(kind, path, init2.body, key);   // the server is not there (not its own error)
+    return r;
+  };
+})();
+function oqQueue(kind, path, body, key, extra) {
+  const l = oqRead(), job = oqJobOf(body);
+  const it = { key, kind, path, body, job, at: Date.now(), status: 'waiting', tries: 0, ...(extra || {}) };
+  if (kind !== 'pdf' && !extra) { try { it.draft = typeof vrDraftBody === 'function' ? vrDraftBody() : null; } catch (e) {} try { it.pdf = typeof smoOn === 'function' && smoOn() ? smoPdf() : null; } catch (e) {} }
+  l.push(it); oqWrite(l); oqRender(); oqSchedule(5000);
+  return new Response(JSON.stringify({ queued: true, key, error: OQ_WAIT }), { status: 202, headers: { 'Content-Type': 'application/json' } });
+}
+function oqSchedule(ms) { clearTimeout(oqTimer); oqTimer = setTimeout(oqRun, ms); }
+async function oqRun() {
+  clearTimeout(oqTimer); oqTimer = null;
+  if (!oqOn() || oqBusy) return;
+  const waiting = oqRead().filter(x => x.status === 'waiting'); if (!waiting.length) return;
+  oqBusy = true; let again = false;
+  for (const it of waiting) {
+    let r = null, j = {};
+    try { r = await oqInner(PROXY + it.path, { method: 'POST', headers: { 'Content-Type': 'application/json', ...authHeaders(), 'Idempotency-Key': it.key }, body: it.body }); j = await r.json().catch(() => ({})); } catch (e) { r = null; }
+    const L = oqRead(), x = L.find(y => y.key === it.key); if (!x) continue;
+    x.tries = (x.tries || 0) + 1;
+    const net = !r || r.status >= 500 || r.status === 429 || r.status === 401 || (r.status === 409 && j.stillSending);
+    if (r && r.ok && (x.kind !== 'sm8' || j.success)) {
+      x.status = 'sent'; x.doneAt = Date.now(); if (x.kind === 'link') x.result = { link: j.link, id: j.id, expiresAt: j.expiresAt };
+      oqWrite(L); await oqAfter(x, j);
+    } else if (net && x.tries < 10) { oqWrite(L); again = true; if (!r || r.status === 401) break; }
+    else { x.status = 'failed'; x.err = j.error || (r ? 'HTTP ' + r.status : 'No signal'); oqWrite(L); showToast('❌ Not sent (job ' + x.job + ', ' + OQ_LABEL[x.kind] + '): ' + x.err); }
+  }
+  oqBusy = false; oqRender();
+  if (again) { oqDelay = Math.min(oqDelay * 2, 120000); oqSchedule(oqDelay); } else { oqDelay = 5000; if (oqRead().some(x => x.status === 'waiting')) oqSchedule(500); }
+}
+async function oqAfter(x, j) {
+  const job = x.job;
+  if (x.kind === 'link') { try { localStorage.setItem('ipd_cq_last_' + job, JSON.stringify({ link: j.link, expiresAt: j.expiresAt, at: Date.now() })); } catch (e) {} }
+  if (job === qdJob && typeof qdMark === 'function') qdMark(x.kind === 'link' ? 'linkAt' : 'sentAt');
+  showToast(x.kind === 'pdf' ? '📎 Sent ✓ Quote PDF added to the diary of job ' + job : '✅ Sent ✓ ' + OQ_LABEL[x.kind] + ', job ' + job);
+  if (x.kind === 'pdf' || j.practice) return;
+  let version = null;
+  if (x.draft && cqFeat && cqFeat.versions && /^\d{1,8}$/.test(job)) {
+    try { const v = await authFetch('/quote-versions/' + job, { method: 'POST', body: JSON.stringify({ draft: x.draft, baseVersion: typeof vrBaseGet === 'function' ? vrBaseGet(job) : 0 }) }); version = v.version;
+      await authFetch('/quote-versions/' + job + '/sent', { method: 'POST', body: JSON.stringify({ version, kind: x.kind, linkId: x.kind === 'link' ? j.id : undefined }) }); if (typeof vrBaseSet === 'function') vrBaseSet(job, version); } catch (e) {}
+  }
+  if (x.pdf && typeof smoOn === 'function' && smoOn()) oqQueue('pdf', '/sm8-sent', JSON.stringify({ jobNumber: job, version, kind: x.kind, pdf: x.pdf }), oqNewKey(), { from: x.key });
+}
+// ── what the person sees ──
+function oqPill(x) { return x.status === 'waiting' ? '<span class="oq-pill">⏳ Waiting to send</span>' : x.status === 'sent' ? '<span class="oq-pill ok">✅ Sent</span>' : '<span class="oq-pill bad">❌ Not sent</span>'; }
+function oqRow(x) {
+  return '<div class="oq-row">' + oqPill(x) + ' <b>Job ' + escHtml(x.job || '?') + '</b> · ' + escHtml(OQ_LABEL[x.kind] || x.kind)
+    + (x.status === 'failed' ? '<div class="oq-err">' + escHtml(x.err || '') + '</div><button type="button" class="oq-btn" data-oqretry="' + escHtml(x.key) + '">Try again</button>' : '')
+    + (x.status === 'sent' && x.result && x.result.link ? '<div class="cq-link">' + escHtml(x.result.link) + '</div><button type="button" class="oq-btn" data-oqcopy="' + escHtml(x.result.link) + '">📋 Copy link</button>' : '')
+    + '</div>';
+}
+function oqBox(id, list, title) {
+  return '<div class="oq-box" id="' + id + '"><div class="oq-h">' + title + '</div>' + list.map(oqRow).join('')
+    + (list.some(x => x.status === 'waiting') ? '<div class="oq-note">It goes by itself when the signal is back. Nothing is sent twice.</div><button type="button" class="oq-btn" data-oqnow>↻ Try now</button>' : '') + '</div>';
+}
+function oqPlace(id, html, before) { let el = document.getElementById(id); if (!html) { if (el) el.remove(); return; } if (!before) return; const t = document.createElement('div'); t.innerHTML = html; const n = t.firstChild; if (el) el.replaceWith(n); else before.parentNode.insertBefore(n, before); }
+function oqRender() {
+  if (!oqOn()) { ['oq-send', 'oq-home', 'oq-qp'].forEach(i => oqPlace(i, '')); oqBanner(); return; }
+  const l = oqRead(), recent = x => x.status !== 'sent' || Date.now() - (x.doneAt || 0) < 30 * 60e3, open = l.filter(x => x.status !== 'sent');
+  const job = typeof cqJob === 'function' ? cqJob() : '', mineAll = l.filter(x => x.job === job && recent(x)), lastSent = mineAll.filter(x => x.status === 'sent').slice(-2), mine = mineAll.filter(x => x.status !== 'sent' || lastSent.includes(x));   // waiting / not sent, and the last two that went
+  oqPlace('oq-send', mine.length ? oqBox('oq-send', mine, 'This quote') : '', document.getElementById('cq-result'));
+  const home = document.getElementById('screen-home'), hg = home && (document.getElementById('tj-card') || home.querySelector('.home-want') || home.querySelector('.home-grid'));
+  oqPlace('oq-home', open.length ? oqBox('oq-home', open, '⏳ Waiting to send (' + open.length + ')') : '', hg);
+  const qp = document.getElementById('qp-list');
+  oqPlace('oq-qp', open.length ? oqBox('oq-qp', open, '⏳ Waiting to send (' + open.length + ')') : '', qp);
+  oqBanner();
+}
+function oqBanner() {
+  const show = oqOn() && (navigator.onLine === false || (typeof NET !== 'undefined' && NET.state === 'down'));
+  let b = document.getElementById('oq-off');
+  if (!show) { if (b) b.hidden = true; return; }
+  if (!b) { b = document.createElement('div'); b.id = 'oq-off'; b.setAttribute('role', 'status'); b.textContent = 'No signal — your work is saved on this phone and will send when you are back online.'; const tb = document.querySelector('.top-bar'); if (tb) tb.after(b); else document.body.prepend(b); }
+  b.hidden = false;
+}
+document.addEventListener('click', e => {
+  const t = e.target.closest && e.target.closest('[data-oqretry],[data-oqcopy],[data-oqnow]'); if (!t) return;
+  if (t.dataset.oqretry) { const L = oqRead(), x = L.find(y => y.key === t.dataset.oqretry); if (x) { x.status = 'waiting'; x.tries = 0; x.err = ''; oqWrite(L); } oqRender(); oqRun(); }
+  else if (t.dataset.oqcopy) { navigator.clipboard && navigator.clipboard.writeText(t.dataset.oqcopy).then(() => showToast('Link copied'), () => {}); }
+  else { oqDelay = 5000; oqRun(); }
+});
+// a send that could not go says "waiting", not "failed"
+if (typeof authFetch === 'function') { const oqAf = authFetch; authFetch = async function (path, opts) { const j = await oqAf(path, opts); if (j && j.queued && oqOn()) { const e = new Error(j.error || OQ_WAIT); e.oqQueued = true; throw e; } return j; }; }
+if (typeof showToast === 'function') { const oqSt = showToast; showToast = function (m, ...a) { if (typeof m === 'string') m = m.replace(/^(❌|⚠)\s*⏳/, '⏳'); return oqSt.call(this, m, ...a); }; }
+// changes made with no signal go to the server version list once it is back
+const oqDirtyKey = () => 'ipd_oq_dirty_' + ((CURRENT_USER && CURRENT_USER.id) || '');
+if (typeof qdSaveNow === 'function') { const oqQs = qdSaveNow; qdSaveNow = function () { const r = oqQs.apply(this, arguments); if (oqOn() && qdJob && (navigator.onLine === false || (typeof NET !== 'undefined' && NET.state !== 'ok'))) try { localStorage.setItem(oqDirtyKey(), qdJob); } catch (e) {} return r; }; }
+async function oqSyncDraft() {
+  if (!oqOn() || navigator.onLine === false) return;
+  let job = ''; try { job = localStorage.getItem(oqDirtyKey()) || ''; } catch (e) {}
+  if (!job || job !== qdJob || typeof vrPush !== 'function' || typeof vrOn !== 'function' || !vrOn()) return;
+  const before = typeof vrBaseGet === 'function' ? vrBaseGet(job) : 0; await vrPush();
+  const after = typeof vrBaseGet === 'function' ? vrBaseGet(job) : 0;
+  if (after && after !== before) { try { localStorage.removeItem(oqDirtyKey()); } catch (e) {} showToast('✅ Back online: your changes are saved on the server too'); }
+}
+if (typeof netSet === 'function') { const oqNs = netSet; netSet = function (st) { const was = typeof NET !== 'undefined' ? NET.state : ''; const r = oqNs.apply(this, arguments); oqBanner(); if (st === 'ok' && was !== 'ok') { oqSchedule(300); setTimeout(oqSyncDraft, 400); } return r; }; }
+window.addEventListener('online', () => { oqBanner(); oqDelay = 5000; oqSchedule(300); setTimeout(oqSyncDraft, 600); });
+window.addEventListener('offline', oqBanner);
+// a copy of the app on the phone, so it opens with no signal (switch off: the copy is removed, the worker passes through)
+async function oqShellKeep() {
+  if (!('caches' in window) || !('serviceWorker' in navigator) || location.protocol === 'file:') return;
+  try {
+    if (oqOn()) {
+      const c = await caches.open('ipd-oq-shell'); await c.put(new Request(location.pathname), await oqInner(location.pathname, { cache: 'reload' }));
+      const reg = await navigator.serviceWorker.register('sw.js'); const w = reg.active || reg.waiting || reg.installing; if (w) w.postMessage({ oqShell: true });
+      if (navigator.serviceWorker.controller) navigator.serviceWorker.controller.postMessage({ oqShell: true });
+    } else if (cqFeat && Object.keys(cqFeat).length && !cqFeat.fromPhone && await caches.has('ipd-oq-shell')) {
+      await caches.delete('ipd-oq-shell'); if (navigator.serviceWorker.controller) navigator.serviceWorker.controller.postMessage({ oqShell: false });
+    }
+  } catch (e) {}
+}
+function oqAfterFeat() { oqFeatCache(); oqRender(); if (oqOn()) { oqSchedule(800); setTimeout(oqSyncDraft, 1500); } setTimeout(oqShellKeep, 2500); }
+if (typeof renderHome === 'function') { const oqRh = renderHome; renderHome = function () { const r = oqRh.apply(this, arguments); try { oqRender(); } catch (e) {} return r; }; }
+if (typeof qpLoad === 'function') { const oqQl = qpLoad; qpLoad = async function () { const r = await oqQl.apply(this, arguments); try { oqRender(); } catch (e) {} return r; }; }
+if (typeof cqRender === 'function') { const oqCr = cqRender; cqRender = function () { const r = oqCr.apply(this, arguments); try { oqRender(); } catch (e) {} return r; }; }
 </script>
 <div id="side-menu" aria-hidden="true"><div class="sm-back" onclick="smClose()"></div><nav class="sm-panel" aria-label="Menu"><div class="sm-hd"><span>Menu</span><button class="sm-close" onclick="smClose()" aria-label="Close menu">✕</button></div><div class="sm-list" id="sm-list"></div><div class="sm-ver" id="sm-ver"></div></nav></div>
 </body>
