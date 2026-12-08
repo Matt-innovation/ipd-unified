@@ -281,6 +281,16 @@ body.bb-open{overflow:hidden}
 .bb-would{padding:10px;border:2px solid var(--orange);border-radius:12px;display:flex;flex-direction:column;gap:6px;font-size:14px}.bb-would.ok{border-color:#16a34a}
 .bb-would ul{margin:0;padding-left:18px;font-size:13px}
 .bb-tbl{width:100%;border-collapse:collapse;font-size:13px;table-layout:fixed}.bb-tbl td,.bb-tbl th{border:1px solid var(--border2);padding:4px 6px;text-align:left;vertical-align:top;overflow-wrap:anywhere}
+.bx-on .qty-btn{min-width:44px;min-height:44px}
+.bx-row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.bx-card,.bx-tcard{display:flex;flex-direction:column;gap:6px;padding:10px;border:1px solid var(--border2);border-radius:12px;background:var(--surface)}.bx-tcard{background:var(--surface2)}
+.bx-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:8px}
+.bx-card input,.bx-card select,.bx-tcard input,.bx-tcard select{width:100%;box-sizing:border-box;min-height:44px;font-size:16px;padding:8px 10px;border:1px solid var(--border2);border-radius:10px;background:var(--surface);color:var(--text)}
+.bx-tick{display:flex;align-items:center;gap:10px;min-height:44px;font-size:14px}.bx-tick input{width:24px;height:24px;min-height:0;flex:0 0 auto}
+.bx-live{font-size:13px;color:var(--text-mid)}.bx-bad{color:#b91c1c;font-weight:700}
+.bx-warn{padding:10px;border:2px solid #f59e0b;border-radius:12px;background:#fffbeb;color:#78350f;font-size:13px}.bx-warn ul{margin:4px 0 0;padding-left:18px}
+.bx-testbox{padding:10px;border:2px solid #2563eb;border-radius:12px;display:flex;flex-direction:column;gap:6px;font-size:14px}.bx-testbox ul{margin:0;padding-left:18px}
+.bx-new{padding:8px;border-radius:10px;background:var(--surface2);font-size:13px}.bx-new ul{margin:4px 0 0;padding-left:18px}
 .bb-chk{font-size:14px;padding:6px 2px;border-bottom:1px solid var(--border2)}.bb-chk small{display:block;font-size:12px;color:var(--text-mid);margin-left:24px}
 /* PRODUCT_LINKS_ANY=on: Reece link for any code */
 .rl-link{display:flex;flex-direction:column;gap:2px;padding:8px 10px;border:1px solid var(--border2);border-radius:10px;font-size:14px;overflow-wrap:anywhere}.rl-link small{color:var(--text-mid);font-size:12px}
@@ -3234,7 +3244,7 @@ async function loadQuoteData() {
       if (!r.ok) throw new Error('HTTP '+r.status);
       d = await r.json();
     }
-    bundles = (d.bundles||[]).map(b=>({uuid:String(b.uuid||''),code:String(b.code||''),name:String(b.name||''),category:String(b.category||''),price:b.price!=null&&b.price!==''?String(b.price):'',notes:String(b.notes||'')}));
+    bundles = (d.bundles||[]).map(b=>({uuid:String(b.uuid||''),code:String(b.code||''),name:String(b.name||''),category:String(b.category||''),price:b.price!=null&&b.price!==''?String(b.price):'',notes:String(b.notes||''),...(Array.isArray(b.sundries)&&b.sundries.length?{sundries:b.sundries}:{})}));
     if (netOn() && bundles.length) { try { localStorage.setItem(NET_BUNDLES, JSON.stringify({ at: Date.now(), bundles })); } catch (e) {} }
     // Reece products now come from CSV via server /reece-search endpoint — not the sheet
     reece = []; // populated on-demand per search
@@ -8925,6 +8935,253 @@ document.addEventListener('input', e => {
   if (t.matches('[data-bblab], #bb-price, #bb-cat')) { bbReadForm(); bbCalc(); }
 });
 document.addEventListener('change', e => { if (e.target && e.target.id === 'bb-cat') { bbReadForm(); bbCalc(); } });
+
+// ── BUNDLE BUILDER: MORE LINE TYPES (BUNDLE_MORE=on; owners and admins, as the builder) ────────────────────────────
+// 1. Other materials (not Reece): typed in (name, supplier, supplier code, cost ex GST, markup % or sell, unit, qty, GST
+//    free) or picked from the non-Reece products already in ServiceM8; sell and GP shown as you type.
+// 2. Labour types (Standard hourly, Minimum call-out, After-hours or weekend, Emergency, Apprentice rate, Travel, and the
+//    ServiceM8 labour products): hours or a fixed charge, rate, uplift %; sell and GP per labour hour live. Owners edit
+//    the list and rates in one place (Labour types and rates).
+// 3. Sundries: a fixed dollar amount (cost optional), inside the bundle price or its own line on the quote.
+// 4. Saving goes through the same confirm tap, backup, old against new and undo; a line with no ServiceM8 product yet
+//    is made as a new ServiceM8 product on Publish. 5. Duplicate warnings, "Test this bundle" (priced on a test quote
+//    with the Quote screen GP rules, nothing saved, nothing sent) and Save as draft (staff cannot see a draft).
+// All prices kept ex GST; GST added once (x 1.1 unless GST free). Off = the builder as before.
+function bxOn() { return typeof bbOn === 'function' && bbOn() && !!(cqFeat && cqFeat.bundleMore); }
+let bxTypes = null, bxSm8Lab = [], bxTypesErr = '', bxHand = null, bxEdTypes = null, bxChkT = null, bxPick = [];
+const bxR2 = v => Math.round((Number(v) || 0) * 100) / 100, bxN = v => (v === '' || v == null || !Number.isFinite(Number(v)) ? null : Math.max(0, Number(v)));
+async function bxLoadTypes() {
+  try { const j = await authFetch('/bundle-builder/labour-types'); bxTypes = j.types || []; bxSm8Lab = j.sm8Labour || []; bxTypesErr = ''; } catch (e) { bxTypesErr = e.message; bxTypes = bxTypes || []; }
+  if (bbTab === 'build') bxRenderLab();
+}
+// the labour types offered: the owner list plus the ServiceM8 labour products (hourly at their own price)
+function bxAllTypes() { return (bxTypes || []).filter(t => t.active !== false).concat(bxSm8Lab.map(m => ({ id: 'sm8-' + m.code.toLowerCase().replace(/[^a-z0-9-]/g, ''), name: m.name + ' (ServiceM8)', mode: 'hourly', rateEx: m.sellEx, upliftPct: 0, minHours: 0, costPerHour: m.costEx, code: m.code }))); }
+// one labour line priced (the same sums as the server)
+function bxLab(l) {
+  const t = bxAllTypes().find(x => x.id === l.kind) || {}, mode = (l.mode || t.mode) === 'fixed' ? 'fixed' : 'hourly', d = (v, w) => (bxN(v) == null ? (bxN(w) || 0) : bxN(v));
+  const up = d(l.upliftPct, t.upliftPct), cph = d(l.costPerHour, t.costPerHour);
+  if (mode === 'fixed') { const fx = d(l.fixedEx, t.fixedEx), wh = d(l.workHours, t.workHours), ex = fx * (1 + up / 100); return { ...l, name: t.name || l.name || l.kind, code: t.code || l.code || '', mode, hours: 1, workHours: wh, fixedEx: fx, upliftPct: up, costPerHour: cph, sellEx: bxR2(ex), sellInc: bxR2(ex * 1.1), costEx: bxR2(cph * wh) }; }
+  const rate = d(l.rateEx, t.rateEx), min = d(l.minHours, t.minHours), h = Math.max(d(l.hours, 0), min), ex = rate * (1 + up / 100);
+  return { ...l, name: t.name || l.name || l.kind, code: t.code || l.code || '', mode, hours: h, workHours: h, rateEx: rate, minHours: min, upliftPct: up, costPerHour: cph, sellEx: bxR2(ex), sellInc: bxR2(ex * 1.1), costEx: bxR2(cph) };
+}
+function bxHandCalc(h) {
+  const cost = bxN(h.costEx) || 0, mk = bxN(h.markupPct), sellEx = bxR2(mk != null ? cost * (1 + mk / 100) : (bxN(h.sellEx) || 0));
+  return { sellEx, sellInc: bxR2(h.gstFree ? sellEx : sellEx * 1.1), gp: sellEx > 0 ? (sellEx - cost) / sellEx : null };
+}
+const bxPct = v => (v == null || !Number.isFinite(v) ? '—' : (v * 100).toFixed(1) + '%');
+// price and GP of the form (major equipment set aside), with the new line types
+const bxGp0 = bbGp;
+bbGp = function (f) {
+  if (!bxOn()) return bxGp0(f);
+  const parts = f.parts || [], lab = (f.labour || []).map(bxLab), sun = (f.sundries || []).filter(s => !s.showLine), minE = typeof eqMin === 'function' ? eqMin() : 550;
+  let cost = 0, sellSum = 0, eCost = 0, eSellEx = 0, hours = 0, labEx = 0, labCost = 0; const set = [];
+  for (const p of parts) { const c = (Number(p.costEx) || 0) * p.qty, sx = (Number(p.sellInc) || 0) * p.qty; cost += c; sellSum += sx; if (p.equip === true || (p.equip !== false && (Number(p.costEx) || 0) >= minE)) { eCost += c; eSellEx += p.gstFree ? sx : sx / 1.1; set.push(p); } }
+  for (const l of lab) { cost += l.costEx * l.hours; sellSum += l.sellInc * l.hours; hours += l.workHours; labEx += l.sellEx * l.hours; labCost += l.costEx * l.hours; }
+  for (const s of sun) { cost += Number(s.costEx) || 0; sellSum += bxR2((Number(s.amountEx) || 0) * 1.1); }
+  const price = f.priceTouched ? Number(f.priceInc) || 0 : Math.round(sellSum * 100) / 100, ex = price / 1.1;
+  const all = ex > 0 ? (ex - cost) / ex : null, jobEx = ex - eSellEx, job = jobEx > 0 ? (jobEx - (cost - eCost)) / jobEx : null;
+  const target = f.category === 'Hot water' ? GP_SETTINGS.targets.hotwater : BB_45.includes(f.category) ? GP_SETTINGS.targets.construction : GP_SETTINGS.targets.maintenance;
+  return { price, sellSum, cost, all, job, set, hours, perHour: hours > 0 ? (ex - cost) / hours : null, target, labPerHour: hours > 0 ? (labEx - labCost) / hours : null };
+};
+const bxBlank0 = bbBlank;
+bbBlank = function () { const b = bxBlank0(); if (bxOn()) b.sundries = []; return b; };
+const bxBuild0 = bbBuildHtml;
+bbBuildHtml = function () {
+  let h = bxBuild0(); const bk = document.getElementById('bb-back'); if (bk) bk.classList.toggle('bx-on', bxOn()); if (!bxOn()) return h;
+  const f = bbForm; f.sundries = f.sundries || []; if (!bxTypes) bxLoadTypes();
+  const i0 = h.indexOf('<div class="pl-sec">Labour</div>'), i1 = h.indexOf('<div class="pl-sec">Price and GP</div>');
+  if (i0 < 0 || i1 < 0) return h;
+  const other = '<div class="bx-row"><button type="button" class="bb-b2" data-bx="hand">✍️ Add another material (not Reece)</button></div><div id="bx-hand"></div>'
+    + '<input type="search" id="bx-ps" placeholder="Or pick a non-Reece product already in ServiceM8 or Stock" autocomplete="off"><div id="bx-pres"></div>';
+  const lab = '<div class="pl-sec">Labour</div><div id="bx-lab"></div><div class="bx-row"><button type="button" class="bb-b2" data-bx="addlab">➕ Add labour</button><button type="button" class="bb-link" data-bx="types">⚙ Labour types and rates</button></div><div id="bx-types"></div>'
+    + '<div class="pl-sec">Sundries</div><div id="bx-sun"></div><div class="bx-row"><button type="button" class="bb-b2" data-bx="addsun">➕ Add sundries (a dollar amount)</button></div>';
+  h = h.slice(0, i0) + other + lab + h.slice(i1);
+  h = h.replace('data-bb="save">Save draft</button>', 'data-bb="save">Save as draft</button>').replace('<div id="bb-msg" class="rp-small"></div>', '<button type="button" class="bb-b2 bx-test" data-bx="test">🧪 Test this bundle</button><div class="rp-small">Save as draft: staff cannot see it until you publish it.</div><div id="bx-warn"></div><div id="bx-test"></div><div id="bb-msg" class="rp-small"></div>');
+  return h;
+};
+function bxRenderLab() {
+  const box = document.getElementById('bx-lab'), f = bbForm; if (!box || !f) return;
+  const all = bxAllTypes();
+  box.innerHTML = (f.labour || []).map((l0, i) => {
+    const l = bxLab(l0), fixed = l.mode === 'fixed', gpH = l.workHours > 0 ? (l.sellEx * l.hours - l.costEx * l.hours) / l.workHours : null;
+    return '<div class="bx-card"><label class="bb-f">Type of labour<select data-bxl="kind" data-i="' + i + '">' + all.map(t => '<option value="' + escHtml(t.id) + '"' + (t.id === l.kind ? ' selected' : '') + '>' + escHtml(t.name) + '</option>').join('') + (all.some(t => t.id === l.kind) ? '' : '<option selected value="' + escHtml(l.kind) + '">' + escHtml(l.name || l.kind) + '</option>') + '</select></label>'
+      + '<div class="bx-grid">' + (fixed
+        ? '<label class="bb-f">Fixed charge ex GST<input type="number" inputmode="decimal" min="0" step="0.01" data-bxl="fixedEx" data-i="' + i + '" value="' + l.fixedEx + '"></label><label class="bb-f">Hours it takes<input type="number" inputmode="decimal" min="0" step="0.25" data-bxl="workHours" data-i="' + i + '" value="' + l.workHours + '"></label>'
+        : '<label class="bb-f">Hours<input type="number" inputmode="decimal" min="0" step="0.25" data-bxl="hours" data-i="' + i + '" value="' + (l0.hours == null ? '' : l0.hours) + '"></label><label class="bb-f">Rate ex GST an hour<input type="number" inputmode="decimal" min="0" step="0.01" data-bxl="rateEx" data-i="' + i + '" value="' + l.rateEx + '"></label>')
+      + '<label class="bb-f">Uplift %<input type="number" inputmode="decimal" min="0" step="5" data-bxl="upliftPct" data-i="' + i + '" value="' + l.upliftPct + '"></label></div>'
+      + '<div class="bx-live">' + (fixed ? 'Fixed charge' : l.hours + ' h' + (l.minHours > 0 ? ' (minimum ' + l.minHours + ' h)' : '')) + ' · sell ' + bbMoney(l.sellEx * l.hours) + ' ex (' + bbMoney(l.sellInc * l.hours) + ' inc) · cost ' + bbMoney(l.costEx * l.hours) + ' · GP per labour hour <b>' + (gpH == null ? '—' : bbMoney(gpH)) + '</b></div>'
+      + '<button type="button" class="bb-link" data-bxdel="lab" data-i="' + i + '">Remove</button></div>';
+  }).join('') || '<div class="rp-small">No labour yet.</div>';
+  if (bxTypesErr) box.innerHTML += '<div class="cq-warn">' + escHtml(bxTypesErr) + '</div>';
+}
+function bxRenderSun() {
+  const box = document.getElementById('bx-sun'), f = bbForm; if (!box || !f) return;
+  box.innerHTML = (f.sundries || []).map((s, i) => '<div class="bx-card"><label class="bb-f">Name<input data-bxs="name" data-i="' + i + '" maxlength="80" value="' + escHtml(s.name) + '"></label>'
+    + '<div class="bx-grid"><label class="bb-f">Amount ex GST<input type="number" inputmode="decimal" min="0" step="0.01" data-bxs="amountEx" data-i="' + i + '" value="' + (s.amountEx == null ? '' : s.amountEx) + '"></label><label class="bb-f">Cost ex GST (optional, for GP)<input type="number" inputmode="decimal" min="0" step="0.01" data-bxs="costEx" data-i="' + i + '" value="' + (s.costEx == null ? '' : s.costEx) + '"></label></div>'
+    + '<label class="bx-tick"><input type="checkbox" data-bxs="showLine" data-i="' + i + '"' + (s.showLine ? ' checked' : '') + '> Show it as its own line on the quote (otherwise it is inside the bundle price)</label>'
+    + '<div class="bx-live">' + bbMoney(bxR2((Number(s.amountEx) || 0) * 1.1)) + ' inc GST' + (Number(s.costEx) > 0 ? ' · GP ' + bxPct(((Number(s.amountEx) || 0) - Number(s.costEx)) / (Number(s.amountEx) || 1)) : '') + '</div>'
+    + '<button type="button" class="bb-link" data-bxdel="sun" data-i="' + i + '">Remove</button></div>').join('') || '<div class="rp-small">No sundries.</div>';
+}
+function bxRenderHand() {
+  const box = document.getElementById('bx-hand'); if (!box) return;
+  if (!bxHand) { box.innerHTML = ''; return; }
+  const h = bxHand, c = bxHandCalc(h), inp = (k, label, type, extra) => '<label class="bb-f">' + label + '<input data-bxh="' + k + '"' + (type ? ' type="' + type + '" inputmode="decimal" min="0" step="0.01"' : '') + ' value="' + escHtml(h[k] == null ? '' : String(h[k])) + '"' + (extra || '') + '></label>';
+  box.innerHTML = '<div class="bx-card">' + inp('name', 'Name', '', ' maxlength="160"') + '<div class="bx-grid">' + inp('supplier', 'Supplier', '', ' maxlength="60"') + inp('supplierCode', 'Supplier code', '', ' maxlength="40" autocapitalize="characters"') + inp('unit', 'Unit (each, m, box)', '', ' maxlength="12"') + '</div>'
+    + '<div class="bx-grid">' + inp('costEx', 'Cost ex GST', 'number') + inp('markupPct', 'Markup %', 'number') + inp('sellEx', 'or sell price ex GST', 'number') + inp('qty', 'Quantity', 'number') + '</div>'
+    + '<label class="bx-tick"><input type="checkbox" data-bxh="gstFree"' + (h.gstFree ? ' checked' : '') + '> GST free</label>'
+    + '<div class="bx-live" id="bx-hlive">Sell ' + bbMoney(c.sellEx) + ' ex (' + bbMoney(c.sellInc) + ' inc) each · GP ' + bxPct(c.gp) + '</div>'
+    + '<div class="bx-row"><button type="button" class="bb-b" data-bx="handadd">Add to the bundle</button><button type="button" class="bb-link" data-bx="handx">Cancel</button></div></div>';
+}
+function bxRenderTypes() {
+  const box = document.getElementById('bx-types'); if (!box) return;
+  if (!bxEdTypes) { box.innerHTML = ''; return; }
+  const n = (k, i, v, st) => '<input type="number" inputmode="decimal" min="0" step="' + (st || '0.01') + '" data-bxt="' + k + '" data-i="' + i + '" value="' + (v == null ? '' : v) + '">';
+  box.innerHTML = '<div class="bx-card"><b>Labour types and rates</b><div class="rp-small">One list for every bundle. Rates are ex GST. Bundles already made keep their own rates; new labour lines use these.</div>'
+    + bxEdTypes.map((t, i) => '<div class="bx-tcard"><div class="bx-grid"><label class="bb-f">Name<input data-bxt="name" data-i="' + i + '" maxlength="60" value="' + escHtml(t.name) + '"></label><label class="bb-f">Charged<select data-bxt="mode" data-i="' + i + '"><option value="hourly"' + (t.mode !== 'fixed' ? ' selected' : '') + '>by the hour</option><option value="fixed"' + (t.mode === 'fixed' ? ' selected' : '') + '>fixed charge</option></select></label></div>'
+      + '<div class="bx-grid">' + (t.mode === 'fixed' ? '<label class="bb-f">Fixed charge ex GST' + n('fixedEx', i, t.fixedEx) + '</label><label class="bb-f">Hours it takes' + n('workHours', i, t.workHours, '0.25') + '</label>' : '<label class="bb-f">Rate ex GST an hour' + n('rateEx', i, t.rateEx) + '</label><label class="bb-f">Minimum hours' + n('minHours', i, t.minHours, '0.25') + '</label>')
+      + '<label class="bb-f">Uplift %' + n('upliftPct', i, t.upliftPct, '5') + '</label><label class="bb-f">Cost to us an hour ex GST' + n('costPerHour', i, t.costPerHour) + '</label></div>'
+      + '<label class="bb-f">ServiceM8 product (optional)<select data-bxt="code" data-i="' + i + '"><option value="">A new ServiceM8 product is made on Publish</option>' + bxSm8Lab.map(m => '<option value="' + escHtml(m.code) + '"' + (m.code === t.code ? ' selected' : '') + '>' + escHtml(m.code + ' ' + m.name) + '</option>').join('') + '</select></label>'
+      + '<label class="bx-tick"><input type="checkbox" data-bxt="active" data-i="' + i + '"' + (t.active !== false ? ' checked' : '') + '> Offered in the builder</label></div>').join('')
+    + '<div class="bx-row"><button type="button" class="bb-b2" data-bx="typeadd">➕ Add a labour type</button><button type="button" class="bb-b bb-go" data-bx="typesave">Save labour types</button><button type="button" class="bb-link" data-bx="typex">Close</button></div><div id="bx-tmsg" class="rp-small"></div></div>';
+}
+const bxCalc0 = bbCalc;
+bbCalc = function () {
+  bxCalc0(); if (!bxOn()) return;
+  const pb = document.getElementById('bb-parts');   // show where a typed-in or ServiceM8 product came from
+  if (pb && bbForm) [...pb.querySelectorAll('.bb-part')].forEach((el, i) => { const p = bbForm.parts[i]; if (!p || !p.src || p.src === 'reece') return; const sm = el.querySelector('small'); if (sm && !sm.dataset.bx) { sm.dataset.bx = '1'; sm.textContent += ' · ' + (p.src === 'hand' ? 'typed in' + (p.supplier ? ', ' + p.supplier : '') : 'from ServiceM8') + (p.gstFree ? ' · GST free' : '') + (p.unit && p.unit !== 'each' ? ' · per ' + p.unit : ''); } });
+  const g = bbGp(bbForm), gp = document.getElementById('bb-gp');
+  if (gp && g.labPerHour != null) gp.innerHTML += '<div class="eq-small">Labour alone: GP per labour hour ' + bbMoney(g.labPerHour) + '</div>';
+  const own = (bbForm.sundries || []).filter(s => s.showLine && Number(s.amountEx) > 0);
+  if (gp && own.length) gp.innerHTML += '<div class="eq-small">Own line on the quote (not in the bundle price): ' + own.map(s => escHtml(s.name) + ' ' + bbMoney(bxR2(s.amountEx * 1.1))).join(', ') + '</div>';
+  if (document.activeElement && document.activeElement.closest && document.activeElement.closest('#bx-lab, #bx-sun')) bxLive(); else { bxRenderLab(); bxRenderSun(); }
+  bxCheckSoon();
+};
+// update only the live text under each labour / sundries card (never redraw the box being typed in)
+function bxLive() {
+  const f = bbForm;
+  document.querySelectorAll('#bx-lab .bx-card').forEach((c, i) => { const l0 = f.labour[i]; if (!l0) return; const l = bxLab(l0), gpH = l.workHours > 0 ? (l.sellEx - l.costEx) * l.hours / l.workHours : null; const el = c.querySelector('.bx-live'); if (el) el.innerHTML = (l.mode === 'fixed' ? 'Fixed charge' : l.hours + ' h' + (l.minHours > 0 ? ' (minimum ' + l.minHours + ' h)' : '')) + ' · sell ' + bbMoney(l.sellEx * l.hours) + ' ex (' + bbMoney(l.sellInc * l.hours) + ' inc) · cost ' + bbMoney(l.costEx * l.hours) + ' · GP per labour hour <b>' + (gpH == null ? '—' : bbMoney(gpH)) + '</b>'; });
+  document.querySelectorAll('#bx-sun .bx-card').forEach((c, i) => { const s = f.sundries[i]; if (!s) return; const el = c.querySelector('.bx-live'); if (el) el.textContent = bbMoney(bxR2((Number(s.amountEx) || 0) * 1.1)) + ' inc GST' + (Number(s.costEx) > 0 ? ' · GP ' + bxPct(((Number(s.amountEx) || 0) - Number(s.costEx)) / (Number(s.amountEx) || 1)) : ''); });
+}
+const bxRead0 = bbReadForm;
+bbReadForm = function () {
+  const f0 = bbForm, keep = f0 && f0.labour ? f0.labour : [];
+  const f = bxRead0(); if (!bxOn() || !f) return f;
+  f.labour = keep; f.sundries = f.sundries || [];
+  const fresh = new Set();   // a line whose type was just changed takes the new type's rates (not the old boxes)
+  document.querySelectorAll('[data-bxl]').forEach(el => { const i = +el.dataset.i, l = f.labour[i]; if (!l || fresh.has(i)) return; const k = el.dataset.bxl; if (k === 'kind') { if (l.kind !== el.value) { const t = bxAllTypes().find(x => x.id === el.value) || {}; f.labour[i] = { kind: el.value, hours: t.mode === 'fixed' ? 1 : (l.hours || 1) }; fresh.add(i); } } else l[k] = el.value === '' ? null : Number(el.value); });
+  document.querySelectorAll('[data-bxs]').forEach(el => { const s = f.sundries[+el.dataset.i]; if (!s) return; const k = el.dataset.bxs; s[k] = k === 'showLine' ? el.checked : k === 'name' ? el.value : (el.value === '' ? null : Number(el.value)); });
+  return f;
+};
+const bxBody0 = bbDraftBody;
+bbDraftBody = function (f) {
+  if (!bxOn()) return bxBody0(f);
+  return { id: f.id || undefined, editOf: f.editOf || undefined, name: f.name, code: f.code, description: f.description, category: f.category, priceInc: bbGp(f).price,
+    parts: f.parts.map(p => ({ code: p.code, name: p.name, qty: p.qty, costEx: p.costEx, sellInc: p.sellInc, ...(p.equip === true || p.equip === false ? { equip: p.equip } : {}),
+      ...(p.src && p.src !== 'reece' ? { src: p.src, supplier: p.supplier || '', supplierCode: p.supplierCode || '', unit: p.unit || 'each', markupPct: p.markupPct == null ? null : p.markupPct, sellEx: p.sellEx, gstFree: !!p.gstFree, ...(p.uuid ? { uuid: p.uuid } : {}) } : {}) })),
+    labour: (f.labour || []).map(l => { const x = bxLab(l); return { kind: x.kind, name: x.name, code: x.code, mode: x.mode, hours: x.hours, workHours: x.workHours, rateEx: x.rateEx, fixedEx: x.fixedEx, upliftPct: x.upliftPct, minHours: x.minHours, costPerHour: x.costPerHour }; }).filter(l => l.hours > 0),
+    sundries: (f.sundries || []).filter(s => Number(s.amountEx) > 0).map(s => ({ name: s.name || 'Sundries and consumables', amountEx: Number(s.amountEx), costEx: Number(s.costEx) || 0, showLine: !!s.showLine })) };
+};
+const bxSave0 = bbSave;
+bbSave = async function () {
+  if (!bxOn()) return bxSave0();
+  const f = bbReadForm(), msg = document.getElementById('bb-msg');
+  try { const j = await authFetch('/bundle-builder/drafts', { method: 'POST', body: JSON.stringify(bbDraftBody(f)) }); f.id = j.draft.draftId; msg.textContent = '✓ Saved as a draft (every version is kept). Staff cannot see it until you publish it.'; bxWarn(j.warnings); bbLoad(); return true; }
+  catch (e) { msg.textContent = 'Not saved: ' + e.message; return false; }
+};
+function bxWarn(w) { const b = document.getElementById('bx-warn'); if (b) b.innerHTML = (w || []).length ? '<div class="bx-warn"><b>⚠️ Check before you publish</b><ul>' + w.map(x => '<li>' + escHtml(x) + '</li>').join('') + '</ul></div>' : ''; }
+function bxCheckSoon() {
+  clearTimeout(bxChkT);
+  bxChkT = setTimeout(async () => { const f = bbForm; if (!f || !document.getElementById('bx-warn') || !(f.name || f.parts.length)) return; try { const j = await authFetch('/bundle-builder/check', { method: 'POST', body: JSON.stringify(bbDraftBody(f)) }); bxWarn(j.warnings); } catch (e) {} }, 600);
+}
+// the "would" box (old against new) also lists the new ServiceM8 products
+const bxPub0 = bbPublish;
+bbPublish = async function () {
+  await bxPub0(); if (!bxOn()) return;
+  const out = document.getElementById('bb-would'); if (!out || !bbForm || !bbForm.id) return;
+  try { const j = await authFetch('/bundle-builder/drafts/' + bbForm.id + '/publish', { method: 'POST', body: '{}' }); const cr = j.would.servicem8.create || [], box = out.querySelector('.bb-would');
+    if (box && cr.length) box.insertAdjacentHTML('afterbegin', '<div class="bx-new"><b>New ServiceM8 products made first (' + cr.length + ')</b><ul>' + cr.map(c => '<li>' + escHtml(c.body.item_number + ' ' + c.body.name + ': $' + c.body.price + ' ex GST' + (c.body.tax_rate_uuid ? ', GST free' : ', GST')) + '</li>').join('') + '</ul><div class="rp-small">Existing product prices are never changed. Undo switches these off (never deleted).</div></div>'); } catch (e) {}
+};
+// Test this bundle: the bundle on a test quote, priced by the Quote screen (major equipment set aside); nothing saved or sent
+function bxTest() {
+  const f = bbReadForm(), box = document.getElementById('bx-test'); if (!f || !box) return;
+  const g0 = bbGp(f), lab = (f.labour || []).map(bxLab), absorbed = (f.sundries || []).filter(s => !s.showLine && Number(s.amountEx) > 0), own = (f.sundries || []).filter(s => s.showLine && Number(s.amountEx) > 0);
+  const cost = f.parts.reduce((t, p) => t + (Number(p.costEx) || 0) * p.qty, 0) + lab.reduce((t, l) => t + l.costEx * l.hours, 0) + absorbed.reduce((t, s) => t + (Number(s.costEx) || 0), 0);
+  const eq = f.parts.filter(p => Number(p.costEx) >= 50 && p.equip !== false).map(p => ({ code: p.code || p.name, name: p.name, qty: p.qty, unit: Number(p.costEx), retail: Number(p.sellInc) || null }));
+  const saveQ = quote.slice(), saveBC = bundleCosts; let g = null, err = '';
+  try {
+    bundleCosts = Object.assign({}, saveBC || {}, { 'bx-test': { cost: bxR2(cost), unresolved: 0, eq } });
+    quote.length = 0; quote.push({ id: 'bx-test', type: 'bundle', name: f.name || 'Test bundle', code: f.code, price: g0.price, qty: 1 });
+    own.forEach((s, i) => quote.push({ id: 'bx-sun' + i, type: 'labour', name: s.name, code: '', price: bxR2(s.amountEx * 1.1), qty: 1, gpCost: Number(s.costEx) || 0 }));
+    g = calcGP();
+  } catch (e) { err = e.message; } finally { quote.length = 0; saveQ.forEach(i => quote.push(i)); bundleCosts = saveBC; }
+  if (!g) { box.innerHTML = '<div class="cq-warn">Could not price it: ' + escHtml(err) + '</div>'; return; }
+  const total = g0.price + own.reduce((t, s) => t + bxR2(s.amountEx * 1.1), 0), job = g.sellEx > 0 ? (g.sellEx - g.cost) / g.sellEx : null, low = job != null && job < g0.target - 1e-9;
+  box.innerHTML = '<div class="bx-testbox"><b>🧪 On a test quote (nothing saved, nothing sent to ServiceM8)</b>'
+    + '<div class="rp-small">What the client sees (as the quote rules allow):</div><ul><li>' + escHtml(f.name || 'Test bundle') + ': ' + bbMoney(g0.price) + ' inc GST</li>' + own.map(s => '<li>' + escHtml(s.name) + ': ' + bbMoney(bxR2(s.amountEx * 1.1)) + ' inc GST</li>').join('') + '</ul>'
+    + '<div>Total ' + bbMoney(total) + ' inc GST</div>'
+    + '<div class="gp-bar ' + (job == null ? 'none' : low ? 'bad' : 'ok') + '"><span class="gp-pct">Job GP ' + bxPct(job) + '</span><span class="gp-target">Target ' + Math.round(g0.target * 100) + '%</span></div>'
+    + (g.equip && g.equip.length ? '<div class="eq-set">Set aside as major equipment: ' + g.equip.map(e => escHtml(String(e.name).slice(0, 40)) + ' ' + bbMoney(e.inc)).join(', ') + '</div>' : '')
+    + (g0.hours > 0 ? '<div class="eq-small">GP per labour hour: ' + bbMoney(g0.perHour) + '</div>' : '') + '</div>';
+}
+async function bxSearch(q) {
+  const box = document.getElementById('bx-pres'); if (!box) return;
+  clearTimeout(bxSearch.t); if (!q.trim()) { box.innerHTML = ''; return; }
+  bxSearch.t = setTimeout(async () => {
+    let r = []; try { r = (await authFetch('/bundle-builder/products?q=' + encodeURIComponent(q))).products || []; } catch (e) { box.innerHTML = '<div class="cq-warn">' + escHtml(e.message) + '</div>'; return; }
+    const w = q.toLowerCase().split(/\s+/).filter(Boolean);   // Stock edits not yet in ServiceM8 (their own list), not Reece
+    if (typeof seItems !== 'undefined' && Array.isArray(seItems)) for (const it of seItems) { const code = String(it.code || it.item_number || ''); if (!code || /^REC/i.test(code) || /^[0-9]{4,8}(-[0-9]+)?$/.test(code) || r.some(x => x.code === code)) continue; const t = (code + ' ' + (it.name || '')).toLowerCase(); if (w.every(x => t.includes(x))) r.push({ code, name: String(it.name || code), sellEx: Number(it.priceEx || it.sellEx || 0), costEx: Number(it.costEx || 0), gstFree: !!it.gstFree, stock: true }); }
+    bxPick = r.slice(0, 20);
+    box.innerHTML = bxPick.map((p, i) => '<div class="bb-part"><div class="bb-rt"><b>' + escHtml(p.name) + '</b><small>' + escHtml(p.code) + ' · sell ' + bbMoney(p.sellEx) + ' ex · cost ' + bbMoney(p.costEx) + (p.stock ? ' · Stock' : ' · ServiceM8') + '</small></div><button type="button" class="bb-b" data-bxpick="' + i + '">Add</button></div>').join('') || '<div class="rp-small">No non-Reece product found. Use “Add another material” to type it in.</div>';
+  }, 350);
+}
+document.addEventListener('click', e => {
+  const t = e.target; if (!t.closest || !t.closest('#bb-back') || !bxOn()) return;
+  const q = s => t.closest(s), f = bbForm; if (!f) return;
+  const b = q('[data-bx]');
+  if (b) {
+    const k = b.dataset.bx; bbReadForm();
+    if (k === 'hand') { bxHand = { name: '', supplier: '', supplierCode: '', unit: 'each', costEx: '', markupPct: '', sellEx: '', qty: 1, gstFree: false }; return bxRenderHand(); }
+    if (k === 'handx') { bxHand = null; return bxRenderHand(); }
+    if (k === 'handadd') {
+      const h = bxHand, c = bxHandCalc(h), msg = !String(h.name).trim() ? 'Give it a name' : !(bxN(h.costEx) > 0) ? 'Give it a cost' : !(c.sellEx > 0) ? 'Give it a markup % or a sell price' : !(bxN(h.qty) > 0) ? 'Give it a quantity' : '';
+      if (msg) { const l = document.getElementById('bx-hlive'); if (l) l.innerHTML = '<span class="bx-bad">' + escHtml(msg) + '</span>'; return; }
+      f.parts.push({ src: 'hand', code: String(h.supplierCode || '').toUpperCase().replace(/[^A-Z0-9-]/g, ''), name: String(h.name).trim(), supplier: String(h.supplier || '').trim(), supplierCode: String(h.supplierCode || '').trim(), unit: String(h.unit || 'each').trim(), qty: bxN(h.qty), costEx: bxN(h.costEx), markupPct: bxN(h.markupPct), sellEx: c.sellEx, sellInc: c.sellInc, gstFree: !!h.gstFree });
+      bxHand = null; bxRenderHand(); return bbCalc();
+    }
+    if (k === 'addlab') { const t0 = bxAllTypes()[0]; f.labour.push({ kind: t0 ? t0.id : 'standard', hours: t0 && t0.mode === 'fixed' ? 1 : 1 }); bxRenderLab(); return bbCalc(); }
+    if (k === 'addsun') { f.sundries = f.sundries || []; f.sundries.push({ name: 'Sundries and consumables', amountEx: null, costEx: null, showLine: false }); bxRenderSun(); return bbCalc(); }
+    if (k === 'types') { bxEdTypes = JSON.parse(JSON.stringify(bxTypes || [])); return bxRenderTypes(); }
+    if (k === 'typex') { bxEdTypes = null; return bxRenderTypes(); }
+    if (k === 'typeadd') { bxEdTypes.push({ id: 'type' + Date.now().toString(36), name: 'New labour type', mode: 'hourly', rateEx: 0, upliftPct: 0, minHours: 0, costPerHour: 70, code: '', active: true }); return bxRenderTypes(); }
+    if (k === 'typesave') {
+      if (!confirm('Save the labour types and rates?\n\nNew labour lines in the builder use them. Bundles already made keep their own rates. Every version is kept.')) return;
+      authFetch('/bundle-builder/labour-types', { method: 'POST', body: JSON.stringify({ types: bxEdTypes }) }).then(j => { bxTypes = j.types; bxEdTypes = null; bxRenderTypes(); bxRenderLab(); bbCalc(); showToast('Labour types saved'); }).catch(er => { const m = document.getElementById('bx-tmsg'); if (m) m.textContent = 'Not saved: ' + er.message; });
+      return;
+    }
+    if (k === 'test') return bxTest();
+  }
+  const d = q('[data-bxdel]'); if (d) { bbReadForm(); (d.dataset.bxdel === 'lab' ? f.labour : f.sundries).splice(+d.dataset.i, 1); bxRenderLab(); bxRenderSun(); return bbCalc(); }
+  const pk = q('[data-bxpick]'); if (pk) { bbReadForm(); const p = bxPick[+pk.dataset.bxpick]; if (!p) return; const ex = f.parts.find(x => x.code === p.code); if (ex) ex.qty++; else f.parts.push({ src: 'sm8', code: p.code, name: p.name, qty: 1, costEx: p.costEx, sellEx: p.sellEx, sellInc: bxR2(p.gstFree ? p.sellEx : p.sellEx * 1.1), gstFree: !!p.gstFree, ...(p.uuid ? { uuid: p.uuid } : {}) }); return bbCalc(); }
+});
+document.addEventListener('input', e => {
+  const t = e.target; if (!t.closest || !t.closest('#bb-back') || !bxOn()) return;
+  if (t.id === 'bx-ps') return bxSearch(t.value);
+  if (t.matches('[data-bxh]') && bxHand) { bxHand[t.dataset.bxh] = t.type === 'checkbox' ? t.checked : t.value; if (t.dataset.bxh === 'markupPct' && t.value !== '') { bxHand.sellEx = ''; const s = document.querySelector('[data-bxh="sellEx"]'); if (s) s.value = ''; } if (t.dataset.bxh === 'sellEx' && t.value !== '') { bxHand.markupPct = ''; const m = document.querySelector('[data-bxh="markupPct"]'); if (m) m.value = ''; } const c = bxHandCalc(bxHand), l = document.getElementById('bx-hlive'); if (l) l.textContent = 'Sell ' + bbMoney(c.sellEx) + ' ex (' + bbMoney(c.sellInc) + ' inc) each · GP ' + bxPct(c.gp); return; }
+  if (t.matches('[data-bxt]') && bxEdTypes) { const x = bxEdTypes[+t.dataset.i], k = t.dataset.bxt; if (!x) return; x[k] = k === 'active' ? t.checked : (k === 'name' || k === 'mode' || k === 'code') ? t.value : (t.value === '' ? 0 : Number(t.value)); if (k === 'mode') bxRenderTypes(); return; }
+  if (t.matches('[data-bxl], [data-bxs]')) { bbReadForm(); if (t.dataset.bxl === 'kind' || t.type === 'checkbox') { bxRenderLab(); bxRenderSun(); } return bbCalc(); }
+});
+document.addEventListener('change', e => { const t = e.target; if (t && t.matches && t.matches('[data-bxl="kind"], [data-bxt="mode"], [data-bxt="code"], [data-bxs="showLine"], [data-bxh="gstFree"]') && t.closest('#bb-back') && bxOn()) t.dispatchEvent(new Event('input', { bubbles: true })); });
+// the list says plainly that a draft is not seen by staff
+const bxList0 = bbListHtml;
+bbListHtml = function () { const h = bxList0(); return bxOn() ? h.split(' · draft</small>').join(' · draft: staff cannot see it until you publish</small>') : h; };
+// on the quote: a bundle's sundries set to "own line" are added with it (BUNDLE_MORE, the bundle as ServiceM8 and the builder have it)
+const bxAdd0 = addBundle;
+addBundle = function (uuid) {
+  bxAdd0(uuid);
+  const b = bundles.find(x => x.uuid === uuid); if (!b || !Array.isArray(b.sundries) || !b.sundries.length || !(cqFeat && cqFeat.bundleMore)) return;
+  b.sundries.forEach((s, i) => { const id = (typeof scpLineId === 'function' ? scpLineId('bxs_' + uuid + '_' + i) : 'bxs_' + uuid + '_' + i), ex = quote.find(x => x.id === id); if (ex) ex.qty++; else quote.push({ id, type: 'labour', name: String(s.name || 'Sundries'), code: '', price: Number(s.priceInc) || 0, qty: 1, gpCost: Number(s.costEx) || 0 }); });
+  updateQuoteUI();
+};
 
 // ── AI SCOPE FOR BUNDLE JOBS (SCOPE_AI=on) and PAST-TENSE INVOICE DESCRIPTION (INVOICE_PAST=on) ───────────
 // ✨ Suggest a scope: our server's own scope writer (/scope/write, NOT Old Mate's question route, whose rules refuse
