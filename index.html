@@ -12759,11 +12759,11 @@ document.addEventListener('click', e => { const g = e.target.closest && e.target
 // pause. Where the phone has no speech in the browser, the button puts the cursor in the box and says to use the 🎤 on
 // the keyboard (never a dead button). When you stop, "✨ Tidy it with AI" taps the existing Write with AI for that box
 // (its history and undo stay as they are). Text goes in through the normal input event, so drafts and versions keep it.
-function spOn() { return !!(PILOT_UI && CURRENT_USER && typeof cqFeat !== 'undefined' && cqFeat && cqFeat.speakScope); }
+function spkOn() { return !!(PILOT_UI && CURRENT_USER && typeof cqFeat !== 'undefined' && cqFeat && cqFeat.speakScope); }
 const SP_SEL = 'textarea[data-scof="desc"], #ss-text, #q-scope, #q-job-desc';
 let spRec = null, spBox = null, spTidyKey = null;
 function spKey(ta) { if (ta.matches('[data-scof="desc"]')) { const c = ta.closest('[data-sco]'); return c ? 'sco:' + c.dataset.sco : null; } return ta.id === 'q-job-desc' ? 'jd' : null; }
-function spTakeSpoken(key, val) { if (!spOn() || spTidyKey !== key) return ''; spTidyKey = null; return String(val || '').replace(/\s+/g, ' ').trim().slice(0, 2000); }
+function spTakeSpoken(key, val) { if (!spkOn() || spTidyKey !== key) return ''; spTidyKey = null; return String(val || '').replace(/\s+/g, ' ').trim().slice(0, 2000); }
 function spRecClass() { return window.SpeechRecognition || window.webkitSpeechRecognition || null; }
 function spAiBtn(ta) {
   let b = null;
@@ -12810,10 +12810,10 @@ function spToggle(ta, w) {
   try { r.start(); } catch (e) { ta.focus(); spMsg(w, 'Tap the 🎤 on your keyboard to talk.', false); return; }
   spRec = r; spBox = ta; btn.classList.add('on'); btn.textContent = '⏹ Stop'; spMsg(w, 'Listening… talk now. Tap Stop when you are done.', false);
 }
-function spScan() { if (!spOn()) return; document.querySelectorAll(SP_SEL).forEach(spAdd); }
+function spScan() { if (!spkOn()) return; document.querySelectorAll(SP_SEL).forEach(spAdd); }
 function spUnscan() { document.querySelectorAll('.sp-row').forEach(r => r.remove()); document.querySelectorAll('[data-sp-done]').forEach(t => delete t.dataset.spDone); }
 (function spWatch() {
-  let t = null; const run = () => { t = null; if (spOn()) spScan(); else if (document.querySelector('.sp-row')) spUnscan(); };
+  let t = null; const run = () => { t = null; if (spkOn()) spScan(); else if (document.querySelector('.sp-row')) spUnscan(); };
   try { new MutationObserver(() => { if (!t) t = setTimeout(run, 120); }).observe(document.body, { childList: true, subtree: true }); } catch (e) {}
   setTimeout(run, 500);
 })();
