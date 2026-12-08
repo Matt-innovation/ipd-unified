@@ -5194,12 +5194,13 @@ document.addEventListener('click', async e => {
   const btn = e.target.closest && e.target.closest('#ss-ai'); if (!btn || btn.disabled) return;
   const msg = document.getElementById('ss-msg'), S = secGet(), scopes = S.map(x => ({ name: String(x.name || '').trim(), desc: String(x.desc || '').trim() })).filter(x => x.name || x.desc);
   if (!scopes.length) { msg.textContent = 'Write the scopes first (each scope\'s name and wording), then tap this.'; return; }
-  const o = ssGet(); if (o.text.trim() && !confirm('Replace your Scope Summary with a new one from the scopes?\n\nYours:\n' + o.text.slice(0, 400))) return;
+  const o = ssGet(); if (o.text.trim() && !aivOn() && !confirm('Replace your Scope Summary with a new one from the scopes?\n\nYours:\n' + o.text.slice(0, 400))) return;
   btn.disabled = true; btn.textContent = '✨ Writing…'; msg.textContent = '';
   try {
     const j = await authFetch('/scope/write', { method: 'POST', body: JSON.stringify({ mode: 'summary', scopes }) });
     const t = scAiClean(j.text); if (scRefusal(t, scopes.map(x => x.name + ' ' + x.desc).join(' '))) throw new Error('refusal');
-    ssSet({ text: t, show: true, basis: ssBasis() }); const ta = document.getElementById('ss-text'); if (ta) ta.value = t;
+    if (!aivGive({ key: 'ss', find: () => document.getElementById('ss-text'), get: () => ssGet().text || '', set: v => { ssSet({ ...ssGet(), text: v, show: true, basis: ssBasis() }); const ta2 = document.getElementById('ss-text'); if (ta2) ta2.value = v; }, retry: () => { const b2 = document.getElementById('ss-ai'); if (b2) b2.click(); } }, t)) {
+    ssSet({ text: t, show: true, basis: ssBasis() }); const ta = document.getElementById('ss-text'); if (ta) ta.value = t; }
     msg.textContent = 'Read it and change anything you like: the client reads this first.';
   } catch (err) { msg.textContent = 'The AI could not write it just now. Type it in, or try again in a minute. Nothing was lost.'; }
   btn.disabled = false; btn.textContent = '✨ Write with AI (from all the scopes)'; ssRender();
@@ -5225,9 +5226,18 @@ async function scoAi(id, btn) {
   try {
     const j = await authFetch('/scope/write', { method: 'POST', body: JSON.stringify({ mode: 'scope', items, context, name: true }) });
     const t = scAiClean(j.text); if (scRefusal(t, items.map(i => i.name + ' ' + i.desc).join(' ') + ' ' + context)) throw new Error('refusal');
+    const nm = String(j.name || '').trim();
+    if (aivOn()) {   // AI_UNDO: the person's wording and name stay until "Use this"
+      const card = () => document.querySelector('.sco-card[data-sco="' + CSS.escape(id) + '"]'), again = () => { const b2 = card() && card().querySelector('[data-scoai]'); if (b2) scoAi(id, b2); };
+      const fld = f => ({ key: 'sco-' + f + ':' + id, find: () => card() && card().querySelector('[data-scof="' + f + '"]'), get: () => String((secGet().find(y => y.id === id) || {})[f] || ''),
+        set: v => { scoSetField(id, f, v); const el = card() && card().querySelector('[data-scof="' + f + '"]'); if (el) el.value = v; if (f === 'name') renderQuote(); else aivRedraw(); }, retry: again });
+      aivGive(fld('desc'), t);
+      if (nm && nm !== String(x.name || '').trim()) aivGive(fld('name'), nm);
+      note.textContent = 'Your own words are kept. Use the AI version, go back to yours, or try again.';
+      btn.disabled = false; btn.textContent = '✨ Write with AI (wording and name)'; return;
+    }
     scoSetField(id, 'desc', t);
     const c = document.querySelector('.sco-card[data-sco="' + CSS.escape(id) + '"]'), ta = c && c.querySelector('[data-scof="desc"]'); if (ta) ta.value = t;
-    const nm = String(j.name || '').trim();
     if (nm && !String(x.name || '').trim()) { scoSetField(id, 'name', nm); renderQuote(); }
     else if (nm && nm !== x.name) { const s = c && c.querySelector('[data-scosug]'); if (s) { s.hidden = false; s.innerHTML = 'Suggested name: <button type="button" class="sco-chip" data-sconame="' + escHtml(nm) + '">' + escHtml(nm) + '</button>'; } }
     note.textContent = 'Read it and change anything you like: the client reads this.';
@@ -7559,7 +7569,7 @@ document.addEventListener('input', e => {
 // ── REPORT A PROBLEM ─────────────────────────────────────────────────────────
 // Logged-in staff only. Their words plus what the app knows (screen, version, phone, recent errors and — if
 // ticked — the job number and quote lines). Saved on our server and emailed to Matt. Never to ServiceM8.
-const APP_VERSION = '2026-12-08d pilot';   // bump on every release: logged-in phones see the change and refresh (nvCheck)
+const APP_VERSION = '2026-12-08e pilot';   // bump on every release: logged-in phones see the change and refresh (nvCheck)
 const RP_ERRORS = [];
 window.addEventListener('error', e => { RP_ERRORS.push(new Date().toISOString().slice(11, 19) + ' ' + String(e.message || 'error').slice(0, 200) + (e.filename ? ' @' + String(e.filename).split('/').pop() + ':' + e.lineno : '')); if (RP_ERRORS.length > 20) RP_ERRORS.shift(); });
 window.addEventListener('unhandledrejection', e => { RP_ERRORS.push(new Date().toISOString().slice(11, 19) + ' ' + String((e.reason && e.reason.message) || e.reason || 'rejected').slice(0, 200)); if (RP_ERRORS.length > 20) RP_ERRORS.shift(); });
@@ -8960,6 +8970,12 @@ async function scAiDraft() {
   let t, ai = true, notes = [];
   try { const r = await scWrite({ mode: 'scope', items }, input); t = r.text; notes = r.notes; } catch (e) { t = scPlain(items); ai = false; notes = e.notes || []; }
   if (!ai) notes = notes.concat(items.filter(x => x.bundle && !x.desc).map(x => '“' + x.name + '” has no description, so its name was used.')).filter((v, i, a) => a.indexOf(v) === i);
+  if (aivOn()) {
+    if (!ai && box.value.trim()) { msg.textContent = 'The AI could not write it just now. Your text is unchanged.'; return; }
+    const o = aivBox('q-scope', scAiDraft), set0 = o.set;
+    o.set = v => { set0(v); const h2 = document.getElementById('q-scope-use'), u2 = scUse(); u2.delete('quote'); h2.value = ['quote', 'invoice', 'job'].filter(k => u2.has(k)).join(','); h2.dispatchEvent(new Event('input', { bubbles: true })); scSync(); };
+    aivGive(o, t); msg.textContent = (ai ? '✨ AI draft, made only from the bundles and products on this quote.' : 'The AI draft wasn\u2019t available, so this lists the bundles from their own descriptions.') + ' Read it, change anything, then tick "Use this scope".'; return;
+  }
   box.value = t; box.dispatchEvent(new Event('input', { bubbles: true }));
   const h = document.getElementById('q-scope-use'), u = scUse(); u.delete('quote');   // a draft never goes out until a person ticks "Use this scope"
   h.value = ['quote', 'invoice', 'job'].filter(k => u.has(k)).join(','); h.dispatchEvent(new Event('input', { bubbles: true }));
@@ -8971,6 +8987,90 @@ function scAiClear() {
   const h = document.getElementById('q-scope-use'), u = scUse(); u.delete('quote'); h.value = ['quote', 'invoice', 'job'].filter(k => u.has(k)).join(','); h.dispatchEvent(new Event('input', { bubbles: true }));
   document.getElementById('sc-aimsg').textContent = ''; scSync();
 }
+// ── AI VERSIONS (AI_UNDO=on, logged in; Matt 8 Dec): "Write with AI" never loses the person's own words. If the box
+// already has text, the AI version is shown UNDER the box with "Use this" / "Go back to my original" / "Try again", and
+// nothing in the box changes until "Use this". An empty box takes the AI text at once (as before, e.g. the Scope Summary
+// that writes itself). Each box keeps a short history (Original, AI version 1, 2…, Your edit) with Undo / Redo and
+// Restore for any of them, per job. A failed or refusal-style answer never touches the box. Off = as before.
+function aivOn() { return !!(CURRENT_USER && typeof cqFeat !== 'undefined' && cqFeat && cqFeat.aiUndo && !(typeof trPracticeOn === 'function' && trPracticeOn())); }
+const AIV_MAX = 6, aivBoxes = {};
+function aivK(k) { return ((typeof qdJob !== 'undefined' && qdJob) || 'new') + '|' + k; }
+function aivAdd(s, label, text) {
+  if (s.versions.some(v => v.text === text)) return;
+  s.versions.push({ label, text, at: Date.now() });
+  while (s.versions.length > AIV_MAX) s.versions.splice(1, 1);   // the Original is always kept
+}
+function aivBox(id, retry) { return { key: id, find: () => document.getElementById(id), get: () => (document.getElementById(id) || {}).value || '', set: v => { const el = document.getElementById(id); if (el) { el.value = v; el.dispatchEvent(new Event('input', { bubbles: true })); } }, retry }; }
+// a writer has an AI text for a box: true = handled here (the writer must not touch the box itself)
+function aivGive(o, text) {
+  if (!aivOn()) return false;
+  const k = aivK(o.key), s = aivBoxes[k] || (aivBoxes[k] = { versions: [], aiN: 0, applied: [], idx: -1, pending: null, open: false });
+  s.o = o;
+  const cur = String(o.get() || '');
+  if (!s.versions.length) { if (cur.trim()) aivAdd(s, 'Original', cur); }
+  else if (cur.trim()) aivAdd(s, 'Your edit', cur);
+  s.aiN++; aivAdd(s, 'AI version ' + s.aiN, text);
+  if (!s.applied.length) { s.applied = [cur]; s.idx = 0; }
+  if (!cur.trim()) { s.pending = null; aivApply(s, text); }
+  else s.pending = text;
+  aivPanel(o.key);
+  return true;
+}
+function aivSync(s) {   // the person typed since the last step: that text becomes a step (and a version) first
+  const cur = String(s.o.get() || '');
+  if (s.applied[s.idx] === cur) return;
+  if (cur.trim()) aivAdd(s, 'Your edit', cur);
+  s.applied.splice(s.idx + 1); s.applied.push(cur); s.idx = s.applied.length - 1;
+}
+function aivApply(s, text) { aivSync(s); s.applied.splice(s.idx + 1); s.applied.push(text); s.idx = s.applied.length - 1; s.o.set(text); }
+function aivStep(s, d) { if (d < 0) aivSync(s); const j = s.idx + d; if (j < 0 || j >= s.applied.length) return; s.idx = j; s.o.set(s.applied[j]); }
+function aivPanel(key) {
+  const s = aivBoxes[aivK(key)]; if (!s || !s.o) return;
+  const el = s.o.find(); if (!el || !el.parentNode) return;
+  let p = document.querySelector('.aiv[data-aivk="' + CSS.escape(key) + '"]');
+  if (!p) { p = document.createElement('div'); p.className = 'aiv'; p.dataset.aivk = key; }
+  if (el.nextSibling !== p) el.parentNode.insertBefore(p, el.nextSibling);
+  const cur = String(s.o.get() || ''), canU = s.idx > 0 || (s.idx >= 0 && s.applied[s.idx] !== cur), canR = s.idx < s.applied.length - 1;
+  const vs = s.versions.map((v, i) => '<div class="aiv-v' + (v.text === cur ? ' on' : '') + '"><div class="aiv-vh"><b>' + escHtml(v.label) + '</b>' + (v.text === cur ? ' · in the box now' : '') + '</div><div class="aiv-vt">' + escHtml(v.text) + '</div>'
+    + (v.text === cur ? '' : '<button type="button" class="aiv-b" data-aivrestore="' + i + '">Restore this</button>') + '</div>').join('');
+  p.innerHTML = (s.pending !== null ? '<div class="aiv-new"><div class="aiv-h">✨ AI version ' + s.aiN + ' <span>(your text above is unchanged)</span></div><div class="aiv-t">' + escHtml(s.pending) + '</div>'
+      + '<div class="aiv-row"><button type="button" class="aiv-b aiv-use" data-aivuse>✅ Use this</button><button type="button" class="aiv-b aiv-orig" data-aivorig>↩ Go back to my original</button>' + (s.o.retry ? '<button type="button" class="aiv-b" data-aivagain>✨ Try again</button>' : '') + '</div></div>' : '')
+    + '<div class="aiv-bar"><button type="button" class="aiv-b" data-aivundo' + (canU ? '' : ' disabled') + '>↶ Undo</button><button type="button" class="aiv-b" data-aivredo' + (canR ? '' : ' disabled') + '>↷ Redo</button>'
+      + '<button type="button" class="aiv-b" data-aivlist>🕘 Versions (' + s.versions.length + ') ' + (s.open ? '▲' : '▼') + '</button>' + (s.pending === null && s.o.retry ? '<button type="button" class="aiv-b" data-aivagain>✨ Try again</button>' : '') + '</div>'
+    + (s.open ? '<div class="aiv-list">' + vs + '</div>' : '');
+}
+document.addEventListener('click', e => {
+  const b = e.target.closest && e.target.closest('.aiv button'); if (!b) return;
+  e.stopPropagation();
+  const key = b.closest('.aiv').dataset.aivk, s = aivBoxes[aivK(key)]; if (!s || !s.o) return;
+  if (b.hasAttribute('data-aivuse')) { const t = s.pending; s.pending = null; aivApply(s, t); showToast('AI version in. Undo takes it back.'); }
+  else if (b.hasAttribute('data-aivorig')) { s.pending = null; showToast('Kept your own text.'); }
+  else if (b.hasAttribute('data-aivagain')) { if (s.o.retry) s.o.retry(); return; }
+  else if (b.hasAttribute('data-aivundo')) aivStep(s, -1);
+  else if (b.hasAttribute('data-aivredo')) aivStep(s, 1);
+  else if (b.hasAttribute('data-aivlist')) s.open = !s.open;
+  else if (b.hasAttribute('data-aivrestore')) { const v = s.versions[+b.dataset.aivrestore]; if (v) { s.pending = null; aivApply(s, v.text); showToast('Restored: ' + v.label); } }
+  aivPanel(key);
+}, true);
+document.addEventListener('input', e => { const p = e.target && e.target.nextSibling; if (p && p.classList && p.classList.contains('aiv')) setTimeout(() => aivPanel(p.dataset.aivk), 0); });
+// boxes drawn again (scope cards, summary, another job opened): panels follow; other jobs' panels go
+function aivRedraw() {
+  document.querySelectorAll('.aiv').forEach(p => { if (!aivBoxes[aivK(p.dataset.aivk)] || !aivOn()) p.remove(); });
+  if (!aivOn()) return;
+  const pre = ((typeof qdJob !== 'undefined' && qdJob) || 'new') + '|';
+  Object.keys(aivBoxes).forEach(k => { if (k.startsWith(pre)) aivPanel(k.slice(pre.length)); });
+}
+if (typeof renderQuote === 'function') { const aivRQ = renderQuote; renderQuote = function () { const r = aivRQ.apply(this, arguments); try { aivRedraw(); } catch (e) {} return r; }; }
+if (typeof ssRender === 'function') { const aivSS = ssRender; ssRender = function () { const r = aivSS.apply(this, arguments); try { aivRedraw(); } catch (e) {} return r; }; }
+(function aivCss() {
+  const st = document.createElement('style');
+  st.textContent = '.aiv{margin:6px 0 10px;font-size:14px}.aiv-new{border:2px solid #7c3aed;background:#f5f3ff;border-radius:12px;padding:10px;margin-bottom:6px;color:#1f2937}.aiv-h{font-weight:800;color:#5b21b6;margin-bottom:4px}.aiv-h span{font-weight:500;color:#6b7280;font-size:12px}'
+    + '.aiv-t{white-space:pre-wrap;line-height:1.4;max-height:40vh;overflow:auto;background:#fff;border-radius:8px;padding:8px;border:1px solid #ddd6fe}.aiv-row,.aiv-bar{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}'
+    + '.aiv-b{min-height:44px;padding:4px 12px;border-radius:10px;border:1px solid var(--border2,#d1d5db);background:var(--surface2,#f3f4f6);color:var(--text,#111);font:600 14px var(--font,inherit);cursor:pointer}.aiv-b[disabled]{opacity:.4}'
+    + '.aiv-use{background:#16a34a;border-color:#16a34a;color:#fff}.aiv-orig{background:#fff;border:2px solid #374151}.aiv-bar .aiv-b{min-height:40px;font-size:13px;padding:2px 10px}'
+    + '.aiv-list{margin-top:6px;display:grid;gap:6px}.aiv-v{border:1px solid var(--border2,#e5e7eb);border-radius:10px;padding:8px;background:var(--surface,#fff);color:var(--text,#111)}.aiv-v.on{border-color:#16a34a}.aiv-vh{font-size:12px;color:var(--text-mid,#6b7280);margin-bottom:3px}.aiv-vt{white-space:pre-wrap;font-size:13px;max-height:120px;overflow:auto}.aiv-v .aiv-b{margin-top:6px;min-height:38px}';
+  document.head.appendChild(st);
+})();
 // past tense without AI: the common verbs at the start of each clause
 const IP_VERBS = { supply: 'supplied', install: 'installed', remove: 'removed', dispose: 'disposed', reconnect: 'reconnected', connect: 'connected', disconnect: 'disconnected', test: 'tested', commission: 'commissioned', replace: 'replaced', fit: 'fitted', repair: 'repaired', unblock: 'unblocked', clear: 'cleared', check: 'checked', seal: 'sealed', cap: 'capped', run: 'ran', lay: 'laid', set: 'set', make: 'made', clean: 'cleaned', flush: 'flushed', adjust: 'adjusted', provide: 'provided', relocate: 'relocated', extend: 'extended', upgrade: 'upgraded', inspect: 'inspected', jet: 'jetted', excavate: 'excavated', backfill: 'backfilled', tidy: 'tidied', reinstate: 'reinstated', drain: 'drained', fill: 'filled', mount: 'mounted', attach: 'attached', secure: 'secured', pressure: 'pressure', leave: 'left' };
 function ipPastPlain(t) {
@@ -9003,11 +9103,13 @@ async function ipOpen() {
 }
 async function ipDraft(src) {
   const ta = document.getElementById('ip-text'), msg = document.getElementById('ip-msg'); if (!ta) return;
-  ta.value = ''; msg.textContent = '✨ Putting it in past tense…';
+  if (!aivOn()) ta.value = ''; msg.textContent = '✨ Putting it in past tense…';
   let t, ai = true;
   try { t = (await scWrite({ mode: 'past', text: src.text }, src.text)).text; } catch (e) { t = ipPastPlain(src.text); ai = false; }
   if (!document.getElementById('ip-text')) return;
-  ta.value = t; msg.textContent = (ai ? 'AI draft.' : 'The AI draft wasn\u2019t available, so the verbs were changed to past tense here.') + ' Check it before writing.';
+  if (aivOn() && !ai && ta.value.trim()) { msg.textContent = 'The AI could not write it just now. Your text is unchanged.'; return; }
+  if (!aivGive({ key: 'ip-text', find: () => document.getElementById('ip-text'), get: () => (document.getElementById('ip-text') || {}).value || '', set: v => { const x = document.getElementById('ip-text'); if (x) x.value = v; }, retry: () => ipDraft(src) }, t)) ta.value = t;
+  msg.textContent = (ai ? 'AI draft.' : 'The AI draft wasn\u2019t available, so the verbs were changed to past tense here.') + ' Check it before writing.';
 }
 async function ipWrite(job) {
   const text = (document.getElementById('ip-text').value || '').trim(), msg = document.getElementById('ip-msg');
@@ -9027,7 +9129,7 @@ function ipSync() {
 }
 document.addEventListener('click', e => {
   const t = e.target; if (!t.closest) return;
-  if (t.closest('#sc-aidraft')) { if (((document.getElementById('q-scope') || {}).value || '').trim() && !confirm('Replace the scope in the box with a new draft?')) return; return scAiDraft(); }
+  if (t.closest('#sc-aidraft')) { if (((document.getElementById('q-scope') || {}).value || '').trim() && !aivOn() && !confirm('Replace the scope in the box with a new draft?')) return; return scAiDraft(); }
   if (t.closest('#sc-aiclear')) { if (((document.getElementById('q-scope') || {}).value || '').trim() && !confirm('Clear the scope of work?')) return; return scAiClear(); }
   if (t.closest('#ip-open')) return ipOpen();
 });
@@ -10268,12 +10370,13 @@ function soConfirmJobDesc(job, text) {
 async function soWriteAi() {
   const jd = document.getElementById('q-job-desc'), items = scItems();
   if (!items.length) return showToast('Add bundles or products first');
-  if (jd.value.trim() && !confirm('Replace the Scope of Work you typed with an AI draft?\n\n(Cancel keeps what you typed.)')) return;
+  if (jd.value.trim() && !aivOn() && !confirm('Replace the Scope of Work you typed with an AI draft?\n\n(Cancel keeps what you typed.)')) return;
   soNote('✨ Writing a draft…');
   let t, okAi = true, notes = [];
   try { const r = await scWrite({ mode: 'scope', items }, items.map(x => x.name + ' ' + x.desc).join(' ')); t = r.text; notes = r.notes; } catch (e) { t = scPlain(items); okAi = false; notes = e.notes || []; }
   if (!okAi) notes = notes.concat(items.filter(x => x.bundle && !x.desc).map(x => '“' + x.name + '” has no description, so its name was used.')).filter((v, i, a) => a.indexOf(v) === i);
-  jd.value = t; jd.dispatchEvent(new Event('input', { bubbles: true }));
+  if (aivOn() && !okAi && jd.value.trim()) { soNote('The AI could not write it just now. Your text is unchanged.'); return; }
+  if (!aivGive(aivBox('q-job-desc', soWriteAi), t)) { jd.value = t; jd.dispatchEvent(new Event('input', { bubbles: true })); }
   soNote((okAi ? '✨ AI draft, made only from the bundles and products on this quote.' : 'The AI draft wasn’t available, so this lists the bundles from their own descriptions.') + ' Read it and change anything before sending.' + (notes.length ? ' For the owner: ' + notes.join(' ') : ''));
   scSync();
 }
@@ -10282,11 +10385,12 @@ async function soInvAi() {
   const lines = quote.filter(i => i.id !== 'discount' && i.type !== 'labour').map(i => (Number(i.qty) !== 1 ? i.qty + ' x ' : '') + i.name);
   const src = jdv || (lines.length ? 'Supply and install ' + lines.join(', ') + '.' : '');
   if (!src) return showToast('Type the Scope of Work first');
-  if (inv.value.trim() && !confirm('Replace the invoice description you typed with an AI draft?')) return;
+  if (inv.value.trim() && !aivOn() && !confirm('Replace the invoice description you typed with an AI draft?')) return;
   soNote('✨ Writing the invoice description in past tense…');
   let t, okAi = true;
   try { t = (await scWrite({ mode: 'past', text: src + (jdv && lines.length ? '\nQuote lines: ' + lines.join(', ').slice(0, 300) : '') }, src)).text; } catch (e) { t = ipPastPlain(src); okAi = false; }
-  inv.value = t; inv.dispatchEvent(new Event('input', { bubbles: true }));
+  if (aivOn() && !okAi && inv.value.trim()) { soNote('The AI could not write it just now. Your text is unchanged.'); return; }
+  if (!aivGive(aivBox('q-invoice-desc', soInvAi), t)) { inv.value = t; inv.dispatchEvent(new Event('input', { bubbles: true })); }
   soNote((okAi ? '✨ AI draft (past tense).' : 'The AI draft wasn’t available, so the verbs were changed to past tense here.') + ' Check it before sending.');
 }
 document.addEventListener('click', e => {
