@@ -8013,7 +8013,7 @@ const qdKey = () => CURRENT_USER && CURRENT_USER.id ? 'ipd_qdraft_' + (typeof tr
 const qdOn = () => !!(CURRENT_USER && PILOT_UI && qdKey());
 function qdRead() { try { const st = JSON.parse(localStorage.getItem(qdKey()) || 'null'); if (st && st.drafts) return st; } catch (e) {} return { current: '', drafts: {} }; }
 function qdWrite(st) { try { localStorage.setItem(qdKey(), JSON.stringify(st)); return true; } catch (e) { showToast('⚠ Phone storage full — the draft could not be saved'); return false; } }
-const qdTexts = () => { const o = {}; document.querySelectorAll('[data-qtext]').forEach(t => (o[t.dataset.qtext] = t.value)); return o; };
+const qdTexts = () => { const o = {}; document.querySelectorAll('[data-qtext]').forEach(t => { if (t.dataset.qtext === 'ipd_dsonly' && !t.value) return; o[t.dataset.qtext] = t.value; }); return o; };   // DISC_STEP: the one-scope discount is kept only when set (the server keeps a limited number of texts)
 const qdSnap = () => ({ job: qdJob, lines: JSON.parse(JSON.stringify(quote)), jobType: quoteJobType, discountPct: quoteDiscountPct, texts: qdTexts(), swms: JSON.parse(JSON.stringify(swState)), forJob: (typeof qfFor !== 'undefined' && qfFor) ? { ...qfFor } : null, savedAt: Date.now() });
 const qdHas = d => !!d && ((d.lines || []).length > 0 || Object.entries(d.texts || {}).some(([k, v]) => k !== 'ipd_scope_use' && k !== 'ipd_inv_mode' && k !== 'ipd_ladder' && v && String(v).trim()));
 const qdBody = d => JSON.stringify([d.lines, d.jobType, d.discountPct, d.texts, d.swms || null]);
