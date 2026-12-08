@@ -529,6 +529,7 @@ body.dark .sco-next{background:#064e3b;color:#d1fae5}
 .sco-chips{display:flex;flex-wrap:wrap;gap:8px;margin:8px 0}
 .sco-chip{min-height:40px;padding:6px 12px;border-radius:20px;border:1.5px solid var(--border);background:var(--surface);color:var(--text);font-size:14px}
 .sco-sug{margin:6px 0;font-size:14px}
+/* SPEAK_SCOPE */.sp-row{margin:6px 0 2px;display:flex;flex-wrap:wrap;align-items:center}.sp-row [hidden]{display:none!important}.sp-row button.sp-btn,.sp-row button.sp-tidy{display:inline-flex;align-items:center;justify-content:center;min-height:48px;min-width:130px;padding:0 16px;margin:4px 8px 4px 0;border-radius:12px;border:2px solid #4f46e5;background:#fff;color:#4f46e5;font-size:17px;font-weight:700}.sp-row button.sp-btn.on{background:#dc2626;border-color:#dc2626;color:#fff}.sp-row button.sp-tidy{background:#4f46e5;color:#fff}.sp-row .sp-msg{flex-basis:100%;font-size:14px;color:#374151;margin:2px 0 6px}
 .sco-ai{display:block;width:100%;min-height:52px;margin:10px 0 4px;border-radius:12px;border:0;background:#4f46e5;color:#fff;font-size:17px;font-weight:700}
 .sco-ainote{font-size:14px;color:var(--text-mid)}
 .sco-lines{margin:12px 0 6px}
@@ -5267,11 +5268,12 @@ async function scoAi(id, btn) {
   const items = mem.filter(i => i.type === 'bundle' || i.type === 'reece').map(i => { const b = scoBundleOf(i); return { qty: Number(i.qty) || 1, name: String(i.name || '').replace(/\s+/g, ' ').trim(), desc: b && b.notes ? String(b.notes).replace(/\s+/g, ' ').trim() : '', bundle: i.type === 'bundle', bundleUuid: i.type === 'bundle' ? String(i.id) : '' }; });
   const hours = mem.filter(i => i.type === 'labour').map(i => i.name).join(', ');
   const context = [String(x.name || '').trim(), hours ? 'labour: ' + hours : '', mem.filter(i => i.kind === 'materials').map(i => i.name).join(', ')].filter(Boolean).join('; ');
-  if (!items.length && !context) { note.textContent = 'Add something to this scope first (or type its name).'; return; }
+  const spk = typeof spTakeSpoken === 'function' ? spTakeSpoken('sco:' + id, x.desc) : '';   // SPEAK_SCOPE: the spoken words, after Tidy it with AI
+  if (!items.length && !context && !spk) { note.textContent = 'Add something to this scope first (or type its name).'; return; }
   btn.disabled = true; btn.textContent = '✨ Writing…'; note.textContent = '';
   try {
-    const j = await authFetch('/scope/write', { method: 'POST', body: JSON.stringify({ mode: 'scope', items, context, name: true }) });
-    const t = scAiClean(j.text); if (scRefusal(t, items.map(i => i.name + ' ' + i.desc).join(' ') + ' ' + context)) throw new Error('refusal');
+    const j = await authFetch('/scope/write', { method: 'POST', body: JSON.stringify({ mode: 'scope', items, context, name: true, ...(spk ? { spoken: spk } : {}) }) });
+    const t = scAiClean(j.text); if (scRefusal(t, items.map(i => i.name + ' ' + i.desc).join(' ') + ' ' + context + ' ' + spk)) throw new Error('refusal');
     const nm = String(j.name || '').trim();
     if (aivOn()) {   // AI_UNDO: the person's wording and name stay until "Use this"
       const card = () => document.querySelector('.sco-card[data-sco="' + CSS.escape(id) + '"]'), again = () => { const b2 = card() && card().querySelector('[data-scoai]'); if (b2) scoAi(id, b2); };
@@ -11159,12 +11161,12 @@ function soConfirmJobDesc(job, text) {
   return confirm('Job ' + job + ' already has a job description in ServiceM8.\n\nNow in ServiceM8:\n' + s.slice(0, 500) + '\n\nYour Scope of Work:\n' + text.slice(0, 500) + '\n\nOK = replace it (the old one is kept in our archive). Cancel = leave ServiceM8’s as it is and send the rest.');
 }
 async function soWriteAi() {
-  const jd = document.getElementById('q-job-desc'), items = scItems();
-  if (!items.length) return showToast('Add bundles or products first');
+  const jd = document.getElementById('q-job-desc'), items = scItems(), spk = typeof spTakeSpoken === 'function' ? spTakeSpoken('jd', jd.value) : '';
+  if (!items.length && !spk) return showToast('Add bundles or products first');
   if (jd.value.trim() && !aivOn() && !confirm('Replace the Scope of Work you typed with an AI draft?\n\n(Cancel keeps what you typed.)')) return;
   soNote('✨ Writing a draft…');
   let t, okAi = true, notes = [];
-  try { const r = await scWrite({ mode: 'scope', items }, items.map(x => x.name + ' ' + x.desc).join(' ')); t = r.text; notes = r.notes; } catch (e) { t = scPlain(items); okAi = false; notes = e.notes || []; }
+  try { const r = await scWrite({ mode: 'scope', items, ...(spk ? { spoken: spk } : {}) }, items.map(x => x.name + ' ' + x.desc).join(' ') + ' ' + spk); t = r.text; notes = r.notes; } catch (e) { t = scPlain(items); okAi = false; notes = e.notes || []; }
   if (!okAi) notes = notes.concat(items.filter(x => x.bundle && !x.desc).map(x => '“' + x.name + '” has no description, so its name was used.')).filter((v, i, a) => a.indexOf(v) === i);
   if (aivOn() && !okAi && jd.value.trim()) { soNote('The AI could not write it just now. Your text is unchanged.'); return; }
   if (!aivGive(aivBox('q-job-desc', soWriteAi), t)) { jd.value = t; jd.dispatchEvent(new Event('input', { bubbles: true })); }
@@ -12743,6 +12745,70 @@ document.addEventListener('click', e => { const g = e.target.closest && e.target
   + '.qc-list{max-height:60vh;overflow:auto;margin-top:8px}.qc-item{display:block;width:100%;min-height:52px;text-align:left;padding:10px 12px;margin:6px 0;border:1px solid var(--border2);border-radius:10px;background:var(--surface);color:var(--text);font-size:16px}'
   + '.qc-trow.off .qc-item{opacity:.55}.qc-tact{display:flex;gap:8px;margin:-2px 0 8px}.qc-small,.qc-close{min-height:44px;padding:8px 14px;border-radius:10px;border:1px solid var(--border2);background:var(--surface);color:var(--text);font-size:15px}.qc-save{margin-top:8px}';
   document.head.appendChild(st); })();
+// ── SPEAK THE SCOPE (SPEAK_SCOPE=on, logged in; Matt 8 Dec, item 5) ─────────────────────────────────────────────────
+// A big 🎤 Speak button under each scope box, the Scope Summary, the scope of work and the job description. Tap to talk:
+// the words go into the box as you speak (added after what is there), tap again to stop; it stops by itself after a
+// pause. Where the phone has no speech in the browser, the button puts the cursor in the box and says to use the 🎤 on
+// the keyboard (never a dead button). When you stop, "✨ Tidy it with AI" taps the existing Write with AI for that box
+// (its history and undo stay as they are). Text goes in through the normal input event, so drafts and versions keep it.
+function spOn() { return !!(PILOT_UI && CURRENT_USER && typeof cqFeat !== 'undefined' && cqFeat && cqFeat.speakScope); }
+const SP_SEL = 'textarea[data-scof="desc"], #ss-text, #q-scope, #q-job-desc';
+let spRec = null, spBox = null, spTidyKey = null;
+function spKey(ta) { if (ta.matches('[data-scof="desc"]')) { const c = ta.closest('[data-sco]'); return c ? 'sco:' + c.dataset.sco : null; } return ta.id === 'q-job-desc' ? 'jd' : null; }
+function spTakeSpoken(key, val) { if (!spOn() || spTidyKey !== key) return ''; spTidyKey = null; return String(val || '').replace(/\s+/g, ' ').trim().slice(0, 2000); }
+function spRecClass() { return window.SpeechRecognition || window.webkitSpeechRecognition || null; }
+function spAiBtn(ta) {
+  let b = null;
+  if (ta.matches('[data-scof="desc"]')) { const c = ta.closest('.sco-card, .scp-body, [data-sco]'); b = c && c.querySelector('[data-scoai]'); }
+  else if (ta.id === 'q-job-desc') b = document.getElementById('so-ai');   // the Scope Summary AI writes from the scopes, not the box, so no Tidy there
+  return b && !b.hidden && !b.disabled && b.offsetParent ? b : null;
+}
+function spMsg(w, t, ai) {
+  const m = w.querySelector('.sp-msg'); m.textContent = t; m.hidden = !t;
+  const a = w.querySelector('.sp-tidy'); a.hidden = !ai;
+}
+function spAdd(ta) {
+  if (ta.dataset.spDone) return; ta.dataset.spDone = '1';
+  const w = document.createElement('div'); w.className = 'sp-row';
+  w.innerHTML = '<button type="button" class="sp-btn">🎤 Speak</button><button type="button" class="sp-tidy" hidden>✨ Tidy it with AI</button><div class="sp-msg" role="status" hidden></div>';
+  const lab = ta.closest('label'); (lab || ta).after(w);
+  w.querySelector('.sp-btn').addEventListener('click', () => spToggle(ta, w));
+  w.querySelector('.sp-tidy').addEventListener('click', () => { const b = spAiBtn(ta); spMsg(w, '', false); if (b) { spTidyKey = spKey(ta); b.click(); setTimeout(() => { spTidyKey = null; }, 3000); } });
+}
+function spStop() { if (spRec) { try { spRec.stop(); } catch (e) {} } }
+function spToggle(ta, w) {
+  const btn = w.querySelector('.sp-btn');
+  if (spRec && spBox === ta) { spStop(); return; }
+  if (spRec) spStop();
+  const R = spRecClass();
+  if (!R) { ta.focus(); spMsg(w, 'Tap the 🎤 on your keyboard to talk.', false); return; }
+  const r = new R(); r.lang = 'en-AU'; r.interimResults = true; r.continuous = false;
+  const start = ta.value, sep = start && !/\s$/.test(start) ? ' ' : '';
+  let finalText = '', any = false;
+  const put = (txt) => { ta.value = (start + sep + txt).slice(0, Number(ta.maxLength) > 0 ? ta.maxLength : 100000); ta.dispatchEvent(new Event('input', { bubbles: true })); };
+  r.onresult = (e) => {
+    let interim = ''; any = true;
+    for (let i = e.resultIndex; i < e.results.length; i++) { const t = e.results[i][0].transcript; if (e.results[i].isFinal) finalText += t; else interim += t; }
+    put((finalText + interim).trim());
+  };
+  r.onerror = (e) => {
+    const c = e && e.error;
+    spMsg(w, c === 'not-allowed' || c === 'service-not-allowed' ? 'The microphone is blocked. Allow the microphone for this app in your phone settings, or tap the 🎤 on your keyboard.' : c === 'no-speech' ? 'Nothing heard. Tap 🎤 Speak and try again.' : 'Speaking stopped. Tap 🎤 Speak to try again, or use the 🎤 on your keyboard.', false);
+  };
+  r.onend = () => {
+    spRec = null; spBox = null; btn.classList.remove('on'); btn.textContent = '🎤 Speak';
+    if (any) { ta.value = (start + sep + finalText.trim()).trim() || ta.value; ta.dispatchEvent(new Event('input', { bubbles: true })); ta.dispatchEvent(new Event('change', { bubbles: true })); const b = spAiBtn(ta); spMsg(w, b ? 'Done. Tap ✨ Tidy it with AI to turn it into proper wording, or change it yourself.' : 'Done.', !!b); }
+  };
+  try { r.start(); } catch (e) { ta.focus(); spMsg(w, 'Tap the 🎤 on your keyboard to talk.', false); return; }
+  spRec = r; spBox = ta; btn.classList.add('on'); btn.textContent = '⏹ Stop'; spMsg(w, 'Listening… talk now. Tap Stop when you are done.', false);
+}
+function spScan() { if (!spOn()) return; document.querySelectorAll(SP_SEL).forEach(spAdd); }
+function spUnscan() { document.querySelectorAll('.sp-row').forEach(r => r.remove()); document.querySelectorAll('[data-sp-done]').forEach(t => delete t.dataset.spDone); }
+(function spWatch() {
+  let t = null; const run = () => { t = null; if (spOn()) spScan(); else if (document.querySelector('.sp-row')) spUnscan(); };
+  try { new MutationObserver(() => { if (!t) t = setTimeout(run, 120); }).observe(document.body, { childList: true, subtree: true }); } catch (e) {}
+  setTimeout(run, 500);
+})();
 </script>
 <div id="side-menu" aria-hidden="true"><div class="sm-back" onclick="smClose()"></div><nav class="sm-panel" aria-label="Menu"><div class="sm-hd"><span>Menu</span><button class="sm-close" onclick="smClose()" aria-label="Close menu">✕</button></div><div class="sm-list" id="sm-list"></div><div class="sm-ver" id="sm-ver"></div></nav></div>
 </body>
