@@ -1114,6 +1114,17 @@ body.dt #app{margin-left:var(--dt-w);max-width:none}
 body.dt .bottom-nav{display:none!important}
 body.dt .hub-sheet,body.dt .bb-back,body.dt .tk-back{left:var(--dt-w)}
 body.dt #hub-sheet.qp-wide .hub-sheet-in{max-width:none;margin:0 24px}
+.sv-ro{margin-left:auto;font-size:12px;color:#6b7280;background:#eef2ff;border-radius:999px;padding:3px 10px}
+.sv-tools{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:0 0 10px}.sv-tools .k-input{min-height:38px}#sv-q,#sv-cq{flex:1;min-width:260px}.sv-days{width:auto}.sv-wk{min-width:200px;text-align:center}
+.sv-wrap{grid-template-columns:minmax(0,1fr) 460px}.sv-wrap #sv-panel[hidden]{display:none}.sv-wrap:has(#sv-panel[hidden]){grid-template-columns:minmax(0,1fr)}
+.sv-paid{color:#15803d;font-weight:700;font-size:12.5px;white-space:nowrap}.sv-unpaid{color:#b91c1c;font-weight:700;font-size:12.5px}.sv-dim{color:#9ca3af;font-size:12.5px}
+.sv-sec{margin:4px 0 8px;line-height:1.4}.sv-grid{display:grid;grid-template-columns:110px 1fr;gap:4px 10px;font-size:14px;margin:6px 0 10px}
+.sv-btns{display:flex;gap:8px;flex-wrap:wrap;margin:6px 0}.sv-h{font-size:12px;font-weight:800;text-transform:uppercase;letter-spacing:.04em;color:#5b6472;margin:12px 0 4px}
+.sv-row{padding:6px 0;border-top:1px solid #f1f5f9;font-size:14px}.sv-text{white-space:pre-wrap;font-size:14px}
+.sv-jrow{display:flex;justify-content:space-between;gap:8px;width:100%;text-align:left;font:inherit;border:0;border-top:1px solid #f1f5f9;background:none;padding:8px 2px;cursor:pointer}.sv-jrow:hover{background:#f8fafc}.sv-jrow small{display:block;color:#6b7280;font-size:12px}
+.sv-week{display:grid;grid-template-columns:repeat(7,minmax(140px,1fr));gap:8px;overflow-x:auto}.sv-day{background:#fff;border-radius:12px;padding:8px;min-height:160px;border:1px solid #e5e7eb}.sv-day.today{border-color:var(--orange);box-shadow:inset 0 3px 0 var(--orange)}
+.sv-dh{font-weight:800;font-size:13px;margin:0 0 6px}.sv-dh small{color:#6b7280}
+.sv-visit{display:block;width:100%;text-align:left;font:inherit;font-size:12.5px;background:#f8fafc;border:1px solid #e5e7eb;border-radius:8px;padding:6px;margin:0 0 6px;cursor:pointer}.sv-visit:hover{border-color:var(--orange)}.sv-visit small{color:#6b7280}
 /* DESKTOP quote builder (desktop plan step 6): every step shows its name; the page uses the width (same quote engine) */
 body.dt #gq-bar .gq-step .gq-t,body.dt .slb-on .slb-row .gq-step .gq-t{display:block!important}
 body.dt #gq-bar .gq-step{flex-direction:row;gap:6px;min-height:40px}
@@ -6136,6 +6147,7 @@ function setUser(u) {
   document.getElementById('me-sched-btn').hidden = !u.canManageUsers;
   if (typeof renderHome === 'function') renderHome();
   if (typeof kioskRefreshSummary === 'function') kioskRefreshSummary();
+  if (typeof svLoadCfg === 'function') svLoadCfg();
   if (typeof dirRefresh === 'function') dirRefresh();
   if (typeof guideRefresh === 'function') guideRefresh();
   if (typeof socialRefresh === 'function') socialRefresh().then(() => sUploadLoop());
@@ -6357,12 +6369,103 @@ function dtOffHere() { try { return localStorage.getItem('ipd_dt_off') === '1'; 
 function dtOn() { return !!(CURRENT_USER && CURRENT_USER.desktop && dtDevice() && !dtOffHere()); }
 function dtSet(off) { try { if (off) localStorage.setItem('ipd_dt_off', '1'); else localStorage.removeItem('ipd_dt_off'); } catch (e) {} smClose(); smRender(); if (typeof dttLoad === 'function') dttLoad(false); if (typeof showToast === 'function') showToast(off ? 'Desktop layout off on this computer. Turn it back on from ☰ Menu.' : 'Desktop layout on'); }
 document.addEventListener('click', e => { const b = e.target.closest && e.target.closest('[data-dtset]'); if (!b) return; e.stopPropagation(); dtSet(b.dataset.dtset === 'off'); }, true);
+// ── SERVICEM8 VIEW (desktop plan step 7; owners; switch SM8_VIEW on the server; desktop layout only) ────────────────
+// Jobs, Clients and Schedule read straight from ServiceM8. READ ONLY: the server only GETs; nothing here writes anywhere.
+let svCfg = null;
+function svOn() { return !!(svCfg && svCfg.on && document.body.classList.contains('dt')); }
+async function svLoadCfg() { if (!CURRENT_USER || !CURRENT_USER.desktop) { svCfg = null; return; } try { svCfg = await authFetch('/sm8/status'); } catch (e) { svCfg = null; } if (typeof smRender === 'function') smRender(); }
+const svMoney = v => '$' + Number(v || 0).toLocaleString('en-AU', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+const svDay = d => { const x = new Date(String(d).slice(0, 10) + 'T00:00:00'); return isNaN(x) ? '' : x.toLocaleDateString('en-AU', { weekday: 'short', day: 'numeric', month: 'short' }); };
+const svTime = s => { const m = /(\d{2}):(\d{2})/.exec(String(s).slice(11)); if (!m) return ''; const h = +m[1]; return ((h + 11) % 12 + 1) + ':' + m[2] + (h >= 12 ? 'pm' : 'am'); };
+const svSt = { jobs: { status: '', q: '', days: 90, sel: null }, clients: { q: '', sel: null }, sched: { from: null, sel: null } };
+function svPage(title, body) {
+  hubSheet('<div class="hub-sh-head"><button class="k-btn ghost" data-close>✕ Close</button><b>' + title + '</b><span class="sv-ro">Read only · from ServiceM8</span></div><div id="sv-root">' + body + '</div>');
+  const sh = document.getElementById('hub-sheet'); sh.classList.add('qp-wide');
+  sh.onclick = e => { if (e.target.closest('[data-close]')) hubSheetClose(); else svClick(e); };
+  return document.getElementById('sv-root');
+}
+const svStatusPill = s => '<span class="qp-pill ' + ({ Quote: 'sent', 'Work Order': 'viewed', Completed: 'won', Unsuccessful: 'lost' }[s] || '') + '">' + escHtml(s) + '</span>';
+const svPaid = j => j.paid ? '<span class="sv-paid">✓ Paid' + (j.paidAt ? ' ' + escHtml(svDay(j.paidAt)) : '') + '</span>' : j.invoiceSent ? '<span class="sv-unpaid">Unpaid</span>' : '<span class="sv-dim">Not invoiced</span>';
+function svJobsTable(rows, selJob) {
+  return '<div class="qpt-scroll"><table class="qpt"><thead><tr><th>Job</th><th>Date</th><th>Client</th><th>Address</th><th>Status</th><th>Total</th><th>Invoice</th></tr></thead><tbody>'
+    + rows.map(j => '<tr data-svjob="' + escHtml(j.jobNumber) + '"' + (selJob === j.jobNumber ? ' class="on"' : '') + '><td>' + escHtml(j.jobNumber) + '</td><td class="qpt-date">' + escHtml(svDay(j.date)) + '</td><td>' + escHtml(j.client) + '</td><td class="qpt-addr">' + escHtml(j.address) + '</td><td>' + svStatusPill(j.status) + '</td><td class="qpt-num">' + svMoney(j.total) + '</td><td>' + svPaid(j) + '</td></tr>').join('')
+    + '</tbody></table></div>';
+}
+async function svJobPanel(n) {
+  const p = document.getElementById('sv-panel'); if (!p) return; p.hidden = false; p.innerHTML = '<div class="k-empty">Reading job ' + escHtml(n) + ' from ServiceM8…</div>';
+  let d; try { d = await authFetch('/sm8/job/' + encodeURIComponent(n)); } catch (e) { p.innerHTML = '<div class="qpt-ph"><b>Job ' + escHtml(n) + '</b><button type="button" class="k-btn ghost" data-svclose>✕</button></div><div class="k-empty">' + escHtml(e.message) + '</div>'; return; }
+  const j = d.job;
+  p.innerHTML = '<div class="qpt-ph"><b>Job ' + escHtml(j.jobNumber) + ' ' + svStatusPill(j.status) + '</b><button type="button" class="k-btn ghost" data-svclose>✕</button></div>'
+    + '<div class="sv-sec"><b>' + escHtml(d.client.name || '(no client)') + '</b><div>' + escHtml(j.address) + '</div>' + (d.client.uuid ? '<button type="button" class="tk-link" data-svclient="' + escHtml(d.client.uuid) + '">Client and all their jobs ›</button>' : '') + '</div>'
+    + '<div class="sv-grid"><span>Total</span><b>' + svMoney(j.total) + '</b><span>Invoice</span><span>' + svPaid(j) + '</span>' + (j.quoteDate && !/^0000/.test(j.quoteDate) ? '<span>Quoted</span><span>' + escHtml(svDay(j.quoteDate)) + '</span>' : '') + (j.workOrderDate && !/^0000/.test(j.workOrderDate) ? '<span>Work order</span><span>' + escHtml(svDay(j.workOrderDate)) + '</span>' : '') + (j.completionDate ? '<span>Completed</span><span>' + escHtml(svDay(j.completionDate)) + '</span>' : '') + (j.po ? '<span>PO</span><span>' + escHtml(j.po) + '</span>' : '') + '</div>'
+    + '<div class="sv-btns"><button type="button" class="k-btn" data-svquotes="' + escHtml(j.jobNumber) + '">Our quotes for this job</button><button type="button" class="k-btn ghost" data-svbuild="' + escHtml(j.jobNumber) + '">Build a quote for it</button></div>'
+    + (j.description ? '<div class="sv-h">Job description</div><div class="sv-text">' + escHtml(j.description) + '</div>' : '')
+    + (d.contacts.length ? '<div class="sv-h">Contacts</div>' + d.contacts.map(c => '<div class="sv-row"><b>' + escHtml(c.name) + '</b> <small>' + escHtml(c.type) + '</small><div>' + [c.mobile, c.phone].filter(Boolean).map(x => '<a href="tel:' + escHtml(x.replace(/\s+/g, '')) + '">' + escHtml(x) + '</a>').join(' · ') + (c.email ? ' · <a href="mailto:' + escHtml(c.email) + '">' + escHtml(c.email) + '</a>' : '') + '</div></div>').join('') : '')
+    + '<div class="sv-h">Bookings</div>' + (d.bookings.length ? d.bookings.map(b => '<div class="sv-row">' + escHtml(svDay(b.start)) + ' ' + escHtml(svTime(b.start)) + '–' + escHtml(svTime(b.end)) + ' · ' + escHtml(b.staff) + '</div>').join('') : '<div class="sv-dim">None booked.</div>')
+    + '<div class="sv-h">Diary notes</div>' + (d.notes.length ? d.notes.map(x => '<div class="sv-row"><small>' + escHtml(svDay(x.at)) + ' ' + escHtml(svTime(x.at)) + (x.by ? ' · ' + escHtml(x.by) : '') + '</small><div class="sv-text">' + escHtml(x.text) + '</div></div>').join('') : '<div class="sv-dim">No notes.</div>');
+}
+async function svJobs() {
+  const st = svSt.jobs;
+  const root = svPage('Jobs', '<div class="sv-tools"><span class="tk-seg">' + [['', 'All'], ['Quote', 'Quote'], ['Work Order', 'Work Order'], ['Completed', 'Completed'], ['Unsuccessful', 'Unsuccessful']].map(([v, l]) => '<button type="button" data-svstatus="' + v + '" class="' + (st.status === v ? 'on' : '') + '">' + l + '</button>').join('') + '</span>'
+    + '<select class="k-input sv-days" data-svdays>' + [[30, 'Last 30 days'], [90, 'Last 90 days'], [365, 'Last year'], [730, 'Last 2 years']].map(([v, l]) => '<option value="' + v + '"' + (st.days === v ? ' selected' : '') + '>' + l + '</option>').join('') + '</select>'
+    + '<input class="k-input" id="sv-q" type="search" placeholder="Search: job no., client, address, description" value="' + escHtml(st.q) + '" autocomplete="off"></div><div class="qpt-wrap with-panel sv-wrap"><div id="sv-list"><div class="k-empty">Reading jobs from ServiceM8…</div></div><aside class="qpt-panel" id="sv-panel" hidden></aside></div>');
+  let t = null; root.querySelector('#sv-q').addEventListener('input', e => { st.q = e.target.value; clearTimeout(t); t = setTimeout(svJobsLoad, 300); });
+  root.querySelector('[data-svdays]').addEventListener('change', e => { st.days = Number(e.target.value); svJobsLoad(); });
+  svJobsLoad(); if (st.sel) svJobPanel(st.sel);
+}
+async function svJobsLoad() {
+  const st = svSt.jobs, el = document.getElementById('sv-list'); if (!el) return;
+  let r; try { r = await authFetch('/sm8/jobs?' + new URLSearchParams({ status: st.status, q: st.q, days: String(st.days) })); } catch (e) { el.innerHTML = '<div class="k-empty">' + escHtml(e.message) + '</div>'; return; }
+  const unpaid = r.jobs.filter(j => j.invoiceSent && !j.paid);
+  el.innerHTML = '<div class="eq-small">' + r.total + ' job' + (r.total === 1 ? '' : 's') + (r.total > r.jobs.length ? ' (first ' + r.jobs.length + ')' : '') + (unpaid.length ? ' · <b class="sv-unpaid">' + unpaid.length + ' invoiced and unpaid: ' + svMoney(unpaid.reduce((a, j) => a + j.total, 0)) + '</b>' : '') + '</div>'
+    + (r.jobs.length ? svJobsTable(r.jobs, st.sel) : '<div class="k-empty">No jobs match.</div>');
+}
+function svClients() {
+  const st = svSt.clients;
+  const root = svPage('Clients', '<div class="sv-tools"><input class="k-input" id="sv-cq" type="search" placeholder="Search clients: name or address (at least 2 letters)" value="' + escHtml(st.q) + '" autocomplete="off"></div><div class="qpt-wrap with-panel sv-wrap"><div id="sv-list"><div class="k-empty">Type a name or address.</div></div><aside class="qpt-panel" id="sv-panel" hidden></aside></div>');
+  let t = null; const go = async () => { const el = document.getElementById('sv-list'); if (!el) return; if (st.q.trim().length < 2) { el.innerHTML = '<div class="k-empty">Type a name or address.</div>'; return; }
+    el.innerHTML = '<div class="k-empty">Searching…</div>'; let r; try { r = await authFetch('/sm8/clients?' + new URLSearchParams({ q: st.q })); } catch (e) { el.innerHTML = '<div class="k-empty">' + escHtml(e.message) + '</div>'; return; }
+    el.innerHTML = '<div class="eq-small">' + r.total + ' client' + (r.total === 1 ? '' : 's') + (r.total > r.clients.length ? ' (first ' + r.clients.length + ')' : '') + '</div>' + (r.clients.length ? '<div class="qpt-scroll"><table class="qpt"><thead><tr><th>Client</th><th>Address</th></tr></thead><tbody>' + r.clients.map(c => '<tr data-svclient="' + escHtml(c.uuid) + '"' + (st.sel === c.uuid ? ' class="on"' : '') + '><td>' + escHtml(c.name) + '</td><td class="qpt-addr">' + escHtml(c.address) + '</td></tr>').join('') + '</tbody></table></div>' : '<div class="k-empty">No clients match.</div>'); };
+  root.querySelector('#sv-cq').addEventListener('input', e => { st.q = e.target.value; clearTimeout(t); t = setTimeout(go, 300); });
+  go(); if (st.sel) svClientPanel(st.sel);
+}
+async function svClientPanel(id) {
+  const p = document.getElementById('sv-panel'); if (!p) return; p.hidden = false; p.innerHTML = '<div class="k-empty">Reading the client from ServiceM8…</div>';
+  let d; try { d = await authFetch('/sm8/client/' + encodeURIComponent(id)); } catch (e) { p.innerHTML = '<div class="k-empty">' + escHtml(e.message) + '</div>'; return; }
+  p.innerHTML = '<div class="qpt-ph"><b>' + escHtml(d.client.name) + '</b><button type="button" class="k-btn ghost" data-svclose>✕</button></div><div class="sv-sec">' + escHtml(d.client.address) + (d.client.paymentTerms ? '<div><small>Payment terms: ' + escHtml(d.client.paymentTerms) + '</small></div>' : '') + '</div>'
+    + '<div class="sv-grid"><span>Jobs</span><b>' + d.totals.jobs + '</b><span>Invoiced</span><b>' + svMoney(d.totals.invoiced) + '</b><span>Unpaid</span><b class="' + (d.totals.unpaid > 0 ? 'sv-unpaid' : '') + '">' + svMoney(d.totals.unpaid) + '</b></div>'
+    + '<div class="sv-h">Jobs</div>' + d.jobs.map(j => '<button type="button" class="sv-jrow" data-svjobopen="' + escHtml(j.jobNumber) + '"><span><b>Job ' + escHtml(j.jobNumber) + '</b> ' + svStatusPill(j.status) + '<small>' + escHtml(svDay(j.date)) + ' · ' + escHtml(j.description.slice(0, 80)) + '</small></span><span class="qpt-num">' + svMoney(j.total) + '<small>' + svPaid(j) + '</small></span></button>').join('');
+}
+function svMonday(d) { const x = new Date(d + 'T00:00:00Z'), w = (x.getUTCDay() + 6) % 7; x.setUTCDate(x.getUTCDate() - w); return x.toISOString().slice(0, 10); }
+function svAddDays(d, n) { const x = new Date(d + 'T00:00:00Z'); x.setUTCDate(x.getUTCDate() + n); return x.toISOString().slice(0, 10); }
+async function svSched() {
+  const st = svSt.sched; if (!st.from) st.from = svMonday(new Date(Date.now() + 10 * 3600e3).toISOString().slice(0, 10));
+  svPage('Schedule', '<div class="sv-tools"><button type="button" class="k-btn ghost" data-svweek="-7">‹ Last week</button><b class="sv-wk">Week of ' + escHtml(svDay(st.from)) + '</b><button type="button" class="k-btn ghost" data-svweek="7">Next week ›</button><button type="button" class="k-btn ghost" data-svweek="0">This week</button></div><div class="qpt-wrap with-panel sv-wrap"><div id="sv-list"><div class="k-empty">Reading the schedule from ServiceM8…</div></div><aside class="qpt-panel" id="sv-panel" hidden></aside></div>');
+  let r; try { r = await authFetch('/sm8/schedule?' + new URLSearchParams({ from: st.from, days: '7' })); } catch (e) { const el = document.getElementById('sv-list'); if (el) el.innerHTML = '<div class="k-empty">' + escHtml(e.message) + '</div>'; return; }
+  const el = document.getElementById('sv-list'); if (!el) return;
+  const days = [...Array(7)].map((_, i) => svAddDays(st.from, i)), today = new Date(Date.now() + 10 * 3600e3).toISOString().slice(0, 10);
+  el.innerHTML = '<div class="sv-week">' + days.map(d => { const v = r.visits.filter(x => x.start.slice(0, 10) === d);
+    return '<div class="sv-day' + (d === today ? ' today' : '') + '"><div class="sv-dh">' + escHtml(svDay(d)) + ' <small>' + v.length + '</small></div>' + (v.length ? v.map(x => '<button type="button" class="sv-visit" data-svjob="' + escHtml(x.jobNumber) + '"><b>' + escHtml(svTime(x.start)) + '–' + escHtml(svTime(x.end)) + '</b> <span>' + escHtml(x.staff) + '</span><div>Job ' + escHtml(x.jobNumber) + ' · ' + escHtml(x.client) + '</div><small>' + escHtml(x.address) + '</small></button>').join('') : '<div class="sv-dim">Nothing booked</div>') + '</div>'; }).join('') + '</div>';
+}
+function svClick(e) {
+  const t = e.target;
+  if (t.closest('[data-svclose]')) { const p = document.getElementById('sv-panel'); if (p) p.hidden = true; svSt.jobs.sel = svSt.clients.sel = null; document.querySelectorAll('#sv-list tr.on').forEach(x => x.classList.remove('on')); return; }
+  const s = t.closest('[data-svstatus]'); if (s) { svSt.jobs.status = s.dataset.svstatus; document.querySelectorAll('[data-svstatus]').forEach(b => b.classList.toggle('on', b === s)); return svJobsLoad(); }
+  const wk = t.closest('[data-svweek]'); if (wk) { const n = Number(wk.dataset.svweek); svSt.sched.from = n ? svAddDays(svSt.sched.from, n) : null; return svSched(); }
+  const q = t.closest('[data-svquotes]'); if (q) { const n = q.dataset.svquotes; hubSheetClose(); return dttQuotes('', n); }
+  const b = t.closest('[data-svbuild]'); if (b) { const n = b.dataset.svbuild; hubSheetClose(); return tjStart(n); }
+  const cl = t.closest('[data-svclient]'); if (cl) { if (!document.querySelector('#sv-root #sv-cq')) { svSt.clients.sel = cl.dataset.svclient; svSt.clients.q = ''; svClients(); return; } svSt.clients.sel = cl.dataset.svclient; document.querySelectorAll('#sv-list tr').forEach(x => x.classList.toggle('on', x === cl)); return svClientPanel(cl.dataset.svclient); }
+  const jo = t.closest('[data-svjobopen]'); if (jo) return svJobPanel(jo.dataset.svjobopen);
+  const j = t.closest('[data-svjob]'); if (j) { svSt.jobs.sel = j.dataset.svjob; document.querySelectorAll('#sv-list tr').forEach(x => x.classList.toggle('on', x === j)); return svJobPanel(j.dataset.svjob); }
+}
+document.addEventListener('click', e => { const b = e.target.closest && e.target.closest('#side-menu [data-svgo]'); if (!b) return; dtCur = b.dataset.svgo; if (typeof dtClosePages === 'function') dtClosePages(); ({ svjobs: svJobs, svclients: svClients, svsched: svSched })[b.dataset.svgo](); setTimeout(smRender, 0); });
 function dtMenuHtml() {
   const ok = HOME_ACTIONS.filter(homeAllowed), seen = new Set();
   const row = a => '<button class="sm-item' + (a.id === dtCur ? ' dt-cur' : '') + '" data-sm="' + a.id + '" title="' + escHtml(a.desc || '') + '"><span class="sm-item-icon">' + (a.img ? '<img src="' + a.img + '" alt="">' : a.icon) + '</span><span class="sm-item-text"><span>' + escHtml(a.label) + (a.badge && a.badge() ? ' <span class="home-tile-badge">' + escHtml(a.badge()) + '</span>' : '') + '</span></span></button>';
   let h = '<button class="sm-item' + (dtCur === 'home' ? ' dt-cur' : '') + '" data-sm="home"><span class="sm-item-icon">🏠</span><span class="sm-item-text"><span>Home</span></span></button>';
   for (const [name, ids] of DT_GROUPS) { const g = ids.map(id => ok.find(a => a.id === id)).filter(Boolean); g.forEach(a => seen.add(a.id)); if (g.length) h += (name ? '<div class="sm-sec">' + name + '</div>' : '<div class="sm-sec"></div>') + g.map(row).join(''); }
   const rest = ok.filter(a => !seen.has(a.id)); if (rest.length) h += '<div class="sm-sec">More</div>' + rest.map(row).join('');
+  if (typeof svOn === 'function' && svOn()) h += '<div class="sm-sec">ServiceM8 (read only)</div>' + [['svjobs', '🧾', 'Jobs'], ['svclients', '👤', 'Clients'], ['svsched', '📆', 'Schedule']].map(([id, ic, l]) => '<button class="sm-item' + (dtCur === id ? ' dt-cur' : '') + '" data-svgo="' + id + '"><span class="sm-item-icon">' + ic + '</span><span class="sm-item-text"><span>' + l + '</span></span></button>').join('');
   if (realRole() === 'owner') h += '<button class="sm-item' + (dtCur === 'health' ? ' dt-cur' : '') + '" data-sm="health"><span class="sm-item-icon">🩺</span><span class="sm-item-text"><span>Systems health</span></span></button>';
   h += '<div class="sm-sec"></div><button class="sm-item" data-dtset="off"><span class="sm-item-icon">📱</span><span class="sm-item-text"><span>Switch off desktop layout</span></span></button>';
   return h;
@@ -7739,7 +7842,7 @@ document.addEventListener('input', e => {
 // ── REPORT A PROBLEM ─────────────────────────────────────────────────────────
 // Logged-in staff only. Their words plus what the app knows (screen, version, phone, recent errors and — if
 // ticked — the job number and quote lines). Saved on our server and emailed to Matt. Never to ServiceM8.
-const APP_VERSION = '2026-12-09f pilot';   // bump on every release: logged-in phones see the change and refresh (nvCheck)
+const APP_VERSION = '2026-12-09g pilot';   // bump on every release: logged-in phones see the change and refresh (nvCheck)
 const RP_ERRORS = [];
 window.addEventListener('error', e => { RP_ERRORS.push(new Date().toISOString().slice(11, 19) + ' ' + String(e.message || 'error').slice(0, 200) + (e.filename ? ' @' + String(e.filename).split('/').pop() + ':' + e.lineno : '')); if (RP_ERRORS.length > 20) RP_ERRORS.shift(); });
 window.addEventListener('unhandledrejection', e => { RP_ERRORS.push(new Date().toISOString().slice(11, 19) + ' ' + String((e.reason && e.reason.message) || e.reason || 'rejected').slice(0, 200)); if (RP_ERRORS.length > 20) RP_ERRORS.shift(); });
