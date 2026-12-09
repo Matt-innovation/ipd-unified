@@ -1113,6 +1113,13 @@ body.dt .sm-sec{padding:10px 14px 2px;font-size:11px}
 body.dt #app{margin-left:var(--dt-w);max-width:none}
 body.dt .bottom-nav{display:none!important}
 body.dt .hub-sheet,body.dt .bb-back,body.dt .tk-back{left:var(--dt-w)}
+body.dt #hub-sheet.qp-wide .hub-sheet-in{max-width:none;margin:0 24px}
+.qpt-wrap{display:grid;grid-template-columns:minmax(0,1fr);gap:14px;align-items:start}.qpt-wrap.with-panel{grid-template-columns:minmax(0,1fr) 440px}
+.qpt-scroll{overflow-x:auto;background:#fff;border-radius:12px;border:1px solid #e5e7eb}
+.qpt{width:100%;border-collapse:collapse;font-size:14px}.qpt th{position:sticky;top:0;background:#f8fafc;text-align:left;padding:9px 10px;font-size:12.5px;color:#475569;border-bottom:1px solid #e5e7eb;cursor:pointer;white-space:nowrap;user-select:none}.qpt th.on{color:#111827}
+.qpt td{padding:8px 10px;border-bottom:1px solid #f1f5f9;vertical-align:middle}.qpt tbody tr{cursor:pointer}.qpt tbody tr:hover{background:#f8fafc}.qpt tbody tr.on{background:#fff7ed;box-shadow:inset 3px 0 0 var(--orange)}
+.qpt-num{text-align:right;white-space:nowrap;font-weight:700}.qpt-addr{max-width:320px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.with-panel .qpt-addr{max-width:200px}.qpt-date{white-space:nowrap}.qpt td:first-child{white-space:nowrap}.qpt small{color:#6b7280}
+.qpt-panel{position:sticky;top:8px;background:#fff;border-radius:12px;border:1px solid #e5e7eb;padding:10px;max-height:calc(100vh - 40px);overflow-y:auto}.qpt-ph{display:flex;justify-content:space-between;align-items:center;margin:0 0 6px}
 .dtt[hidden],.dtt-hide{display:none!important}
 .dtt{margin:0 0 16px}
 .dtt-top{display:flex;align-items:baseline;gap:12px;margin:0 0 10px;color:#fff}.dtt-top b{font-size:22px}.dtt-top span{opacity:.9;font-size:14px}
@@ -6517,7 +6524,7 @@ function homeTiles() {
 function hubSheet(html) {
   let s = document.getElementById('hub-sheet');
   if (!s) { s = document.createElement('div'); s.id = 'hub-sheet'; s.className = 'hub-sheet'; s.setAttribute('role', 'dialog'); s.setAttribute('aria-modal', 'true'); document.body.appendChild(s); }
-  s.innerHTML = '<div class="hub-sheet-in">' + html + '</div>'; s.hidden = false; s.scrollTop = 0; document.body.classList.add('hub-sheet-open');
+  s.classList.remove('qp-wide'); s.innerHTML = '<div class="hub-sheet-in">' + html + '</div>'; s.hidden = false; s.scrollTop = 0; document.body.classList.add('hub-sheet-open');
   return s;
 }
 function hubSheetClose() { const s = document.getElementById('hub-sheet'); if (s) { s.hidden = true; s.innerHTML = ''; } document.body.classList.remove('hub-sheet-open'); }
@@ -7724,7 +7731,7 @@ document.addEventListener('input', e => {
 // ── REPORT A PROBLEM ─────────────────────────────────────────────────────────
 // Logged-in staff only. Their words plus what the app knows (screen, version, phone, recent errors and — if
 // ticked — the job number and quote lines). Saved on our server and emailed to Matt. Never to ServiceM8.
-const APP_VERSION = '2026-12-09d pilot';   // bump on every release: logged-in phones see the change and refresh (nvCheck)
+const APP_VERSION = '2026-12-09e pilot';   // bump on every release: logged-in phones see the change and refresh (nvCheck)
 const RP_ERRORS = [];
 window.addEventListener('error', e => { RP_ERRORS.push(new Date().toISOString().slice(11, 19) + ' ' + String(e.message || 'error').slice(0, 200) + (e.filename ? ' @' + String(e.filename).split('/').pop() + ':' + e.lineno : '')); if (RP_ERRORS.length > 20) RP_ERRORS.shift(); });
 window.addEventListener('unhandledrejection', e => { RP_ERRORS.push(new Date().toISOString().slice(11, 19) + ' ' + String((e.reason && e.reason.message) || e.reason || 'rejected').slice(0, 200)); if (RP_ERRORS.length > 20) RP_ERRORS.shift(); });
@@ -12334,7 +12341,7 @@ const qpDate = t => (t ? new Date(t).toLocaleString('en-AU', { day: 'numeric', m
   const st = document.createElement('style'); st.textContent = css; document.head.appendChild(st);
 })();
 function qpOpen() {
-  if (!qpOn()) return;
+  if (!qpOn()) return; qpT.job = null;
   hubSheet('<div class="hub-sh-head"><button class="k-btn ghost" data-close>✕ Close</button><b>Quotes</b></div><div id="qp-root"></div>');
   document.getElementById('hub-sheet').onclick = e => { if (e.target.closest('[data-close]')) hubSheetClose(); };
   qpRender(document.getElementById('qp-root'));
@@ -12357,10 +12364,36 @@ function qpRender(root) {
   const td = root.querySelector('[data-qptidy]'); if (td) td.addEventListener('click', () => qpTidy(root));
   go();
 }
+// ── DESKTOP WIDE QUOTES TABLE (desktop plan step 5; desktop layout only): sortable columns, a row opens the side panel
+// with the same quote card (versions, Open, Copy link, Retry, follow-up) as the phone list. Read only, same data.
+const qpT = { r: null, col: 'at', dir: -1, job: null };
+const QPT_COLS = [['jobNumber', 'Job'], ['client', 'Client'], ['address', 'Address'], ['status', 'Status'], ['totalInc', 'Total inc GST'], ['by', 'By'], ['at', 'Date']];
+function qptVal(g, c) { const r = g.current; return c === 'status' ? (r.flag ? 'Needs a call' : r.outcome || r.status) : c === 'totalInc' ? Number(r.totalInc || 0) : c === 'by' ? (r.byName || '') : c === 'at' ? String(g.at || '') : c === 'jobNumber' ? Number(g.jobNumber) || 0 : String(g[c] || '').toLowerCase(); }
+function qpTable(root) {
+  const el = root.querySelector('#qp-list'), r = qpT.r; if (!el || !r) return;
+  const sh = document.getElementById('hub-sheet'); if (sh) sh.classList.add('qp-wide');
+  const G = r.groups.slice().sort((a, b) => { const x = qptVal(a, qpT.col), y = qptVal(b, qpT.col); return (x < y ? -1 : x > y ? 1 : 0) * qpT.dir; });
+  const pill = s => '<span class="qp-pill ' + (QP_PILL[s] || (s === 'Needs a call' ? 'call' : '')) + '">' + escHtml(s) + '</span>';
+  const sel = G.find(g => g.jobNumber === qpT.job);
+  el.innerHTML = '<div class="eq-small">' + r.total + ' job' + (r.total === 1 ? '' : 's') + (r.total > r.groups.length ? ' (first ' + r.groups.length + ' shown)' : '') + ' · click a heading to sort, a row to see it</div>'
+    + '<div class="qpt-wrap' + (sel ? ' with-panel' : '') + '"><div class="qpt-scroll"><table class="qpt"><thead><tr>' + QPT_COLS.map(([c, l]) => '<th data-qptsort="' + c + '"' + (qpT.col === c ? ' class="on"' : '') + '>' + l + (qpT.col === c ? (qpT.dir > 0 ? ' ▲' : ' ▼') : '') + '</th>').join('') + '</tr></thead><tbody>'
+    + G.map(g => { const c = g.current; return '<tr data-qptrow="' + escHtml(g.jobNumber) + '"' + (g === sel ? ' class="on"' : '') + '><td>' + escHtml(g.jobNumber) + '</td><td>' + escHtml(g.client || '') + '</td><td class="qpt-addr">' + escHtml(g.address || '') + '</td><td>' + pill(qptVal(g, 'status')) + (g.earlier.length ? ' <small>+' + g.earlier.length + '</small>' : '') + '</td><td class="qpt-num">' + qpMoney(c.totalInc) + '</td><td>' + escHtml(c.byName || '') + '</td><td class="qpt-date" title="' + escHtml(qpDate(g.at)) + '">' + escHtml(g.at ? new Date(g.at).toLocaleDateString('en-AU', { day: 'numeric', month: 'short', year: '2-digit' }) : '') + '</td></tr>'; }).join('')
+    + '</tbody></table></div>'
+    + (sel ? '<aside class="qpt-panel"><div class="qpt-ph"><b>Job ' + escHtml(sel.jobNumber) + '</b><button type="button" class="k-btn ghost" data-qptclose>✕</button></div><div class="qp-card" data-job="' + escHtml(sel.jobNumber) + '">' + qpRow(sel.current, true) + (sel.earlier.length ? '<details class="qp-earlier" open><summary>Earlier versions (' + sel.earlier.length + ')</summary>' + sel.earlier.map(x => qpRow(x, false)).join('') + '</details>' : '') + '</div></aside>' : '')
+    + '</div>';
+}
+document.addEventListener('click', e => {
+  const t = e.target; if (!t.closest || !t.closest('#qp-list') || !document.body.classList.contains('dt')) return;
+  const root = t.closest('#qp-root'); if (!root) return;
+  const h = t.closest('[data-qptsort]'); if (h) { const c = h.dataset.qptsort; if (qpT.col === c) qpT.dir = -qpT.dir; else { qpT.col = c; qpT.dir = ['at', 'totalInc', 'jobNumber'].includes(c) ? -1 : 1; } return qpTable(root); }
+  if (t.closest('[data-qptclose]')) { qpT.job = null; return qpTable(root); }
+  const row = t.closest('[data-qptrow]'); if (row) { qpT.job = qpT.job === row.dataset.qptrow ? null : row.dataset.qptrow; return qpTable(root); }
+});
 async function qpLoad(root) {
   const el = root.querySelector('#qp-list'); if (!el) return;
   const qs = new URLSearchParams({ q: qpState.q, status: qpState.status, sort: qpState.sort, ...(qpState.archived ? { archived: '1' } : {}) });
   let r; try { r = await authFetch('/quotes?' + qs); } catch (e) { el.innerHTML = '<div class="k-empty">' + escHtml(e.message) + '</div>'; return; }
+  if (document.body.classList.contains('dt') && r.groups.length) { qpT.r = r; return qpTable(root); }   // DESKTOP: a wide table with a side panel
   if (!r.groups.length) { el.innerHTML = '<div class="k-empty">' + (qpState.q || qpState.status ? 'No quotes match.' : 'No quotes yet.') + '</div>'; return; }
   el.innerHTML = '<div class="eq-small">' + r.total + ' job' + (r.total === 1 ? '' : 's') + (r.total > r.groups.length ? ' (first ' + r.groups.length + ' shown)' : '') + '</div>'
     + r.groups.map(g => '<div class="qp-card" data-job="' + escHtml(g.jobNumber) + '">' + qpRow(g.current, true) + (g.earlier.length ? '<details class="qp-earlier"><summary>Earlier versions (' + g.earlier.length + ')</summary>' + g.earlier.map(x => qpRow(x, false)).join('') + '</details>' : '') + '</div>').join('');
