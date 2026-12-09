@@ -311,6 +311,18 @@ body.tk-open{overflow:hidden}
 .tk-tb{min-height:40px;min-width:44px;padding:0 10px;border-radius:10px;border:1px solid rgba(255,255,255,.35);background:transparent;color:#fff;font:700 14px var(--font);cursor:pointer}
 .tk-pushask{flex:1;display:flex;align-items:center;gap:8px;flex-wrap:wrap;font-size:13px;justify-content:flex-end}
 .tk-grid{flex:1;min-height:0;display:grid;grid-template-columns:1fr}
+.tk-pri{display:inline-block;padding:0 6px;border-radius:6px;font-size:11px;font-weight:800;margin-right:4px}.tk-pri.hi{background:#fee2e2;color:#b91c1c}.tk-pri.lo{background:#e5e7eb;color:#4b5563}
+.tk-job{display:inline-block;padding:0 6px;border-radius:6px;font-size:11px;font-weight:700;background:#dbeafe;color:#1d4ed8;margin-right:4px}
+.tk-sech{font-size:12px;font-weight:800;text-transform:uppercase;letter-spacing:.04em;color:#5b6472;margin:10px 2px 2px}
+.tk-filt{display:flex;flex-wrap:wrap;gap:6px;margin:4px 0 6px}.tk-filt select{font:inherit;font-size:13.5px;min-height:34px;border:1px solid #cbd5e1;border-radius:8px;background:#fff;padding:0 6px}
+.tk-seg{display:inline-flex;border:1px solid #cbd5e1;border-radius:8px;overflow:hidden}.tk-seg button{font:inherit;font-size:13.5px;border:0;background:#fff;padding:0 10px;min-height:34px;cursor:pointer}.tk-seg button.on{background:#111827;color:#fff}
+.tk-at{color:#1d4ed8}
+@media (min-width:1000px){.tk-grid.tk-grid-board{grid-template-columns:220px minmax(0,1fr)}.tk-grid.tk-grid-board .tk-detail{position:fixed;right:0;top:56px;bottom:0;width:400px;z-index:5;background:#fff;box-shadow:-6px 0 20px rgba(0,0,0,.15);overflow-y:auto}.tk-grid.tk-grid-board:not(.pane-detail) .tk-detail{display:none!important}.tk-grid.tk-grid-board .tk-detail .tk-back-b{display:inline-block}}
+.tk-board{display:flex;gap:10px;align-items:flex-start;overflow-x:auto;padding:4px 0 12px;min-height:300px}
+.tk-bcol{flex:0 0 240px;background:#eef0f3;border-radius:12px;padding:8px;display:flex;flex-direction:column;gap:6px;min-height:120px}.tk-bcol.over{outline:2px dashed var(--orange)}
+.tk-bh{font-size:13px;font-weight:800;padding:2px 4px}.tk-bh small{color:#6b7280;font-weight:600}
+.tk-card{background:#fff;border:1px solid #e2e5ea;border-radius:10px;padding:8px;cursor:grab;display:flex;flex-direction:column;gap:3px}.tk-card b{font-size:14px}.tk-card small{font-size:12px;color:#5b6472}.tk-card.on{border-color:var(--orange)}.tk-card.done b{text-decoration:line-through;color:#9ca3af}
+.tk-badd{border:2px dashed #cbd5e1;background:none;font:inherit;font-weight:700;color:#6b7280;cursor:pointer;align-items:center;justify-content:center}
 .tk-col{overflow-y:auto;-webkit-overflow-scrolling:touch;padding:10px 12px calc(24px + env(safe-area-inset-bottom));display:flex;flex-direction:column;gap:6px;min-width:0}
 .pane-lists .tk-tasks,.pane-lists .tk-detail,.pane-tasks .tk-lists,.pane-tasks .tk-detail,.pane-detail .tk-lists,.pane-detail .tk-tasks{display:none}
 @media (min-width:1000px){.tk-grid{grid-template-columns:240px minmax(320px,1fr) minmax(360px,1.2fr)}.tk-grid .tk-col{display:flex!important;border-right:1px solid #e2e5ea}.tk-back-b{display:none}.tk-lists{background:#fff}}
@@ -7711,7 +7723,7 @@ document.addEventListener('input', e => {
 // ── REPORT A PROBLEM ─────────────────────────────────────────────────────────
 // Logged-in staff only. Their words plus what the app knows (screen, version, phone, recent errors and — if
 // ticked — the job number and quote lines). Saved on our server and emailed to Matt. Never to ServiceM8.
-const APP_VERSION = '2026-12-09b pilot';   // bump on every release: logged-in phones see the change and refresh (nvCheck)
+const APP_VERSION = '2026-12-09c pilot';   // bump on every release: logged-in phones see the change and refresh (nvCheck)
 const RP_ERRORS = [];
 window.addEventListener('error', e => { RP_ERRORS.push(new Date().toISOString().slice(11, 19) + ' ' + String(e.message || 'error').slice(0, 200) + (e.filename ? ' @' + String(e.filename).split('/').pop() + ':' + e.lineno : '')); if (RP_ERRORS.length > 20) RP_ERRORS.shift(); });
 window.addEventListener('unhandledrejection', e => { RP_ERRORS.push(new Date().toISOString().slice(11, 19) + ' ' + String((e.reason && e.reason.message) || e.reason || 'rejected').slice(0, 200)); if (RP_ERRORS.length > 20) RP_ERRORS.shift(); });
@@ -10903,6 +10915,13 @@ document.addEventListener('click', e => {
 // (Enter), tick off, subtasks, comments, history, photos / PDFs, repeats. "My tasks" card on Home, "Your tasks today"
 // when the app opens (only when there are overdue / due-today tasks), push (asked once) with email as the backup.
 let tkData = null, tkSel = { list: 'mine', task: null }, tkPane = 'tasks', tkItem = null, tkShowDone = false;
+// TASKS_PLUS (desktop plan step 3; the server says plus:true for whom): priority, sections, job link, @mentions, filters, Board view (computers)
+let tkView = 'list', tkBoardBy = 'section', tkFilt = { person: '', pri: '' }, tkExtraCols = {};
+const tkPlus = () => !!(tkData && tkData.plus);
+const TK_PRI = { high: 0, '': 1, normal: 1, low: 2 };
+const tkPriTag = t => t.priority === 'high' ? '<span class="tk-pri hi">High</span>' : t.priority === 'low' ? '<span class="tk-pri lo">Low</span>' : '';
+const tkJobTag = t => t.job ? '<span class="tk-job">Job ' + escHtml(t.job) + '</span>' : '';
+function tkBoardOk() { return tkPlus() && document.body.classList.contains('dt') && tkSel.list !== 'archived'; }
 function tkOn() { return !!(PILOT_UI && CURRENT_USER && typeof cqFeat !== 'undefined' && cqFeat && cqFeat.tasks); }
 const tkToday = () => (tkData && tkData.today) || new Date(Date.now() + 10 * 3600e3).toISOString().slice(0, 10);
 const tkName = id => ((tkData && tkData.people.find(p => p.id === id)) || {}).name || '';
@@ -10946,7 +10965,7 @@ function tkOpen(list, taskId) {
 function tkClose() { const b = document.getElementById('tk-back'); if (b) b.hidden = true; document.body.classList.remove('tk-open'); tkHome(); }
 function tkVisibleTasks() {
   const s = tkSel.list, T = tkData.tasks.filter(t => (tkShowDone ? true : t.status !== 'done') && (s === 'archived' ? t.archived : !t.archived));
-  const sorted = x => x.sort((a, b) => (a.status === 'done') - (b.status === 'done') || (a.due || '9999').localeCompare(b.due || '9999') || a.name.localeCompare(b.name));
+  const sorted = x => { if (tkPlus()) x = x.filter(t => (!tkFilt.person || t.assignee === tkFilt.person) && (!tkFilt.pri || (t.priority || '') === tkFilt.pri)); return x.sort((a, b) => (a.status === 'done') - (b.status === 'done') || (tkPlus() ? TK_PRI[a.priority || ''] - TK_PRI[b.priority || ''] : 0) || (a.due || '9999').localeCompare(b.due || '9999') || a.name.localeCompare(b.name)); };
   if (s === 'mine') return sorted(T.filter(t => t.assignee === tkData.me.id));
   if (s === 'today') return sorted(T.filter(t => t.assignee === tkData.me.id && t.due && t.due <= tkToday()));
   if (s === 'archived') return sorted(T);
@@ -10966,14 +10985,51 @@ function tkRender() {
   const tasks = '<div class="tk-col tk-tasks"><div class="tk-h"><button type="button" class="tk-back-b" data-tkpane="lists">‹ Lists</button>' + escHtml(title)
     + (cur && own ? ' <button type="button" class="tk-link" data-tk="listset">⚙ List</button>' : '') + '</div>'
     + (tkSel.list !== 'archived' ? '<input type="text" id="tk-quick" class="tk-quick" maxlength="200" placeholder="+ Add a task, then press Enter" autocomplete="off">' : '')
-    + (T.map(t => '<div class="tk-row' + (t.status === 'done' ? ' done' : '') + (t.due && t.due < tkToday() && t.status !== 'done' ? ' late' : '') + (tkSel.task === t.id ? ' on' : '') + '" data-tkrow="' + t.id + '"><label class="tk-tick"><input type="checkbox" data-tkdone="' + t.id + '"' + (t.status === 'done' ? ' checked' : '') + ' aria-label="Done"></label>'
-      + '<span class="tk-rn">' + escHtml(t.name) + '<small>' + tkDue(t) + (t.assignee && t.assignee !== tkData.me.id ? ' · ' + escHtml(tkName(t.assignee)) : '') + (t.status === 'check' ? ' · <b>New - check</b>' : '') + (t.repeat ? ' · 🔁' : '') + ((t.subtasks || []).length ? ' · ' + t.subtasks.filter(x => x.done).length + '/' + t.subtasks.length : '') + ((t.files || []).length ? ' · 📎' + t.files.length : '') + '</small></span></div>').join('') || '<div class="tk-empty">Nothing here.</div>')
+    + (tkFilterHtml() + (tkBoardOk() && tkView === 'board' ? tkBoardHtml(T) : tkRowsHtml(T)) || '<div class="tk-empty">Nothing here.</div>')
     + '<label class="tk-showdone"><input type="checkbox" data-tk="showdone"' + (tkShowDone ? ' checked' : '') + '> Show done</label></div>';
   const detail = '<div class="tk-col tk-detail" id="tk-detail">' + tkDetailHtml() + '</div>';
   back.innerHTML = '<div class="tk-top"><button type="button" class="tk-x" data-tk="close" aria-label="Close">✕</button><b>✅ Tasks</b>' + tkPushHtml()
     + (own ? '<button type="button" class="tk-tb" data-tk="announce">📣 Send</button>' : '') + '<button type="button" class="tk-tb" data-tk="prefs">⚙</button></div>'
-    + '<div class="tk-grid pane-' + tkPane + '">' + lists + tasks + detail + '</div>';
+    + '<div class="tk-grid pane-' + tkPane + (tkBoardOk() && tkView === 'board' ? ' tk-grid-board' : '') + '">' + lists + tasks + detail + '</div>';
 }
+const tkRowHtml = t => '<div class="tk-row' + (t.status === 'done' ? ' done' : '') + (t.due && t.due < tkToday() && t.status !== 'done' ? ' late' : '') + (tkSel.task === t.id ? ' on' : '') + '" data-tkrow="' + t.id + '"><label class="tk-tick"><input type="checkbox" data-tkdone="' + t.id + '"' + (t.status === 'done' ? ' checked' : '') + ' aria-label="Done"></label>'
+      + '<span class="tk-rn">' + escHtml(t.name) + '<small>' + (tkPlus() ? tkPriTag(t) + tkJobTag(t) : '') + tkDue(t) + (t.assignee && t.assignee !== tkData.me.id ? ' · ' + escHtml(tkName(t.assignee)) : '') + (t.status === 'check' ? ' · <b>New - check</b>' : '') + (t.repeat ? ' · 🔁' : '') + ((t.subtasks || []).length ? ' · ' + t.subtasks.filter(x => x.done).length + '/' + t.subtasks.length : '') + ((t.files || []).length ? ' · 📎' + t.files.length : '') + '</small></span></div>';
+function tkRowsHtml(T) {
+  if (!T.length) return '';
+  if (!tkPlus() || !T.some(t => t.section)) return T.map(tkRowHtml).join('');
+  const secs = [...new Set(T.map(t => t.section || ''))].sort((a, b) => (a === '') - (b === '') || a.localeCompare(b));
+  return secs.map(sc => '<div class="tk-sech">' + escHtml(sc || 'No section') + '</div>' + T.filter(t => (t.section || '') === sc).map(tkRowHtml).join('')).join('');
+}
+function tkFilterHtml() {
+  if (!tkPlus()) return '';
+  const o = (v, l, c) => '<option value="' + escHtml(v) + '"' + (v === c ? ' selected' : '') + '>' + escHtml(l) + '</option>';
+  return '<div class="tk-filt">' + (tkBoardOk() ? '<span class="tk-seg"><button type="button" data-tkview="list" class="' + (tkView === 'list' ? 'on' : '') + '">☰ List</button><button type="button" data-tkview="board" class="' + (tkView === 'board' ? 'on' : '') + '">▦ Board</button></span>' : '')
+    + (tkBoardOk() && tkView === 'board' ? '<select data-tkfilt="by" aria-label="Columns">' + o('section', 'Columns: sections', tkBoardBy) + o('status', 'Columns: status', tkBoardBy) + '</select>' : '')
+    + '<select data-tkfilt="person" aria-label="Person">' + o('', 'Everyone', tkFilt.person) + tkData.people.map(p => o(p.id, p.name, tkFilt.person)).join('') + '</select>'
+    + '<select data-tkfilt="pri" aria-label="Priority">' + o('', 'Any priority', tkFilt.pri) + o('high', 'High', tkFilt.pri) + o('low', 'Low', tkFilt.pri) + '</select></div>';
+}
+function tkBoardHtml(T) {
+  const L = tkData.lists.find(l => l.id === tkSel.list), byStatus = tkBoardBy === 'status';
+  let cols;
+  if (byStatus) cols = [['open', 'Open']].concat(L && L.checkStatus ? [['check', 'New - check']] : []).concat([['done', 'Done']]);
+  else { const names = [...new Set(T.map(t => t.section || '').concat(Object.keys(tkExtraCols[tkSel.list] || {})))].filter(x => x !== ''); names.sort((a, b) => a.localeCompare(b)); cols = [['', 'No section']].concat(names.map(n => [n, n])); }
+  const inCol = c => T.filter(t => byStatus ? t.status === c : (t.section || '') === c);
+  const doneCol = () => tkData.tasks.filter(t => t.status === 'done' && !t.archived && (tkSel.list === 'mine' || tkSel.list === 'today' ? t.assignee === tkData.me.id : t.listId === tkSel.list)).slice(-20);
+  const tasksFor = c => byStatus && c === 'done' && !tkShowDone ? doneCol() : inCol(c);
+  return '<div class="tk-board">' + cols.map(([c, label]) => { const items = tasksFor(c);
+    return '<div class="tk-bcol" data-tkcol="' + escHtml(c) + '"><div class="tk-bh">' + escHtml(label) + ' <small>' + items.length + '</small></div>'
+      + items.map(t => '<div class="tk-card' + (t.status === 'done' ? ' done' : '') + (tkSel.task === t.id ? ' on' : '') + '" draggable="true" data-tkrow="' + t.id + '" data-tkdrag="' + t.id + '"><b>' + escHtml(t.name) + '</b><small>' + tkPriTag(t) + tkJobTag(t) + tkDue(t) + (t.assignee ? ' · ' + escHtml(tkName(t.assignee)) : '') + '</small></div>').join('')
+      + '</div>'; }).join('') + (byStatus || tkSel.list === 'mine' || tkSel.list === 'today' ? '' : '<button type="button" class="tk-bcol tk-badd" data-tk="addcol">+ Section</button>') + '</div>';
+}
+async function tkMove(id, col) {
+  const t = tkData.tasks.find(x => x.id === id); if (!t) return;
+  const patch = tkBoardBy === 'status' ? { status: col } : { section: col }; if ((tkBoardBy === 'status' ? t.status : (t.section || '')) === col) return;
+  try { await authFetch('/tasks/item/' + id, { method: 'POST', body: JSON.stringify(patch) }); await tkLoad(); if (tkItem && tkItem.task.id === id) tkItem = await authFetch('/tasks/item/' + id); tkRender(); }
+  catch (e) { showToast(e.message); }
+}
+document.addEventListener('dragstart', e => { const c = e.target.closest && e.target.closest('[data-tkdrag]'); if (!c) return; e.dataTransfer.setData('text/plain', c.dataset.tkdrag); e.dataTransfer.effectAllowed = 'move'; });
+document.addEventListener('dragover', e => { const col = e.target.closest && e.target.closest('[data-tkcol]'); if (!col) return; e.preventDefault(); document.querySelectorAll('.tk-bcol.over').forEach(x => x !== col && x.classList.remove('over')); col.classList.add('over'); });
+document.addEventListener('drop', e => { const col = e.target.closest && e.target.closest('[data-tkcol]'); if (!col) return; e.preventDefault(); col.classList.remove('over'); const id = e.dataTransfer.getData('text/plain'); if (id) tkMove(id, col.dataset.tkcol); });
 function tkDetailHtml() {
   const t = tkItem && tkItem.task; if (!t) return '<div class="tk-empty">Pick a task to see it here.</div>';
   const own = tkData.me.owner, l = tkList(t.listId), opt = (v, lab, cur) => '<option value="' + escHtml(v) + '"' + (v === cur ? ' selected' : '') + '>' + escHtml(lab) + '</option>';
@@ -10986,6 +11042,9 @@ function tkDetailHtml() {
     + '<label>For<select data-tkf="assignee"' + (own ? '' : ' disabled') + '>' + opt('', '(nobody)', t.assignee || '') + tkData.people.map(p => opt(p.id, p.name, t.assignee)).join('') + '</select></label>'
     + (tkData.lists.some(x => x.id === t.listId) ? '<label>List<select data-tkf="listId">' + tkData.lists.filter(x => !x.archived || x.id === t.listId).map(x => opt(x.id, x.name, t.listId)).join('') + '</select></label>'
       : '<label>List<select disabled><option>An owners’ list</option></select></label>')   // given to you from a list you don't see
+    + (tkPlus() ? '<label>Priority<select data-tkf="priority">' + opt('high', 'High', t.priority || '') + opt('', 'Normal', t.priority || '') + opt('low', 'Low', t.priority || '') + '</select></label>'
+      + '<label>Section<input type="text" data-tkf="section" maxlength="60" list="tk-secs" value="' + escHtml(t.section || '') + '" placeholder="e.g. This week"><datalist id="tk-secs">' + [...new Set(tkData.tasks.filter(x => x.listId === t.listId && x.section).map(x => x.section))].map(x => '<option value="' + escHtml(x) + '">').join('') + '</datalist></label>'
+      + '<label>Job<input type="text" inputmode="numeric" data-tkf="job" maxlength="9" value="' + escHtml(t.job || '') + '" placeholder="Job number">' + (t.job && typeof qpOn === 'function' && qpOn() ? '<button type="button" class="tk-link" data-tkjob="' + escHtml(t.job) + '">Open job ' + escHtml(t.job) + ' quotes ›</button>' : '') + '</label>' : '')
     + '<label>Repeat<select data-tkf="repeat">' + opt('', 'Does not repeat', rp) + ['weekly', 'fortnightly', 'monthly', 'quarterly', 'yearly'].map(k => opt(k, k[0].toUpperCase() + k.slice(1), rp)).join('') + opt('custom', t.repeat && !t.repeat.label ? 'Every ' + t.repeat.every + ' ' + t.repeat.unit + (t.repeat.every === 1 ? '' : 's') : 'Custom…', rp) + '</select></label>'
     + '</div>'
     + '<label class="tk-notes">Notes<textarea data-tkf="notes" rows="4" maxlength="5000">' + escHtml(t.notes || '') + '</textarea></label>'
@@ -10993,8 +11052,8 @@ function tkDetailHtml() {
     + '<input type="text" id="tk-subadd" class="tk-quick" maxlength="200" placeholder="+ Add a subtask, then press Enter" autocomplete="off">'
     + '<div class="tk-sec">Attachments</div>' + (tkItem.files || []).map(f => '<a class="tk-file" href="' + escHtml(PROXY + f.url) + '" target="_blank" rel="noopener">' + (/^image/.test(f.mime) ? '🖼' : '📄') + ' ' + escHtml(f.name) + ' <small>' + escHtml(f.by || '') + '</small></a>').join('')
     + '<div class="tk-row2"><label class="tk-b2 tk-filebtn"><input type="file" accept="image/*" capture="environment" data-tkfile hidden>📷 Photo</label><label class="tk-b2 tk-filebtn"><input type="file" accept="image/*,application/pdf" data-tkfile hidden>📎 File or PDF</label></div>'
-    + '<div class="tk-sec">Comments</div>' + tkItem.events.filter(e => e.type === 'comment').map(e => '<div class="tk-com"><b>' + escHtml(e.byName) + '</b> <small>' + new Date(e.at).toLocaleString('en-AU', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' }) + '</small><div>' + escHtml(e.text) + '</div></div>').join('')
-    + '<input type="text" id="tk-com" class="tk-quick" maxlength="2000" placeholder="Write a comment, then press Enter" autocomplete="off">'
+    + '<div class="tk-sec">Comments</div>' + tkItem.events.filter(e => e.type === 'comment').map(e => '<div class="tk-com"><b>' + escHtml(e.byName) + '</b> <small>' + new Date(e.at).toLocaleString('en-AU', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' }) + '</small><div>' + (tkPlus() ? escHtml(e.text).replace(/@([A-Za-z][\w'-]*)/g, '<b class="tk-at">@$1</b>') : escHtml(e.text)) + '</div></div>').join('')
+    + '<input type="text" id="tk-com" class="tk-quick" maxlength="2000" placeholder="' + (tkPlus() ? 'Write a comment (type @name to tell someone), then Enter' : 'Write a comment, then press Enter') + '" autocomplete="off">'
     + '<details class="tk-hist"><summary>History</summary>' + tkItem.events.filter(e => e.type !== 'comment').map(e => '<div><small>' + new Date(e.at).toLocaleString('en-AU', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' }) + '</small> ' + escHtml(e.byName) + ' ' + escHtml(e.type === 'created' ? 'made the task' : e.type === 'file' ? 'added ' + e.name : e.type === 'repeated' ? 'made the next one (repeat)' : 'changed ' + (e.changes || []).map(c => c.field).join(', ')) + '</div>').join('') + '</details>'
     + '<button type="button" class="tk-link" data-tk="archive">' + (t.archived ? 'Restore this task' : 'Archive (kept in history)') + '</button>';
 }
@@ -11089,6 +11148,9 @@ document.addEventListener('click', async e => {
   if (k === 'listset') return tkListSettings();
   if (k === 'newlist') { const n = (prompt('Name of the new list:') || '').trim(); if (!n) return; try { const j = await authFetch('/tasks/lists', { method: 'POST', body: JSON.stringify({ name: n, visibility: 'owners' }) }); tkSel.list = j.list.id; await tkLoad(); tkRender(); tkListSettings(); } catch (err) { showToast(err.message); } return; }
   if (k === 'archive') return tkSave({ archived: !tkItem.task.archived });
+  const vw = t.closest('[data-tkview]'); if (vw) { tkView = vw.dataset.tkview; return tkRender(); }
+  if (k === 'addcol') { const n = (prompt('Name of the new section:') || '').trim().slice(0, 60); if (!n) return; (tkExtraCols[tkSel.list] = tkExtraCols[tkSel.list] || {})[n] = 1; return tkRender(); }
+  const jb = t.closest('[data-tkjob]'); if (jb) { tkClose(); if (typeof qpState !== 'undefined') { qpState.q = jb.dataset.tkjob; qpState.status = ''; } return qpOpen(); }
   const li = t.closest('[data-tklist]'); if (li) { tkSel.list = li.dataset.tklist; tkSel.task = null; tkItem = null; tkPane = 'tasks'; return tkRender(); }
   const pn = t.closest('[data-tkpane]'); if (pn) { tkPane = pn.dataset.tkpane; return tkRender(); }
   if (t.closest('[data-tkdone]') || t.closest('.tk-tick')) return;
@@ -11099,6 +11161,7 @@ document.addEventListener('change', async e => {
   const d = t.closest('[data-tkdone]'); if (d) { const f = document.getElementById('tk-first'); if (f) { const r = d.closest('.tk-first-r'); if (r) r.classList.add('done'); } return tkTick(d.dataset.tkdone, d.checked); }
   if (!t.closest('#tk-back')) return;
   if (t.matches('[data-tk="showdone"]')) { tkShowDone = t.checked; return tkRender(); }
+  const ft = t.closest('[data-tkfilt]'); if (ft) { const w = ft.dataset.tkfilt; if (w === 'by') tkBoardBy = ft.value; else tkFilt[w] = ft.value; return tkRender(); }
   if (t.matches('[data-tkfile]')) return tkFile(t);
   const sub = t.closest('[data-tksub]'); if (sub) return tkSave({ subtasks: tkItem.task.subtasks.map(s => (s.id === sub.dataset.tksub ? { ...s, done: sub.checked } : s)) }, true);
   const f = t.closest('[data-tkf]'); if (!f) return;
