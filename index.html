@@ -1087,6 +1087,20 @@ body.pilot .home-wrap>*{flex-shrink:0;min-width:0}
 .sm-item-text{display:flex;flex-direction:column;gap:1px;min-width:0}
 .sm-item-desc{font-size:12px;color:var(--text-mid)}
 .sm-sec{padding:12px 18px 4px;font-size:12px;font-weight:700;letter-spacing:.04em;text-transform:uppercase;color:var(--text-mid)}
+/* DESKTOP (body.dt: computers only, switch DESKTOP): menu fixed on the left, screens full width, no bottom bar */
+body.dt{--dt-w:244px}
+body.dt #side-menu{display:block;right:auto;width:var(--dt-w);z-index:60}
+body.dt .sm-back,body.dt .sm-close,body.dt .sm-btn{display:none!important}
+body.dt .sm-panel{position:absolute;inset:0;width:auto;box-shadow:none;border-right:1px solid var(--border);animation:none;padding-top:0}
+body.dt .sm-hd{padding:12px 16px;font-size:15px}
+body.dt .sm-item{min-height:38px;padding:5px 14px;gap:10px;font-size:14.5px;border-radius:0}
+body.dt .sm-item-icon{font-size:18px;width:22px}body.dt .sm-item-icon img{width:20px}
+body.dt .sm-item.dt-cur{background:var(--surface2);box-shadow:inset 4px 0 0 var(--orange);font-weight:700}
+body.dt .sm-sec{padding:10px 14px 2px;font-size:11px}
+body.dt #app{margin-left:var(--dt-w);max-width:none}
+body.dt .bottom-nav{display:none!important}
+body.dt .hub-sheet,body.dt .bb-back,body.dt .tk-back{left:var(--dt-w)}
+body.dt .screen,body.dt #screen-home{padding-left:max(28px,calc((100% - 1400px)/2));padding-right:max(28px,calc((100% - 1400px)/2))}
 .home-stars{display:grid;grid-template-columns:1fr 1fr;gap:8px}
 @media (min-width:600px){.home-want{grid-template-columns:1fr 1fr}.home-stars{grid-template-columns:repeat(3,1fr)}}
 @media (min-width:1000px){.home-want{grid-template-columns:repeat(3,1fr)}.home-stars{grid-template-columns:repeat(4,1fr)}}
@@ -3142,6 +3156,7 @@ function goScreen(name) {
   const nav = document.getElementById('nav-' + name);
   if (nav) nav.classList.add('active');
   activeScreen = name;
+  if (document.body.classList.contains('dt') && typeof dtCur !== 'undefined' && ['home', 'quote', 'search', 'labour', 'stock', 'settings', 'kb', 'training'].includes(name) && dtCur !== name) { dtCur = name; setTimeout(smRender, 0); }
   document.body.classList.toggle('on-quote', name === 'quote');   // lifts pop-up messages above the quote bar
   if (name !== 'search') stopListening();
   if (name === 'kb') renderKB();
@@ -6273,7 +6288,9 @@ function smRender() {
   const on = home5On();
   const sv = document.getElementById('sm-ver'); if (sv) sv.textContent = 'App version ' + APP_VERSION;
   document.body.classList.toggle('sm-on', on);
+  const dt = on && dtOn(); document.body.classList.toggle('dt', dt);   // DESKTOP: the menu stays open on the left (computers only)
   const list = document.getElementById('sm-list'); if (!list || !on) return;
+  if (dt) { list.innerHTML = dtMenuHtml(); return; }
   const tl = homeTiles(), items = HOME_ACTIONS.filter(homeAllowed).filter(a => !tl.includes(a.id));
   const row = a => '<button class="sm-item" data-sm="' + a.id + '"><span class="sm-item-icon">' + (a.img ? '<img src="' + a.img + '" alt="">' : a.icon) + '</span><span class="sm-item-text"><span>' + escHtml(a.label) + (a.badge && a.badge() ? ' <span class="home-tile-badge">' + escHtml(a.badge()) + '</span>' : '') + '</span><span class="sm-item-desc">' + escHtml(a.desc) + '</span></span></button>';
   list.innerHTML = '<button class="sm-item" data-sm="home"><span class="sm-item-icon">🏠</span><span class="sm-item-text"><span>Home</span></span></button>' +
@@ -6281,6 +6298,35 @@ function smRender() {
 }
 function smOpen() { if (!home5On()) return; smRender(); const m = document.getElementById('side-menu'); m.classList.add('open'); m.setAttribute('aria-hidden', 'false'); }
 function smClose() { const m = document.getElementById('side-menu'); if (!m) return; m.classList.remove('open'); m.setAttribute('aria-hidden', 'true'); }
+// ── DESKTOP (switch DESKTOP, per person: the server marks the user desktop:true) ──────────────────────────
+// Only on a computer: wide screen (1100px+), a mouse (hover + fine pointer), and never an iPhone, iPad or Android.
+// Phones and iPads never get the 'dt' class, so for them nothing here changes anything.
+let dtCur = 'home';
+const DT_GROUPS = [['Work', ['quote', 'quotes', 'tasks', 'search', 'labour', 'stock', 'review']], ['Look up', ['ask', 'standards', 'kb', 'guide', 'suppliers', 'training']], ['Team', ['kiosk', 'social', 'whatsapp', 'problem']], ['Owner tools', ['bundlebuilder', 'reports', 'users']], ['', ['settings']]];
+function dtDevice() {
+  const ua = navigator.userAgent || '';
+  if (/iPad|iPhone|iPod|Android/i.test(ua) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1)) return false;   // iPad says "Macintosh": it has touch points
+  return !!(window.matchMedia && matchMedia('(min-width:1100px) and (hover:hover) and (pointer:fine)').matches);
+}
+function dtOn() { return !!(CURRENT_USER && CURRENT_USER.desktop && dtDevice()); }
+function dtMenuHtml() {
+  const ok = HOME_ACTIONS.filter(homeAllowed), seen = new Set();
+  const row = a => '<button class="sm-item' + (a.id === dtCur ? ' dt-cur' : '') + '" data-sm="' + a.id + '" title="' + escHtml(a.desc || '') + '"><span class="sm-item-icon">' + (a.img ? '<img src="' + a.img + '" alt="">' : a.icon) + '</span><span class="sm-item-text"><span>' + escHtml(a.label) + (a.badge && a.badge() ? ' <span class="home-tile-badge">' + escHtml(a.badge()) + '</span>' : '') + '</span></span></button>';
+  let h = '<button class="sm-item' + (dtCur === 'home' ? ' dt-cur' : '') + '" data-sm="home"><span class="sm-item-icon">🏠</span><span class="sm-item-text"><span>Home</span></span></button>';
+  for (const [name, ids] of DT_GROUPS) { const g = ids.map(id => ok.find(a => a.id === id)).filter(Boolean); g.forEach(a => seen.add(a.id)); if (g.length) h += (name ? '<div class="sm-sec">' + name + '</div>' : '<div class="sm-sec"></div>') + g.map(row).join(''); }
+  const rest = ok.filter(a => !seen.has(a.id)); if (rest.length) h += '<div class="sm-sec">More</div>' + rest.map(row).join('');
+  if (realRole() === 'owner') h += '<button class="sm-item' + (dtCur === 'health' ? ' dt-cur' : '') + '" data-sm="health"><span class="sm-item-icon">🩺</span><span class="sm-item-text"><span>Systems health</span></span></button>';
+  return h;
+}
+document.addEventListener('click', e => { if (!document.body.classList.contains('dt')) return; const b = e.target.closest && e.target.closest('#side-menu [data-sm]'); if (!b) return; dtCur = b.dataset.sm; dtClosePages(); setTimeout(smRender, 0); }, true);
+// pages that open over the app (Quotes, Reports, Tasks, Bundle builder…): on a computer they sit beside the menu; picking another menu item closes them first
+function dtClosePages() {
+  const open = id => { const x = document.getElementById(id); return x && !x.hidden; };
+  try { if (open('hub-sheet') && typeof hubSheetClose === 'function') hubSheetClose(); } catch (e) {}
+  try { if (open('tk-back') && typeof tkClose === 'function') tkClose(); } catch (e) {}
+  try { if (open('bb-back') && typeof bbClose === 'function') bbClose(); } catch (e) {}
+}
+{ let t = 0; window.addEventListener('resize', () => { clearTimeout(t); t = setTimeout(() => { if (typeof smRender === 'function') smRender(); }, 200); }); }
 document.addEventListener('click', e => {
   const b = e.target.closest && e.target.closest('[data-sm]'); if (!b) return;
   const id = b.dataset.sm; smClose();
@@ -7644,7 +7690,7 @@ document.addEventListener('input', e => {
 // ── REPORT A PROBLEM ─────────────────────────────────────────────────────────
 // Logged-in staff only. Their words plus what the app knows (screen, version, phone, recent errors and — if
 // ticked — the job number and quote lines). Saved on our server and emailed to Matt. Never to ServiceM8.
-const APP_VERSION = '2026-12-08h pilot';   // bump on every release: logged-in phones see the change and refresh (nvCheck)
+const APP_VERSION = '2026-12-09a pilot';   // bump on every release: logged-in phones see the change and refresh (nvCheck)
 const RP_ERRORS = [];
 window.addEventListener('error', e => { RP_ERRORS.push(new Date().toISOString().slice(11, 19) + ' ' + String(e.message || 'error').slice(0, 200) + (e.filename ? ' @' + String(e.filename).split('/').pop() + ':' + e.lineno : '')); if (RP_ERRORS.length > 20) RP_ERRORS.shift(); });
 window.addEventListener('unhandledrejection', e => { RP_ERRORS.push(new Date().toISOString().slice(11, 19) + ' ' + String((e.reason && e.reason.message) || e.reason || 'rejected').slice(0, 200)); if (RP_ERRORS.length > 20) RP_ERRORS.shift(); });
