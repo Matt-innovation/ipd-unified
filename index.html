@@ -317,6 +317,7 @@ body.tk-open{overflow:hidden}
 .tk-filt{display:flex;flex-wrap:wrap;gap:6px;margin:4px 0 6px}.tk-filt select{font:inherit;font-size:13.5px;min-height:34px;border:1px solid #cbd5e1;border-radius:8px;background:#fff;padding:0 6px}
 .tk-seg{display:inline-flex;border:1px solid #cbd5e1;border-radius:8px;overflow:hidden}.tk-seg button{font:inherit;font-size:13.5px;border:0;background:#fff;padding:0 10px;min-height:34px;cursor:pointer}.tk-seg button.on{background:#111827;color:#fff}
 .tk-at{color:#1d4ed8}
+.as-imp{display:flex;flex-direction:column;gap:10px;max-width:900px}.as-how{margin:0;padding-left:20px;line-height:1.6}.as-pick{align-self:flex-start;cursor:pointer}.as-sum{background:#fff;border-radius:10px;padding:10px;line-height:1.5}.as-warn{background:#fef3c7;border-radius:10px;padding:8px 10px;font-size:14px}.as-err{background:#fee2e2;color:#991b1b;border-radius:10px;padding:8px 10px}.as-tab{width:100%;border-collapse:collapse;background:#fff;border-radius:10px;font-size:14px}.as-tab th,.as-tab td{text-align:left;padding:6px 8px;border-bottom:1px solid #eef0f3}.as-tab small{color:#6b7280}.as-name{display:flex;flex-direction:column;gap:4px;font-weight:700}.as-btns{display:flex;gap:8px}
 @media (min-width:1000px){.tk-grid.tk-grid-board{grid-template-columns:220px minmax(0,1fr)}.tk-grid.tk-grid-board .tk-detail{position:fixed;right:0;top:56px;bottom:0;width:400px;z-index:5;background:#fff;box-shadow:-6px 0 20px rgba(0,0,0,.15);overflow-y:auto}.tk-grid.tk-grid-board:not(.pane-detail) .tk-detail{display:none!important}.tk-grid.tk-grid-board .tk-detail .tk-back-b{display:inline-block}}
 .tk-board{display:flex;gap:10px;align-items:flex-start;overflow-x:auto;padding:4px 0 12px;min-height:300px}
 .tk-bcol{flex:0 0 240px;background:#eef0f3;border-radius:12px;padding:8px;display:flex;flex-direction:column;gap:6px;min-height:120px}.tk-bcol.over{outline:2px dashed var(--orange)}
@@ -7723,7 +7724,7 @@ document.addEventListener('input', e => {
 // ── REPORT A PROBLEM ─────────────────────────────────────────────────────────
 // Logged-in staff only. Their words plus what the app knows (screen, version, phone, recent errors and — if
 // ticked — the job number and quote lines). Saved on our server and emailed to Matt. Never to ServiceM8.
-const APP_VERSION = '2026-12-09c pilot';   // bump on every release: logged-in phones see the change and refresh (nvCheck)
+const APP_VERSION = '2026-12-09d pilot';   // bump on every release: logged-in phones see the change and refresh (nvCheck)
 const RP_ERRORS = [];
 window.addEventListener('error', e => { RP_ERRORS.push(new Date().toISOString().slice(11, 19) + ' ' + String(e.message || 'error').slice(0, 200) + (e.filename ? ' @' + String(e.filename).split('/').pop() + ':' + e.lineno : '')); if (RP_ERRORS.length > 20) RP_ERRORS.shift(); });
 window.addEventListener('unhandledrejection', e => { RP_ERRORS.push(new Date().toISOString().slice(11, 19) + ' ' + String((e.reason && e.reason.message) || e.reason || 'rejected').slice(0, 200)); if (RP_ERRORS.length > 20) RP_ERRORS.shift(); });
@@ -10979,7 +10980,7 @@ function tkRender() {
   const vis = l => (l.visibility === 'private' ? '🔒' : l.visibility === 'owners' ? '👔' : '👥');
   const lists = '<div class="tk-col tk-lists"><div class="tk-h">Lists</div>' + lr('mine', '🙋 My tasks', tkMine().length) + lr('today', '📅 Today & overdue', c.overdue + c.today)
     + L.map(l => lr(l.id, vis(l) + ' ' + escHtml(l.name), tkData.tasks.filter(t => t.listId === l.id && t.status !== 'done' && !t.archived).length)).join('')
-    + (A.length || own ? lr('archived', '🗄 Archived', 0) : '') + (own ? '<button type="button" class="tk-add-l" data-tk="newlist">+ New list</button>' : '') + '</div>';
+    + (A.length || own ? lr('archived', '🗄 Archived', 0) : '') + (own ? '<button type="button" class="tk-add-l" data-tk="newlist">+ New list</button>' : '') + (own && tkPlus() ? '<button type="button" class="tk-add-l" data-tk="asana">⬆ Import from Asana</button>' : '') + '</div>';
   const T = tkVisibleTasks(), cur = tkData.lists.find(l => l.id === tkSel.list);
   const title = tkSel.list === 'mine' ? 'My tasks' : tkSel.list === 'today' ? 'Today & overdue' : tkSel.list === 'archived' ? 'Archived' : (cur ? cur.name : '');
   const tasks = '<div class="tk-col tk-tasks"><div class="tk-h"><button type="button" class="tk-back-b" data-tkpane="lists">‹ Lists</button>' + escHtml(title)
@@ -11030,6 +11031,35 @@ async function tkMove(id, col) {
 document.addEventListener('dragstart', e => { const c = e.target.closest && e.target.closest('[data-tkdrag]'); if (!c) return; e.dataTransfer.setData('text/plain', c.dataset.tkdrag); e.dataTransfer.effectAllowed = 'move'; });
 document.addEventListener('dragover', e => { const col = e.target.closest && e.target.closest('[data-tkcol]'); if (!col) return; e.preventDefault(); document.querySelectorAll('.tk-bcol.over').forEach(x => x !== col && x.classList.remove('over')); col.classList.add('over'); });
 document.addEventListener('drop', e => { const col = e.target.closest && e.target.closest('[data-tkcol]'); if (!col) return; e.preventDefault(); col.classList.remove('over'); const id = e.dataTransfer.getData('text/plain'); if (id) tkMove(id, col.dataset.tkcol); });
+// ── ASANA IMPORT (desktop plan step 4; owners on TASKS_PLUS): pick the CSV, see a preview, then Import makes one new list ──
+let asCsv = '', asName = '';
+function asOpen() {
+  hubSheet('<div class="hub-sh-head"><button class="k-btn ghost" data-close>✕ Close</button><b>Import from Asana</b></div><div class="as-imp">'
+    + '<ol class="as-how"><li>In Asana, open the project.</li><li>Click the ⌄ next to the project name, then <b>Export/Print</b> → <b>CSV</b>.</li><li>Pick that file here. You will see what comes over before anything is saved.</li></ol>'
+    + '<label class="k-btn as-pick"><input type="file" accept=".csv,text/csv" data-asfile hidden>📄 Pick the Asana CSV file</label><div id="as-prev"></div></div>');
+  const sh = document.getElementById('hub-sheet');
+  sh.onclick = e => { if (e.target.closest('[data-close]') || e.target.closest('[data-ascancel]')) hubSheetClose(); else if (e.target.closest('[data-asgo]')) asGo(); };
+  sh.onchange = e => { if (e.target.matches('[data-asfile]')) asRead(e.target.files[0]); };
+}
+async function asRead(file) {
+  const box = document.getElementById('as-prev'); if (!file || !box) return;
+  if (file.size > 3.5e6) { box.innerHTML = '<div class="as-err">That file is too big (over 3.5 MB). Export one project at a time.</div>'; return; }
+  asCsv = await file.text(); asName = file.name.replace(/\.csv$/i, '').replace(/[_-]+/g, ' ').trim().slice(0, 80);
+  box.innerHTML = '<div class="k-empty">Reading…</div>';
+  let r; try { r = await authFetch('/tasks/import/preview', { method: 'POST', body: JSON.stringify({ csv: asCsv }) }); } catch (e) { box.innerHTML = '<div class="as-err">' + escHtml(e.message) + '</div>'; return; }
+  box.innerHTML = (r.already ? '<div class="as-err">This file was already imported, into the list "' + escHtml(r.already.list) + '". Importing it again is blocked.</div>' : '')
+    + '<div class="as-sum"><b>' + r.tasks + ' task' + (r.tasks === 1 ? '' : 's') + '</b> (' + r.done + ' already done)' + (r.subtasks ? ', ' + r.subtasks + ' subtasks' : '') + (r.sections.length ? '<br>Sections: ' + r.sections.map(escHtml).join(', ') : '') + (r.people.length ? '<br>For: ' + r.people.map(escHtml).join(', ') : '') + '</div>'
+    + (r.unmatched.length ? '<div class="as-warn">Not matched to anyone here (those tasks will be for nobody; you can give them to someone after): ' + r.unmatched.map(escHtml).join(', ') + '</div>' : '')
+    + '<table class="as-tab"><tr><th>Task</th><th>Section</th><th>For</th><th>Due</th><th></th></tr>' + r.sample.map(x => '<tr><td>' + escHtml(x.name) + (x.subtasks ? ' <small>+' + x.subtasks + ' subtasks</small>' : '') + '</td><td>' + escHtml(x.section) + '</td><td>' + escHtml(x.who) + '</td><td>' + escHtml(x.due) + '</td><td>' + (x.done ? '✓ done' : x.priority === 'high' ? 'High' : x.priority === 'low' ? 'Low' : '') + '</td></tr>').join('') + '</table>' + (r.tasks > r.sample.length ? '<div class="eq-small">…and ' + (r.tasks - r.sample.length) + ' more.</div>' : '')
+    + (r.already ? '' : '<label class="as-name">Name of the new list<input class="k-input" id="as-name" maxlength="80" value="' + escHtml(asName) + '"></label><div class="eq-small">It goes into a new list that only owners can see. Nothing in Asana changes. Nobody is emailed.</div>'
+      + '<div class="as-btns"><button type="button" class="k-btn" data-asgo>⬆ Import ' + r.tasks + ' tasks</button><button type="button" class="k-btn ghost" data-ascancel>Cancel</button></div>');
+}
+async function asGo() {
+  const b = document.querySelector('[data-asgo]'); if (!b || b.disabled) return; b.disabled = true; b.textContent = 'Importing…';
+  const name = (document.getElementById('as-name') || {}).value || asName;
+  try { const j = await authFetch('/tasks/import', { method: 'POST', body: JSON.stringify({ csv: asCsv, name, confirm: true }) }); hubSheetClose(); showToast('Imported ' + j.tasks + ' tasks into "' + j.list.name + '"'); tkSel.list = j.list.id; tkSel.task = null; tkItem = null; tkPane = 'tasks'; await tkLoad(); tkRender(); }
+  catch (e) { b.disabled = false; b.textContent = 'Try again'; showToast(e.message); }
+}
 function tkDetailHtml() {
   const t = tkItem && tkItem.task; if (!t) return '<div class="tk-empty">Pick a task to see it here.</div>';
   const own = tkData.me.owner, l = tkList(t.listId), opt = (v, lab, cur) => '<option value="' + escHtml(v) + '"' + (v === cur ? ' selected' : '') + '>' + escHtml(lab) + '</option>';
@@ -11146,6 +11176,7 @@ document.addEventListener('click', async e => {
   if (k === 'prefs') return tkPrefs();
   if (k === 'announce') return tkAnnounce();
   if (k === 'listset') return tkListSettings();
+  if (k === 'asana') return asOpen();
   if (k === 'newlist') { const n = (prompt('Name of the new list:') || '').trim(); if (!n) return; try { const j = await authFetch('/tasks/lists', { method: 'POST', body: JSON.stringify({ name: n, visibility: 'owners' }) }); tkSel.list = j.list.id; await tkLoad(); tkRender(); tkListSettings(); } catch (err) { showToast(err.message); } return; }
   if (k === 'archive') return tkSave({ archived: !tkItem.task.archived });
   const vw = t.closest('[data-tkview]'); if (vw) { tkView = vw.dataset.tkview; return tkRender(); }
