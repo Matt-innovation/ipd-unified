@@ -1117,7 +1117,9 @@ body.dt #hub-sheet.qp-wide .hub-sheet-in{max-width:none;margin:0 24px}
 .sv-ro{margin-left:auto;font-size:12px;color:#6b7280;background:#eef2ff;border-radius:999px;padding:3px 10px}
 .sv-tools{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:0 0 10px}.sv-tools .k-input{min-height:38px}#sv-q,#sv-cq{flex:1;min-width:260px}.sv-days{width:auto}.sv-wk{min-width:200px;text-align:center}
 .sv-wrap{grid-template-columns:minmax(0,1fr) 440px}.sv-wrap:not(:has(#sv-panel[hidden])) .sv-jobs .qpt-addr{display:none}
-.sv-add textarea{width:100%;min-height:70px;font:inherit;font-size:14px;border:1px solid #d1d5db;border-radius:8px;padding:8px;box-sizing:border-box}.sv-add .k-btn{margin-top:6px}.sv-add-msg{font-size:13px;margin-top:4px}.sv-wrap #sv-panel[hidden]{display:none}.sv-wrap:has(#sv-panel[hidden]){grid-template-columns:minmax(0,1fr)}
+.sv-add textarea{width:100%;min-height:70px;font:inherit;font-size:14px;border:1px solid #d1d5db;border-radius:8px;padding:8px;box-sizing:border-box}.sv-add .k-btn{margin-top:6px}.sv-add-msg{font-size:13px;margin-top:4px}
+.sv-file{display:block;width:100%;text-align:left;font:inherit;font-size:14px;background:none;border:0;border-top:1px solid #f1f5f9;padding:6px 2px;cursor:pointer;color:#1d4ed8}.sv-file small{color:#6b7280}.sv-up{display:inline-block;margin-top:6px;cursor:pointer}
+.sv-nj{margin:8px 0}.sv-nj summary{list-style:none;display:inline-block;cursor:pointer}.sv-nj .k-input{width:100%;margin-top:6px;box-sizing:border-box}.sv-wrap #sv-panel[hidden]{display:none}.sv-wrap:has(#sv-panel[hidden]){grid-template-columns:minmax(0,1fr)}
 .sv-paid{color:#15803d;font-weight:700;font-size:12.5px;white-space:nowrap}.sv-unpaid{color:#b91c1c;font-weight:700;font-size:12.5px}.sv-dim{color:#9ca3af;font-size:12.5px}
 .sv-sec{margin:4px 0 8px;line-height:1.4}.sv-grid{display:grid;grid-template-columns:110px 1fr;gap:4px 10px;font-size:14px;margin:6px 0 10px}
 .sv-btns{display:flex;gap:8px;flex-wrap:wrap;margin:6px 0}.sv-h{font-size:12px;font-weight:800;text-transform:uppercase;letter-spacing:.04em;color:#5b6472;margin:12px 0 4px}
@@ -6380,7 +6382,7 @@ const svDay = d => { const x = new Date(String(d).slice(0, 10) + 'T00:00:00'); r
 const svTime = s => { const m = /(\d{2}):(\d{2})/.exec(String(s).slice(11)); if (!m) return ''; const h = +m[1]; return ((h + 11) % 12 + 1) + ':' + m[2] + (h >= 12 ? 'pm' : 'am'); };
 const svSt = { jobs: { status: '', q: '', days: 90, sel: null }, clients: { q: '', sel: null }, sched: { from: null, sel: null } };
 function svPage(title, body) {
-  hubSheet('<div class="hub-sh-head"><button class="k-btn ghost" data-close>✕ Close</button><b>' + title + '</b><span class="sv-ro">Read only · from ServiceM8</span></div><div id="sv-root">' + body + '</div>');
+  hubSheet('<div class="hub-sh-head"><button class="k-btn ghost" data-close>✕ Close</button><b>' + title + '</b><span class="sv-ro">Live from ServiceM8</span></div><div id="sv-root">' + body + '</div>');
   const sh = document.getElementById('hub-sheet'); sh.classList.add('qp-wide');
   sh.onclick = e => { if (e.target.closest('[data-close]')) hubSheetClose(); else svClick(e); };
   return document.getElementById('sv-root');
@@ -6392,6 +6394,46 @@ function svJobsTable(rows, selJob) {
     + rows.map(j => '<tr data-svjob="' + escHtml(j.jobNumber) + '"' + (selJob === j.jobNumber ? ' class="on"' : '') + '><td>' + escHtml(j.jobNumber) + '</td><td class="qpt-date">' + escHtml(svDay(j.date)) + '</td><td>' + escHtml(j.client) + '</td><td class="qpt-addr">' + escHtml(j.address) + '</td><td>' + svStatusPill(j.status) + '</td><td class="qpt-num">' + svMoney(j.total) + '</td><td>' + svPaid(j) + '</td></tr>').join('')
     + '</tbody></table></div>';
 }
+async function svFiles(n) {
+  const box = document.getElementById('sv-files'); if (!box || box.dataset.job !== String(n)) return;
+  let r; try { r = await authFetch('/sm8/job/' + encodeURIComponent(n) + '/files'); } catch (e) { box.innerHTML = '<div class="sv-dim">' + escHtml(e.message) + '</div>'; return; }
+  if (!document.body.contains(box)) return;
+  box.innerHTML = (r.files.length ? r.files.map(f => '<button type="button" class="sv-file" data-svfile="' + escHtml(f.uuid) + '">' + (f.photo ? '🖼️' : '📄') + ' ' + escHtml(f.name) + (f.at ? ' <small>' + escHtml(svDay(f.at)) + '</small>' : '') + '</button>').join('') : '<div class="sv-dim">No files.</div>')
+    + (r.canAdd ? '<label class="k-btn ghost sv-up">📎 Attach a photo or document<input type="file" id="sv-up" accept="image/*,.pdf,.doc,.docx,.xls,.xlsx,.txt" hidden></label><div class="sv-add-msg" id="sv-up-msg"></div>' : '');
+  const up = document.getElementById('sv-up'); if (up) up.addEventListener('change', () => svUpload(n, up));
+}
+async function svUpload(n, input) {
+  const f = input.files && input.files[0], msg = document.getElementById('sv-up-msg'); if (!f) return;
+  if (f.size > 15 * 1048576) { msg.textContent = 'That file is over 15 MB.'; input.value = ''; return; }
+  msg.textContent = 'Adding "' + f.name + '" to job ' + n + ' in ServiceM8…';
+  const data = await new Promise((ok, no) => { const rd = new FileReader(); rd.onload = () => ok(String(rd.result).split(',')[1] || ''); rd.onerror = no; rd.readAsDataURL(f); });
+  try {
+    const r = await authFetch('/sm8/job/' + encodeURIComponent(n) + '/file', { method: 'POST', body: JSON.stringify({ name: f.name, type: f.type || 'application/octet-stream', data, key: n + '|' + f.name + '|' + f.size + '|' + f.lastModified }) });
+    showToast('Added "' + r.name + '" to job ' + n + (r.checked ? ' ✓' : '')); svFiles(n);
+  } catch (e) { msg.textContent = e.message; }
+  input.value = '';
+}
+async function svOpenFile(id) {
+  const w = window.open('', '_blank');
+  try { const r = await fetch(PROXY + '/sm8/file/' + encodeURIComponent(id), { headers: authHeaders() }); if (!r.ok) throw new Error('Could not open the file (' + r.status + ')'); const u = URL.createObjectURL(await r.blob()); if (w) w.location = u; else location.href = u; }
+  catch (e) { if (w) w.close(); showToast(e.message); }
+}
+async function svWorkOrder(btn) {
+  const n = btn.dataset.svwo, msg = document.getElementById('sv-wo-msg');
+  if (!confirm('Move job ' + n + ' from Quote to Work Order in ServiceM8?\n\nA diary note will say you did it from the app.')) return;
+  btn.disabled = true; msg.textContent = 'Moving job ' + n + ' to Work Order…';
+  try { const r = await authFetch('/sm8/job/' + encodeURIComponent(n) + '/status', { method: 'POST', body: JSON.stringify({ key: btn.dataset.key || (btn.dataset.key = Date.now().toString(36)) }) });
+    showToast(r.ok ? 'Job ' + n + ' is now a Work Order ✓' : 'ServiceM8 shows ' + r.status); svJobPanel(n); if (document.getElementById('sv-q')) svJobsLoad(); }
+  catch (e) { btn.disabled = false; msg.textContent = e.message; }
+}
+async function svNewJob(btn) {
+  const id = btn.dataset.svnewjob, d = (document.getElementById('sv-nj-desc') || {}).value || '', a = (document.getElementById('sv-nj-addr') || {}).value || '', msg = document.getElementById('sv-nj-msg');
+  if (!d.trim()) { msg.textContent = 'Say what the job is first.'; return; }
+  btn.disabled = true; msg.textContent = 'Making the job in ServiceM8…';
+  try { const r = await authFetch('/sm8/client/' + encodeURIComponent(id) + '/job', { method: 'POST', body: JSON.stringify({ description: d, address: a, key: btn.dataset.key || (btn.dataset.key = Date.now().toString(36)) }) });
+    showToast('Job ' + r.jobNumber + ' made for ' + r.client + ' ✓'); if (r.jobNumber) svJobPanel(r.jobNumber); }
+  catch (e) { btn.disabled = false; msg.textContent = e.message; }
+}
 async function svJobPanel(n) {
   const p = document.getElementById('sv-panel'); if (!p) return; p.hidden = false; p.innerHTML = '<div class="k-empty">Reading job ' + escHtml(n) + ' from ServiceM8…</div>';
   let d; try { d = await authFetch('/sm8/job/' + encodeURIComponent(n)); } catch (e) { p.innerHTML = '<div class="qpt-ph"><b>Job ' + escHtml(n) + '</b><button type="button" class="k-btn ghost" data-svclose>✕</button></div><div class="k-empty">' + escHtml(e.message) + '</div>'; return; }
@@ -6399,11 +6441,13 @@ async function svJobPanel(n) {
   p.innerHTML = '<div class="qpt-ph"><b>Job ' + escHtml(j.jobNumber) + ' ' + svStatusPill(j.status) + '</b><button type="button" class="k-btn ghost" data-svclose>✕</button></div>'
     + '<div class="sv-sec"><b>' + escHtml(d.client.name || '(no client)') + '</b><div>' + escHtml(j.address) + '</div>' + (d.client.uuid ? '<button type="button" class="tk-link" data-svclient="' + escHtml(d.client.uuid) + '">Client and all their jobs ›</button>' : '') + '</div>'
     + '<div class="sv-grid"><span>Total</span><b>' + svMoney(j.total) + '</b><span>Invoice</span><span>' + svPaid(j) + '</span>' + (j.quoteDate && !/^0000/.test(j.quoteDate) ? '<span>Quoted</span><span>' + escHtml(svDay(j.quoteDate)) + '</span>' : '') + (j.workOrderDate && !/^0000/.test(j.workOrderDate) ? '<span>Work order</span><span>' + escHtml(svDay(j.workOrderDate)) + '</span>' : '') + (j.completionDate ? '<span>Completed</span><span>' + escHtml(svDay(j.completionDate)) + '</span>' : '') + (j.po ? '<span>PO</span><span>' + escHtml(j.po) + '</span>' : '') + '</div>'
-    + '<div class="sv-btns"><button type="button" class="k-btn" data-svquotes="' + escHtml(j.jobNumber) + '">Our quotes for this job</button><button type="button" class="k-btn ghost" data-svbuild="' + escHtml(j.jobNumber) + '">Build a quote for it</button></div>'
+    + '<div class="sv-btns"><button type="button" class="k-btn" data-svquotes="' + escHtml(j.jobNumber) + '">Our quotes for this job</button><button type="button" class="k-btn ghost" data-svbuild="' + escHtml(j.jobNumber) + '">Build a quote for it</button>' + (d.canStatus ? '<button type="button" class="k-btn ghost" data-svwo="' + escHtml(j.jobNumber) + '">Move to Work Order</button>' : '') + '</div><div class="sv-add-msg" id="sv-wo-msg"></div>'
     + (j.description ? '<div class="sv-h">Job description</div><div class="sv-text">' + escHtml(j.description) + '</div>' : '')
     + (d.contacts.length ? '<div class="sv-h">Contacts</div>' + d.contacts.map(c => '<div class="sv-row"><b>' + escHtml(c.name) + '</b> <small>' + escHtml(c.type) + '</small><div>' + [c.mobile, c.phone].filter(Boolean).map(x => '<a href="tel:' + escHtml(x.replace(/\s+/g, '')) + '">' + escHtml(x) + '</a>').join(' · ') + (c.email ? ' · <a href="mailto:' + escHtml(c.email) + '">' + escHtml(c.email) + '</a>' : '') + '</div></div>').join('') : '')
     + '<div class="sv-h">Bookings</div>' + (d.bookings.length ? d.bookings.map(b => '<div class="sv-row">' + escHtml(svDay(b.start)) + ' ' + escHtml(svTime(b.start)) + '–' + escHtml(svTime(b.end)) + ' · ' + escHtml(b.staff) + '</div>').join('') : '<div class="sv-dim">None booked.</div>')
+    + '<div class="sv-h">Files and photos</div><div id="sv-files" data-job="' + escHtml(j.jobNumber) + '"><div class="sv-dim">Reading…</div></div>'
     + '<div class="sv-h">Diary notes</div>' + (d.canNote ? '<div class="sv-add"><textarea id="sv-note" maxlength="4000" placeholder="Add a note to this job in ServiceM8"></textarea><button type="button" class="k-btn" data-svnote="' + escHtml(j.jobNumber) + '">Add note to ServiceM8</button><div class="sv-add-msg" id="sv-note-msg"></div></div>' : '') + (d.notes.length ? d.notes.map(x => '<div class="sv-row"><small>' + escHtml(svDay(x.at)) + ' ' + escHtml(svTime(x.at)) + (x.by ? ' · ' + escHtml(x.by) : '') + '</small><div class="sv-text">' + escHtml(x.text) + '</div></div>').join('') : '<div class="sv-dim">No notes.</div>');
+  svFiles(j.jobNumber);
 }
 async function svJobs() {
   const st = svSt.jobs;
@@ -6435,6 +6479,7 @@ async function svClientPanel(id) {
   let d; try { d = await authFetch('/sm8/client/' + encodeURIComponent(id)); } catch (e) { p.innerHTML = '<div class="k-empty">' + escHtml(e.message) + '</div>'; return; }
   p.innerHTML = '<div class="qpt-ph"><b>' + escHtml(d.client.name) + '</b><button type="button" class="k-btn ghost" data-svclose>✕</button></div><div class="sv-sec">' + escHtml(d.client.address) + (d.client.paymentTerms ? '<div><small>Payment terms: ' + escHtml(d.client.paymentTerms) + '</small></div>' : '') + '</div>'
     + '<div class="sv-grid"><span>Jobs</span><b>' + d.totals.jobs + '</b><span>Invoiced</span><b>' + svMoney(d.totals.invoiced) + '</b><span>Unpaid</span><b class="' + (d.totals.unpaid > 0 ? 'sv-unpaid' : '') + '">' + svMoney(d.totals.unpaid) + '</b></div>'
+    + (d.canNewJob ? '<details class="sv-nj"><summary class="k-btn ghost">＋ New job for this client</summary><div class="sv-add"><textarea id="sv-nj-desc" maxlength="4000" placeholder="What is the job?"></textarea><input class="k-input" id="sv-nj-addr" value="' + escHtml(d.client.address) + '" placeholder="Job address"><button type="button" class="k-btn" data-svnewjob="' + escHtml(d.client.uuid) + '">Make the job in ServiceM8</button><div class="sv-add-msg" id="sv-nj-msg"></div></div></details>' : '')
     + '<div class="sv-h">Jobs</div>' + d.jobs.map(j => '<button type="button" class="sv-jrow" data-svjobopen="' + escHtml(j.jobNumber) + '"><span><b>Job ' + escHtml(j.jobNumber) + '</b> ' + svStatusPill(j.status) + '<small>' + escHtml(svDay(j.date)) + ' · ' + escHtml(j.description.slice(0, 80)) + '</small></span><span class="qpt-num">' + svMoney(j.total) + '<small>' + svPaid(j) + '</small></span></button>').join('');
 }
 function svMonday(d) { const x = new Date(d + 'T00:00:00Z'), w = (x.getUTCDay() + 6) % 7; x.setUTCDate(x.getUTCDate() - w); return x.toISOString().slice(0, 10); }
@@ -6464,6 +6509,9 @@ function svClick(e) {
   const s = t.closest('[data-svstatus]'); if (s) { svSt.jobs.status = s.dataset.svstatus; document.querySelectorAll('[data-svstatus]').forEach(b => b.classList.toggle('on', b === s)); return svJobsLoad(); }
   const wk = t.closest('[data-svweek]'); if (wk) { const n = Number(wk.dataset.svweek); svSt.sched.from = n ? svAddDays(svSt.sched.from, n) : null; return svSched(); }
   const nb = t.closest('[data-svnote]'); if (nb) return svAddNote(nb);
+  const wo = t.closest('[data-svwo]'); if (wo) return svWorkOrder(wo);
+  const fl = t.closest('[data-svfile]'); if (fl) return svOpenFile(fl.dataset.svfile);
+  const nj = t.closest('[data-svnewjob]'); if (nj) return svNewJob(nj);
   const q = t.closest('[data-svquotes]'); if (q) { const n = q.dataset.svquotes; hubSheetClose(); return dttQuotes('', n); }
   const b = t.closest('[data-svbuild]'); if (b) { const n = b.dataset.svbuild; hubSheetClose(); return tjStart(n); }
   const cl = t.closest('[data-svclient]'); if (cl) { if (!document.querySelector('#sv-root #sv-cq')) { svSt.clients.sel = cl.dataset.svclient; svSt.clients.q = ''; svClients(); return; } svSt.clients.sel = cl.dataset.svclient; document.querySelectorAll('#sv-list tr').forEach(x => x.classList.toggle('on', x === cl)); return svClientPanel(cl.dataset.svclient); }
@@ -6477,7 +6525,7 @@ function dtMenuHtml() {
   let h = '<button class="sm-item' + (dtCur === 'home' ? ' dt-cur' : '') + '" data-sm="home"><span class="sm-item-icon">🏠</span><span class="sm-item-text"><span>Home</span></span></button>';
   for (const [name, ids] of DT_GROUPS) { const g = ids.map(id => ok.find(a => a.id === id)).filter(Boolean); g.forEach(a => seen.add(a.id)); if (g.length) h += (name ? '<div class="sm-sec">' + name + '</div>' : '<div class="sm-sec"></div>') + g.map(row).join(''); }
   const rest = ok.filter(a => !seen.has(a.id)); if (rest.length) h += '<div class="sm-sec">More</div>' + rest.map(row).join('');
-  if (typeof svOn === 'function' && svOn()) h += '<div class="sm-sec">ServiceM8 (read only)</div>' + [['svjobs', '🧾', 'Jobs'], ['svclients', '👤', 'Clients'], ['svsched', '📆', 'Schedule']].map(([id, ic, l]) => '<button class="sm-item' + (dtCur === id ? ' dt-cur' : '') + '" data-svgo="' + id + '"><span class="sm-item-icon">' + ic + '</span><span class="sm-item-text"><span>' + l + '</span></span></button>').join('');
+  if (typeof svOn === 'function' && svOn()) h += '<div class="sm-sec">ServiceM8</div>' + [['svjobs', '🧾', 'Jobs'], ['svclients', '👤', 'Clients'], ['svsched', '📆', 'Schedule']].map(([id, ic, l]) => '<button class="sm-item' + (dtCur === id ? ' dt-cur' : '') + '" data-svgo="' + id + '"><span class="sm-item-icon">' + ic + '</span><span class="sm-item-text"><span>' + l + '</span></span></button>').join('');
   if (realRole() === 'owner') h += '<button class="sm-item' + (dtCur === 'health' ? ' dt-cur' : '') + '" data-sm="health"><span class="sm-item-icon">🩺</span><span class="sm-item-text"><span>Systems health</span></span></button>';
   h += '<div class="sm-sec"></div><button class="sm-item" data-dtset="off"><span class="sm-item-icon">📱</span><span class="sm-item-text"><span>Switch off desktop layout</span></span></button>';
   return h;
@@ -7854,7 +7902,7 @@ document.addEventListener('input', e => {
 // ── REPORT A PROBLEM ─────────────────────────────────────────────────────────
 // Logged-in staff only. Their words plus what the app knows (screen, version, phone, recent errors and — if
 // ticked — the job number and quote lines). Saved on our server and emailed to Matt. Never to ServiceM8.
-const APP_VERSION = '2026-12-09h pilot';   // bump on every release: logged-in phones see the change and refresh (nvCheck)
+const APP_VERSION = '2026-12-10a pilot';   // bump on every release: logged-in phones see the change and refresh (nvCheck)
 const RP_ERRORS = [];
 window.addEventListener('error', e => { RP_ERRORS.push(new Date().toISOString().slice(11, 19) + ' ' + String(e.message || 'error').slice(0, 200) + (e.filename ? ' @' + String(e.filename).split('/').pop() + ':' + e.lineno : '')); if (RP_ERRORS.length > 20) RP_ERRORS.shift(); });
 window.addEventListener('unhandledrejection', e => { RP_ERRORS.push(new Date().toISOString().slice(11, 19) + ' ' + String((e.reason && e.reason.message) || e.reason || 'rejected').slice(0, 200)); if (RP_ERRORS.length > 20) RP_ERRORS.shift(); });
