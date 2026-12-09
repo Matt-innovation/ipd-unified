@@ -1114,6 +1114,11 @@ body.dt #app{margin-left:var(--dt-w);max-width:none}
 body.dt .bottom-nav{display:none!important}
 body.dt .hub-sheet,body.dt .bb-back,body.dt .tk-back{left:var(--dt-w)}
 body.dt #hub-sheet.qp-wide .hub-sheet-in{max-width:none;margin:0 24px}
+/* DESKTOP quote builder (desktop plan step 6): every step shows its name; the page uses the width (same quote engine) */
+body.dt #gq-bar .gq-step .gq-t,body.dt .slb-on .slb-row .gq-step .gq-t{display:block!important}
+body.dt #gq-bar .gq-step{flex-direction:row;gap:6px;min-height:40px}
+body.dt .slb-row #gq-bar{flex:1 1 100%;border-bottom:1px solid var(--border)}body.dt #gq-bar .gq-step .gq-t{overflow:visible;text-overflow:clip}
+body.dt .gq-kbd{display:inline-block;margin-left:8px;font-size:11px;opacity:.75;font-weight:600}
 .qpt-wrap{display:grid;grid-template-columns:minmax(0,1fr);gap:14px;align-items:start}.qpt-wrap.with-panel{grid-template-columns:minmax(0,1fr) 440px}
 .qpt-scroll{overflow-x:auto;background:#fff;border-radius:12px;border:1px solid #e5e7eb}
 .qpt{width:100%;border-collapse:collapse;font-size:14px}.qpt th{position:sticky;top:0;background:#f8fafc;text-align:left;padding:9px 10px;font-size:12.5px;color:#475569;border-bottom:1px solid #e5e7eb;cursor:pointer;white-space:nowrap;user-select:none}.qpt th.on{color:#111827}
@@ -5476,6 +5481,7 @@ function gqRenderBar() {
   const i = GQ_PAGES.findIndex(([p]) => p === gqPage), back = document.getElementById('gq-back'), next = document.getElementById('gq-next');
   if (back) back.disabled = i === 0 && gqPage === 'job';
   if (next && gqReturn && gqPage !== gqReturn) { next.hidden = false; next.textContent = 'Back to Preview ›'; } else if (next) { next.hidden = gqPage === 'send'; next.textContent = gqPage === 'scopes' && gqSub && gqSub !== 'ask' ? 'Done ›' : gqPage === 'scopes' && gqSub === 'ask' ? 'No, go to Price ›' : 'Next ›'; }
+  if (next && !next.hidden && document.body.classList.contains('dt')) next.insertAdjacentHTML('beforeend', '<span class="gq-kbd">Ctrl+Enter</span>');
 }
 function gqScopeTabs() {
   const t = document.getElementById('gq-scotabs'); if (!t) return;
@@ -5546,6 +5552,8 @@ function gqMorePanel(page, nodes) {
   d.innerHTML = '<summary>More options</summary><div class="gq-more-b"></div>'; steps.appendChild(d);
   const b = d.querySelector('.gq-more-b'); nodes.filter(Boolean).forEach(n => b.appendChild(n)); return d;
 }
+// DESKTOP: Ctrl+Enter = Next on the quote pages (computers, desktop layout only)
+document.addEventListener('keydown', e => { if (!document.body.classList.contains('dt') || !(e.ctrlKey || e.metaKey) || e.key !== 'Enter' || activeScreen !== 'quote' || !document.getElementById('gq-bar')) return; const n = document.getElementById('gq-next'); if (n && !n.hidden && !n.disabled) { e.preventDefault(); n.click(); } });
 function gqBuild() {
   const $ = id => document.getElementById(id), scr = $('screen-quote'), steps = $('qs-steps'), wrap = steps && steps.parentNode;
   if (!scr || !steps || $('gq-bar')) return;
@@ -7731,7 +7739,7 @@ document.addEventListener('input', e => {
 // ── REPORT A PROBLEM ─────────────────────────────────────────────────────────
 // Logged-in staff only. Their words plus what the app knows (screen, version, phone, recent errors and — if
 // ticked — the job number and quote lines). Saved on our server and emailed to Matt. Never to ServiceM8.
-const APP_VERSION = '2026-12-09e pilot';   // bump on every release: logged-in phones see the change and refresh (nvCheck)
+const APP_VERSION = '2026-12-09f pilot';   // bump on every release: logged-in phones see the change and refresh (nvCheck)
 const RP_ERRORS = [];
 window.addEventListener('error', e => { RP_ERRORS.push(new Date().toISOString().slice(11, 19) + ' ' + String(e.message || 'error').slice(0, 200) + (e.filename ? ' @' + String(e.filename).split('/').pop() + ':' + e.lineno : '')); if (RP_ERRORS.length > 20) RP_ERRORS.shift(); });
 window.addEventListener('unhandledrejection', e => { RP_ERRORS.push(new Date().toISOString().slice(11, 19) + ' ' + String((e.reason && e.reason.message) || e.reason || 'rejected').slice(0, 200)); if (RP_ERRORS.length > 20) RP_ERRORS.shift(); });
