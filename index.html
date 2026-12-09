@@ -1100,6 +1100,23 @@ body.dt .sm-sec{padding:10px 14px 2px;font-size:11px}
 body.dt #app{margin-left:var(--dt-w);max-width:none}
 body.dt .bottom-nav{display:none!important}
 body.dt .hub-sheet,body.dt .bb-back,body.dt .tk-back{left:var(--dt-w)}
+.dtt[hidden],.dtt-hide{display:none!important}
+.dtt{margin:0 0 16px}
+.dtt-top{display:flex;align-items:baseline;gap:12px;margin:0 0 10px;color:#fff}.dtt-top b{font-size:22px}.dtt-top span{opacity:.9;font-size:14px}
+.dtt-ref{margin-left:auto;min-width:40px;min-height:36px;border:0;border-radius:10px;background:rgba(255,255,255,.9);font-size:18px;cursor:pointer}
+.dtt-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(360px,1fr));gap:14px;align-items:start}
+.dtt-grid .tj-card{margin:0}
+.dtt-card{background:#fff;color:#111827;border-radius:18px;padding:12px;box-shadow:0 2px 8px rgba(0,0,0,.08)}
+.dtt-h{display:flex;align-items:center;justify-content:space-between;margin:0 0 6px}.dtt-h b{font-size:16px}
+.dtt-n{display:inline-block;min-width:22px;padding:0 6px;border-radius:11px;background:var(--orange);color:#fff;font-size:12.5px;text-align:center;margin-left:4px}
+.dtt-more{border:0;background:none;color:#2563eb;font:inherit;font-size:13.5px;cursor:pointer}
+.dtt-row{display:flex;align-items:center;gap:10px;width:100%;padding:8px;border:0;border-top:1px solid #eef0f3;background:none;text-align:left;font:inherit;color:inherit;cursor:pointer;border-radius:8px}
+.dtt-row:hover{background:#f6f7f9}.dtt-static{cursor:default}.dtt-static:hover{background:none}
+.dtt-main{flex:1;min-width:0;display:flex;flex-direction:column}.dtt-main b{font-size:14.5px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.dtt-main span{font-size:12.5px;color:#6b7280;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.dtt-side{display:flex;flex-direction:column;align-items:flex-end;font-size:12.5px;color:#6b7280;flex-shrink:0}.dtt-side b{color:#111827;font-size:14px}
+.dtt-bad .dtt-main b{color:#b91c1c}
+.dtt-note{font-size:13.5px;color:#6b7280;padding:6px 2px}
+.dtk{display:grid;grid-template-columns:1fr 1fr;gap:8px 20px;max-width:560px}.dtk div{display:flex;gap:12px;align-items:center}.dtk kbd{min-width:84px;padding:4px 8px;border:1px solid #cbd5e1;border-bottom-width:2px;border-radius:6px;background:#fff;font:600 13px ui-monospace,monospace;text-align:center}
 body.dt .screen,body.dt #screen-home{padding-left:max(28px,calc((100% - 1400px)/2));padding-right:max(28px,calc((100% - 1400px)/2))}
 .home-stars{display:grid;grid-template-columns:1fr 1fr;gap:8px}
 @media (min-width:600px){.home-want{grid-template-columns:1fr 1fr}.home-stars{grid-template-columns:repeat(3,1fr)}}
@@ -6310,7 +6327,7 @@ function dtDevice() {
 }
 function dtOffHere() { try { return localStorage.getItem('ipd_dt_off') === '1'; } catch (e) { return false; } }   // this computer only: the person switched it off
 function dtOn() { return !!(CURRENT_USER && CURRENT_USER.desktop && dtDevice() && !dtOffHere()); }
-function dtSet(off) { try { if (off) localStorage.setItem('ipd_dt_off', '1'); else localStorage.removeItem('ipd_dt_off'); } catch (e) {} smClose(); smRender(); if (typeof showToast === 'function') showToast(off ? 'Desktop layout off on this computer. Turn it back on from ☰ Menu.' : 'Desktop layout on'); }
+function dtSet(off) { try { if (off) localStorage.setItem('ipd_dt_off', '1'); else localStorage.removeItem('ipd_dt_off'); } catch (e) {} smClose(); smRender(); if (typeof dttLoad === 'function') dttLoad(false); if (typeof showToast === 'function') showToast(off ? 'Desktop layout off on this computer. Turn it back on from ☰ Menu.' : 'Desktop layout on'); }
 document.addEventListener('click', e => { const b = e.target.closest && e.target.closest('[data-dtset]'); if (!b) return; e.stopPropagation(); dtSet(b.dataset.dtset === 'off'); }, true);
 function dtMenuHtml() {
   const ok = HOME_ACTIONS.filter(homeAllowed), seen = new Set();
@@ -6330,7 +6347,7 @@ function dtClosePages() {
   try { if (open('tk-back') && typeof tkClose === 'function') tkClose(); } catch (e) {}
   try { if (open('bb-back') && typeof bbClose === 'function') bbClose(); } catch (e) {}
 }
-{ let t = 0; window.addEventListener('resize', () => { clearTimeout(t); t = setTimeout(() => { if (typeof smRender === 'function') smRender(); }, 200); }); }
+{ let t = 0; window.addEventListener('resize', () => { clearTimeout(t); t = setTimeout(() => { if (typeof smRender === 'function') smRender(); if (typeof dttLoad === 'function') dttLoad(false); }, 200); }); }
 document.addEventListener('click', e => {
   const b = e.target.closest && e.target.closest('[data-sm]'); if (!b) return;
   const id = b.dataset.sm; smClose();
@@ -7694,7 +7711,7 @@ document.addEventListener('input', e => {
 // ── REPORT A PROBLEM ─────────────────────────────────────────────────────────
 // Logged-in staff only. Their words plus what the app knows (screen, version, phone, recent errors and — if
 // ticked — the job number and quote lines). Saved on our server and emailed to Matt. Never to ServiceM8.
-const APP_VERSION = '2026-12-09a pilot';   // bump on every release: logged-in phones see the change and refresh (nvCheck)
+const APP_VERSION = '2026-12-09b pilot';   // bump on every release: logged-in phones see the change and refresh (nvCheck)
 const RP_ERRORS = [];
 window.addEventListener('error', e => { RP_ERRORS.push(new Date().toISOString().slice(11, 19) + ' ' + String(e.message || 'error').slice(0, 200) + (e.filename ? ' @' + String(e.filename).split('/').pop() + ':' + e.lineno : '')); if (RP_ERRORS.length > 20) RP_ERRORS.shift(); });
 window.addEventListener('unhandledrejection', e => { RP_ERRORS.push(new Date().toISOString().slice(11, 19) + ' ' + String((e.reason && e.reason.message) || e.reason || 'rejected').slice(0, 200)); if (RP_ERRORS.length > 20) RP_ERRORS.shift(); });
@@ -12663,6 +12680,83 @@ document.addEventListener('click', e => {
   if (e.target.closest('[data-tjref]')) return tjLoad(true);
 });
 if (typeof renderHome === 'function') { const tjRh = renderHome; renderHome = function () { const r = tjRh.apply(this, arguments); try { tjLoad(false); } catch (e) {} return r; }; }
+// ── DESKTOP TODAY PAGE (desktop plan step 2; only with the desktop layout, body.dt) ──────────────────────────────
+// Home on a computer opens with a Today board: Your jobs today, follow-up calls, recently accepted quotes, my tasks
+// due, and (owners) alerts: leave requests, automatic ServiceM8 sends that failed, problems reported this week.
+// Read only: it only reads what the app already reads (quotes list, tasks, kiosk summary, problem reports).
+let dttData = null, dttAt = 0, dttBusy = false;
+const dttMoney = n => '$' + Number(n || 0).toLocaleString('en-AU', { minimumFractionDigits: 0, maximumFractionDigits: 0 });
+const dttAgo = iso => { const d = Date.parse(iso || ''); if (!d) return ''; const days = Math.floor((Date.now() - d) / 864e5); return days <= 0 ? 'today' : days === 1 ? 'yesterday' : days + ' days ago'; };
+function dttOn() { return document.body.classList.contains('dt'); }
+async function dttLoad(fresh) {
+  if (!dttOn() || dttBusy || (!fresh && dttData && Date.now() - dttAt < 60e3)) return dttRender();
+  dttBusy = true; const d = { fu: null, acc: null, failed: [], problems: null };
+  const qp = typeof qpOn === 'function' && qpOn();
+  await Promise.all([
+    qp && typeof fuOn === 'function' && fuOn() ? authFetch('/quotes?' + new URLSearchParams({ status: 'Needs a follow-up call', sort: 'old', limit: '50' })).then(r => { d.fu = r.groups; }).catch(() => { d.fu = 'err'; }) : null,
+    qp ? authFetch('/quotes?' + new URLSearchParams({ status: 'Accepted', sort: 'new', limit: '60' })).then(r => {
+      d.acc = r.groups.filter(g => g.current && (g.current.status === 'Accepted' || g.current.outcome === 'Won') && Date.now() - Date.parse(g.current.at || 0) < 30 * 864e5);
+      d.failed = r.groups.filter(g => g.current && g.current.sm8 && g.current.sm8.status === 'failed'); }).catch(() => { d.acc = 'err'; }) : null,
+    canManage() ? authFetch('/report-problem/list').then(r => { d.problems = (r.reports || []).filter(x => Date.now() - Date.parse(x.at || 0) < 7 * 864e5); }).catch(() => { d.problems = null; }) : null,
+    typeof tkOn === 'function' && tkOn() && !tkData && typeof tkLoad === 'function' ? tkLoad().catch(() => {}) : null,
+  ]);
+  dttData = d; dttAt = Date.now(); dttBusy = false; dttRender();
+}
+function dttCard(id, title, n, body, more) {
+  return '<section class="dtt-card" id="dtt-' + id + '"><div class="dtt-h"><b>' + title + (n ? ' <span class="dtt-n">' + n + '</span>' : '') + '</b>' + (more ? '<button type="button" class="dtt-more" data-dtt="' + more + '">See all ›</button>' : '') + '</div>' + body + '</section>';
+}
+const dttQRow = (g, extra) => '<button type="button" class="dtt-row" data-dttjob="' + escHtml(g.jobNumber) + '"><span class="dtt-main"><b>' + escHtml(g.client || 'Job ' + g.jobNumber) + '</b><span>Job ' + escHtml(g.jobNumber) + (g.address ? ' · ' + escHtml(g.address) : '') + '</span></span><span class="dtt-side"><b>' + dttMoney(g.current.totalInc) + '</b><span>' + escHtml(extra) + '</span></span></button>';
+function dttRender() {
+  const home = document.getElementById('screen-home'), grid = home && (home.querySelector('.home-want') || home.querySelector('.home-grid')); if (!grid) return;
+  let box = document.getElementById('dt-today'); const tj = document.getElementById('tj-card'), tk = document.getElementById('tk-home');
+  if (!dttOn()) { if (box) box.hidden = true; if (tj && box && box.contains(tj)) grid.parentNode.insertBefore(tj, grid); if (tk) tk.classList.remove('dtt-hide'); return; }
+  if (!box) { box = document.createElement('div'); box.id = 'dt-today'; box.className = 'dtt'; grid.parentNode.insertBefore(box, grid); }
+  box.hidden = false;
+  const D = dttData, load = '<div class="dtt-note">Loading…</div>', err = '<div class="dtt-note">Couldn\'t load this just now.</div>';
+  let h = '';
+  if (typeof fuOn === 'function' && fuOn() && qpOn()) { const L = D && D.fu; h += dttCard('fu', '📞 Follow-up calls', Array.isArray(L) ? L.length : 0, !D ? load : L === 'err' ? err : !L || !L.length ? '<div class="dtt-note">No quotes need a call.</div>' : L.slice(0, 6).map(g => dttQRow(g, 'sent ' + dttAgo(g.current.at))).join(''), 'fu'); }
+  if (qpOn()) { const L = D && D.acc; h += dttCard('acc', '🎉 Recently accepted', Array.isArray(L) ? L.length : 0, !D ? load : L === 'err' ? err : !L || !L.length ? '<div class="dtt-note">No quotes accepted in the last 30 days.</div>' : L.slice(0, 6).map(g => dttQRow(g, g.current.outcome === 'Won' ? 'won' : 'accepted')).join(''), 'acc'); }
+  if (typeof tkOn === 'function' && tkOn()) {
+    const due = tkData ? tkMine().filter(t => t.due && t.due <= tkToday()).sort((a, b) => String(a.due).localeCompare(String(b.due))) : null;
+    h += dttCard('tk', '✅ My tasks due', due ? due.length : 0, !tkData ? load : !due.length ? '<div class="dtt-note">Nothing due today.</div>' : due.slice(0, 7).map(t => '<button type="button" class="dtt-row" data-dtttask="' + escHtml(t.id) + '"><span class="dtt-main"><b>' + escHtml(t.name) + '</b><span>' + escHtml((tkList(t.list).name) || '') + '</span></span><span class="dtt-side">' + tkDue(t) + '</span></button>').join(''), 'tk');
+  }
+  if (canManage()) {
+    const a = [];
+    const lp = kSummary && kSummary.ownerPending; if (lp) a.push('<button type="button" class="dtt-row" data-dtt="leave"><span class="dtt-main"><b>🗂️ ' + lp + ' leave request' + (lp === 1 ? '' : 's') + ' to answer</b><span>Staff Kiosk</span></span></button>');
+    if (D && D.failed && D.failed.length) D.failed.slice(0, 4).forEach(g => a.push('<button type="button" class="dtt-row dtt-bad" data-dttjob="' + escHtml(g.jobNumber) + '"><span class="dtt-main"><b>⚠️ Accepted quote not sent to ServiceM8</b><span>Job ' + escHtml(g.jobNumber) + ' · ' + escHtml(g.client || '') + '</span></span><span class="dtt-side"><span>Open to retry</span></span></button>'));
+    if (D && D.problems && D.problems.length) a.push('<div class="dtt-row dtt-static"><span class="dtt-main"><b>📝 ' + D.problems.length + ' problem' + (D.problems.length === 1 ? '' : 's') + ' reported this week</b><span>Sent to you by email</span></span></div>');
+    h += dttCard('al', '🔔 Alerts', a.length, !D ? load : a.length ? a.join('') : '<div class="dtt-note">Nothing needs you.</div>');
+  }
+  box.innerHTML = '<div class="dtt-top"><b>Today</b><span>' + escHtml(new Date().toLocaleDateString('en-AU', { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'Australia/Brisbane' })) + '</span><button type="button" class="dtt-ref" data-dtt="ref" aria-label="Refresh" title="Refresh">↻</button></div><div class="dtt-grid"><div class="dtt-slot-tj"></div>' + h + '</div>';
+  if (tj) box.querySelector('.dtt-slot-tj').appendChild(tj);
+  if (tk) tk.classList.add('dtt-hide');
+}
+function dttQuotes(status, q) { if (typeof qpState === 'undefined') return; qpState.q = q || ''; qpState.status = status || ''; qpState.sort = status === 'Needs a follow-up call' ? 'old' : 'new'; qpOpen(); }
+document.addEventListener('click', e => {
+  const box = e.target.closest && e.target.closest('#dt-today'); if (!box) return;
+  const j = e.target.closest('[data-dttjob]'); if (j) return dttQuotes('', j.dataset.dttjob);
+  const t = e.target.closest('[data-dtttask]'); if (t) return tkOpen('today', t.dataset.dtttask);
+  const b = e.target.closest('[data-dtt]'); if (!b) return; const w = b.dataset.dtt;
+  if (w === 'ref') { if (typeof tjLoad === 'function') tjLoad(true); if (typeof tkLoad === 'function') tkLoad(); if (typeof kioskRefreshSummary === 'function') kioskRefreshSummary(); return dttLoad(true); }
+  if (w === 'fu') return dttQuotes('Needs a follow-up call'); if (w === 'acc') return dttQuotes('Accepted');
+  if (w === 'tk') return tkOpen('today'); if (w === 'leave') return openKiosk('owner');
+});
+if (typeof renderHome === 'function') { const dttRh = renderHome; renderHome = function () { const r = dttRh.apply(this, arguments); try { dttLoad(false); } catch (e) {} return r; }; }
+if (typeof tkHome === 'function') { const dttTk = tkHome; tkHome = function () { const r = dttTk.apply(this, arguments); try { if (dttOn()) dttRender(); } catch (e) {} return r; }; }
+// keyboard shortcuts (desktop layout only; never while typing): / find a product, g then h/q/l/t/k/s, ? the list
+let dtKeyG = 0;
+function dtKeysSheet() { hubSheet('<div class="hub-sh-head"><button class="k-btn ghost" data-close>✕ Close</button><b>Keyboard shortcuts</b></div><div class="dtk">' + [['/', 'Find a product'], ['g then h', 'Home (Today)'], ['g then q', 'Build a quote'], ['g then l', 'Quotes list'], ['g then t', 'Tasks'], ['g then k', 'Staff Kiosk'], ['g then s', 'Settings'], ['Esc', 'Close a page'], ['?', 'This list']].map(x => '<div><kbd>' + x[0] + '</kbd><span>' + x[1] + '</span></div>').join('') + '</div>'); document.getElementById('hub-sheet').onclick = e => { if (e.target.closest('[data-close]')) hubSheetClose(); }; }
+document.addEventListener('keydown', e => {
+  if (!document.body.classList.contains('dt') || e.ctrlKey || e.metaKey || e.altKey) return;
+  const el = document.activeElement; if (el && (/^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName) || el.isContentEditable)) return;
+  if (!document.getElementById('login-overlay').hidden) return;
+  const k = e.key, pick = id => { const b = document.querySelector('#sm-list [data-sm="' + id + '"]'); if (b) b.click(); };
+  if (k === 'Escape') { if (typeof dtClosePages === 'function') dtClosePages(); return; }
+  if (k === '/') { e.preventDefault(); pick('search'); setTimeout(() => { const i = document.querySelector('#screen-search input'); if (i) i.focus(); }, 150); return; }
+  if (k === '?') { e.preventDefault(); dtKeysSheet(); return; }
+  if (k === 'g') { dtKeyG = Date.now(); return; }
+  if (Date.now() - dtKeyG < 1500) { dtKeyG = 0; const m = { h: 'home', q: 'quote', l: 'quotes', t: 'tasks', k: 'kiosk', s: 'settings' }[k]; if (m) { e.preventDefault(); pick(m); } }
+});
 // ── COPY A PAST QUOTE / START FROM A TEMPLATE (QUOTE_COPY=on, logged in; Matt 8 Dec, item 4) ──────────────────────────
 // Two big buttons on the Job step. Copies the scopes (names, descriptions, Included / Optional / Pick one), bundles, lines,
 // quantities and uplift of a past quote or a template. NEVER copies the client, job number, address, contact, photos,
