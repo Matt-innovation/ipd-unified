@@ -6294,7 +6294,7 @@ function smRender() {
   const tl = homeTiles(), items = HOME_ACTIONS.filter(homeAllowed).filter(a => !tl.includes(a.id));
   const row = a => '<button class="sm-item" data-sm="' + a.id + '"><span class="sm-item-icon">' + (a.img ? '<img src="' + a.img + '" alt="">' : a.icon) + '</span><span class="sm-item-text"><span>' + escHtml(a.label) + (a.badge && a.badge() ? ' <span class="home-tile-badge">' + escHtml(a.badge()) + '</span>' : '') + '</span><span class="sm-item-desc">' + escHtml(a.desc) + '</span></span></button>';
   list.innerHTML = '<button class="sm-item" data-sm="home"><span class="sm-item-icon">🏠</span><span class="sm-item-text"><span>Home</span></span></button>' +
-    items.map(row).join('') + (realRole() === 'owner' ? '<div class="sm-sec">Owners</div><button class="sm-item" data-sm="health"><span class="sm-item-icon">🩺</span><span class="sm-item-text"><span>Systems health</span><span class="sm-item-desc">Is everything working?</span></span></button>' : '');
+    items.map(row).join('') + (CURRENT_USER && CURRENT_USER.desktop && dtDevice() && dtOffHere() ? '<button class="sm-item" data-dtset="on"><span class="sm-item-icon">🖥</span><span class="sm-item-text"><span>Use the desktop layout</span><span class="sm-item-desc">Left menu, full-width screens</span></span></button>' : '') + (realRole() === 'owner' ? '<div class="sm-sec">Owners</div><button class="sm-item" data-sm="health"><span class="sm-item-icon">🩺</span><span class="sm-item-text"><span>Systems health</span><span class="sm-item-desc">Is everything working?</span></span></button>' : '');
 }
 function smOpen() { if (!home5On()) return; smRender(); const m = document.getElementById('side-menu'); m.classList.add('open'); m.setAttribute('aria-hidden', 'false'); }
 function smClose() { const m = document.getElementById('side-menu'); if (!m) return; m.classList.remove('open'); m.setAttribute('aria-hidden', 'true'); }
@@ -6308,7 +6308,10 @@ function dtDevice() {
   if (/iPad|iPhone|iPod|Android/i.test(ua) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1)) return false;   // iPad says "Macintosh": it has touch points
   return !!(window.matchMedia && matchMedia('(min-width:1100px) and (hover:hover) and (pointer:fine)').matches);
 }
-function dtOn() { return !!(CURRENT_USER && CURRENT_USER.desktop && dtDevice()); }
+function dtOffHere() { try { return localStorage.getItem('ipd_dt_off') === '1'; } catch (e) { return false; } }   // this computer only: the person switched it off
+function dtOn() { return !!(CURRENT_USER && CURRENT_USER.desktop && dtDevice() && !dtOffHere()); }
+function dtSet(off) { try { if (off) localStorage.setItem('ipd_dt_off', '1'); else localStorage.removeItem('ipd_dt_off'); } catch (e) {} smClose(); smRender(); if (typeof showToast === 'function') showToast(off ? 'Desktop layout off on this computer. Turn it back on from ☰ Menu.' : 'Desktop layout on'); }
+document.addEventListener('click', e => { const b = e.target.closest && e.target.closest('[data-dtset]'); if (!b) return; e.stopPropagation(); dtSet(b.dataset.dtset === 'off'); }, true);
 function dtMenuHtml() {
   const ok = HOME_ACTIONS.filter(homeAllowed), seen = new Set();
   const row = a => '<button class="sm-item' + (a.id === dtCur ? ' dt-cur' : '') + '" data-sm="' + a.id + '" title="' + escHtml(a.desc || '') + '"><span class="sm-item-icon">' + (a.img ? '<img src="' + a.img + '" alt="">' : a.icon) + '</span><span class="sm-item-text"><span>' + escHtml(a.label) + (a.badge && a.badge() ? ' <span class="home-tile-badge">' + escHtml(a.badge()) + '</span>' : '') + '</span></span></button>';
@@ -6316,6 +6319,7 @@ function dtMenuHtml() {
   for (const [name, ids] of DT_GROUPS) { const g = ids.map(id => ok.find(a => a.id === id)).filter(Boolean); g.forEach(a => seen.add(a.id)); if (g.length) h += (name ? '<div class="sm-sec">' + name + '</div>' : '<div class="sm-sec"></div>') + g.map(row).join(''); }
   const rest = ok.filter(a => !seen.has(a.id)); if (rest.length) h += '<div class="sm-sec">More</div>' + rest.map(row).join('');
   if (realRole() === 'owner') h += '<button class="sm-item' + (dtCur === 'health' ? ' dt-cur' : '') + '" data-sm="health"><span class="sm-item-icon">🩺</span><span class="sm-item-text"><span>Systems health</span></span></button>';
+  h += '<div class="sm-sec"></div><button class="sm-item" data-dtset="off"><span class="sm-item-icon">📱</span><span class="sm-item-text"><span>Switch off desktop layout</span></span></button>';
   return h;
 }
 document.addEventListener('click', e => { if (!document.body.classList.contains('dt')) return; const b = e.target.closest && e.target.closest('#side-menu [data-sm]'); if (!b) return; dtCur = b.dataset.sm; dtClosePages(); setTimeout(smRender, 0); }, true);
