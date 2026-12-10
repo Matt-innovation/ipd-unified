@@ -6538,7 +6538,7 @@ document.addEventListener('click', e => { const b = e.target.closest && e.target
 // an item he cannot use never shows. Items added to the app later appear at the end until he hides them.
 let dtMenuCfg = null;   // [ids shown, in order, then '-id' for hidden ones] or null = the standard menu
 // GoHighLevel (Matt 10 Dec): owners only, desktop only. It refuses to be shown inside other sites (x-frame-options SAMEORIGIN), so it opens in a new tab.
-const DT_GHL = { id: 'ghl', icon: '📇', label: 'GoHighLevel', desc: 'Opens in a new tab', href: 'https://app.gohighlevel.com/' };
+const DT_GHL = { id: 'ghl', icon: '📇', label: 'GoHighLevel', desc: 'Opens in a new tab', href: 'https://app.gohighlevel.com/v2/location/KkvjTgcaQ11s2VjuC3IO/opportunities' };
 const DT_SV = [{ id: 'svjobs', icon: '🧾', label: 'Jobs', sv: 1 }, { id: 'svclients', icon: '👤', label: 'Clients', sv: 1 }, { id: 'svsched', icon: '📆', label: 'Schedule', sv: 1 }];
 function dtMiniOn() { try { return localStorage.getItem('ipd_dt_mini') === '1'; } catch (e) { return false; } }
 function dtMiniSet(on) { try { if (on) localStorage.setItem('ipd_dt_mini', '1'); else localStorage.removeItem('ipd_dt_mini'); } catch (e) {} document.body.classList.toggle('dt-mini', !!on && document.body.classList.contains('dt')); dtMiniBtn(); }
