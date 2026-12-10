@@ -1156,7 +1156,16 @@ body.dt .gq-kbd{display:inline-block;margin-left:8px;font-size:11px;opacity:.75;
 .dtt-bad .dtt-main b{color:#b91c1c}
 .dtt-note{font-size:13.5px;color:#6b7280;padding:6px 2px}
 .dtk{display:grid;grid-template-columns:1fr 1fr;gap:8px 20px;max-width:560px}.dtk div{display:flex;gap:12px;align-items:center}.dtk kbd{min-width:84px;padding:4px 8px;border:1px solid #cbd5e1;border-bottom-width:2px;border-radius:6px;background:#fff;font:600 13px ui-monospace,monospace;text-align:center}
-body.dt .screen,body.dt #screen-home{padding-left:max(28px,calc((100% - 1400px)/2));padding-right:max(28px,calc((100% - 1400px)/2))}
+/* DESKTOP (Matt 10 Dec): the scrolling part of each screen is full width, so its scroll bar is at the window's right edge; content uses the full width */
+body.dt .screen,body.dt #screen-home{padding-left:0!important;padding-right:0!important}body.dt .screen>*{padding-left:28px!important;padding-right:28px!important}body.dt .screen>.k-wrap,body.dt .screen>.quote-wrap:has(>#qs-steps){padding-left:0!important;padding-right:0!important}body.dt .screen>.quote-wrap:has(>#qs-steps)>*,body.dt .k-wrap>*:not(.k-panels),body.dt .k-wrap .k-panel{padding-left:28px!important;padding-right:28px!important}
+/* DESKTOP menu collapse to icons (remembered on this computer) */
+.dt-mini-btn{display:none}body.dt .dt-mini-btn{display:inline-flex;align-items:center;justify-content:center;min-width:34px;min-height:32px;border:1px solid var(--border);border-radius:8px;background:var(--surface);color:var(--text);cursor:pointer;font-size:16px;font-weight:700}
+body.dt.dt-mini{--dt-w:64px}body.dt.dt-mini .sm-hd{justify-content:center;padding:12px 0}body.dt.dt-mini .sm-hd>span{display:none}
+body.dt.dt-mini .sm-item{justify-content:center;padding:5px 0}body.dt.dt-mini .sm-item-text{display:none}body.dt.dt-mini .sm-ver{display:none}
+body.dt.dt-mini .sm-sec{font-size:0;padding:0;margin:6px 12px;border-top:1px solid var(--border)}body.dt.dt-mini .sm-item.dt-cur{box-shadow:inset 3px 0 0 var(--orange)}
+/* DESKTOP Customise menu */
+.dtm-list{max-width:580px;margin:10px 0}.dtm-row{display:flex;align-items:center;gap:8px;padding:5px 6px;border-top:1px solid #f1f5f9}.dtm-row label{flex:1;display:flex;gap:10px;align-items:center;cursor:pointer;font-size:14.5px}
+.dtm-row input{width:18px;height:18px;cursor:pointer}.dtm-row .k-btn{min-width:38px;min-height:32px;padding:0 8px}.dtm-row.off label{color:#9ca3af}.dtm-row .sm-item-icon img{width:20px}
 .home-stars{display:grid;grid-template-columns:1fr 1fr;gap:8px}
 @media (min-width:600px){.home-want{grid-template-columns:1fr 1fr}.home-stars{grid-template-columns:repeat(3,1fr)}}
 @media (min-width:1000px){.home-want{grid-template-columns:repeat(3,1fr)}.home-stars{grid-template-columns:repeat(4,1fr)}}
@@ -6151,6 +6160,7 @@ function setUser(u) {
   if (typeof renderHome === 'function') renderHome();
   if (typeof kioskRefreshSummary === 'function') kioskRefreshSummary();
   if (typeof svLoadCfg === 'function') svLoadCfg();
+  if (typeof dtMenuLoad === 'function') dtMenuLoad();
   if (typeof dirRefresh === 'function') dirRefresh();
   if (typeof guideRefresh === 'function') guideRefresh();
   if (typeof socialRefresh === 'function') socialRefresh().then(() => sUploadLoop());
@@ -6349,6 +6359,7 @@ function smRender() {
   const sv = document.getElementById('sm-ver'); if (sv) sv.textContent = 'App version ' + APP_VERSION;
   document.body.classList.toggle('sm-on', on);
   const dt = on && dtOn(); document.body.classList.toggle('dt', dt);   // DESKTOP: the menu stays open on the left (computers only)
+  document.body.classList.toggle('dt-mini', dt && dtMiniOn()); if (dt) dtMiniBtn();
   const list = document.getElementById('sm-list'); if (!list || !on) return;
   if (dt) { list.innerHTML = dtMenuHtml(); return; }
   const tl = homeTiles(), items = HOME_ACTIONS.filter(homeAllowed).filter(a => !tl.includes(a.id));
@@ -6519,16 +6530,74 @@ function svClick(e) {
   const j = t.closest('[data-svjob]'); if (j) { svSt.jobs.sel = j.dataset.svjob; document.querySelectorAll('#sv-list tr').forEach(x => x.classList.toggle('on', x === j)); return svJobPanel(j.dataset.svjob); }
 }
 document.addEventListener('click', e => { const b = e.target.closest && e.target.closest('#side-menu [data-svgo]'); if (!b) return; dtCur = b.dataset.svgo; if (typeof dtClosePages === 'function') dtClosePages(); ({ svjobs: svJobs, svclients: svClients, svsched: svSched })[b.dataset.svgo](); setTimeout(smRender, 0); });
+// ── DESKTOP MENU (Matt 10 Dec) ─────────────────────────────────────────────────────────────────────────────────────
+// Collapse: the left menu folds to a thin strip of icons (remembered on this computer only).
+// Customise menu: his own list on a computer (which items show, in what order), saved to his login on the server, used
+// ONLY by the desktop layout. Phone and iPad menus never read it; staff menus are unaffected. Same access rules as before:
+// an item he cannot use never shows. Items added to the app later appear at the end until he hides them.
+let dtMenuCfg = null;   // [ids shown, in order, then '-id' for hidden ones] or null = the standard menu
+const DT_SV = [{ id: 'svjobs', icon: '🧾', label: 'Jobs', sv: 1 }, { id: 'svclients', icon: '👤', label: 'Clients', sv: 1 }, { id: 'svsched', icon: '📆', label: 'Schedule', sv: 1 }];
+function dtMiniOn() { try { return localStorage.getItem('ipd_dt_mini') === '1'; } catch (e) { return false; } }
+function dtMiniSet(on) { try { if (on) localStorage.setItem('ipd_dt_mini', '1'); else localStorage.removeItem('ipd_dt_mini'); } catch (e) {} document.body.classList.toggle('dt-mini', !!on && document.body.classList.contains('dt')); dtMiniBtn(); }
+function dtMiniBtn() {
+  const hd = document.querySelector('#side-menu .sm-hd'); if (!hd) return;
+  let b = document.getElementById('dt-mini-btn');
+  if (!b) { b = document.createElement('button'); b.id = 'dt-mini-btn'; b.type = 'button'; b.className = 'dt-mini-btn'; b.onclick = () => dtMiniSet(!dtMiniOn()); hd.insertBefore(b, hd.querySelector('.sm-close')); }
+  const m = dtMiniOn(); b.textContent = m ? '»' : '«'; b.title = m ? 'Expand the menu' : 'Collapse the menu to icons'; b.setAttribute('aria-label', b.title);
+}
+async function dtMenuLoad() { if (!CURRENT_USER || !CURRENT_USER.desktop) { dtMenuCfg = null; return; } try { dtMenuCfg = (await authFetch('/desktop/menu')).items || null; } catch (e) { dtMenuCfg = null; } if (typeof smRender === 'function') smRender(); }
+function dtMenuAll() {   // every item his desktop menu may show (the standard order)
+  const ok = HOME_ACTIONS.filter(homeAllowed), seen = new Set(), out = [{ id: 'home', icon: '🏠', label: 'Home (Today)' }];
+  for (const [, ids] of DT_GROUPS) for (const id of ids) { const a = ok.find(x => x.id === id); if (a && !seen.has(id)) { seen.add(id); out.push(a); } }
+  for (const a of ok) if (!seen.has(a.id)) { seen.add(a.id); out.push(a); }
+  if (typeof svOn === 'function' && svOn()) out.push(...DT_SV);
+  if (realRole() === 'owner') out.push({ id: 'health', icon: '🩺', label: 'Systems health' });
+  return out;
+}
+function dtMenuRows() {   // [{id, on}] in his order
+  const all = dtMenuAll(), has = new Set(all.map(a => a.id)); if (!dtMenuCfg) return all.map(a => ({ id: a.id, on: true }));
+  const hid = new Set(dtMenuCfg.filter(x => x[0] === '-').map(x => x.slice(1))), shown = dtMenuCfg.filter(x => x[0] !== '-' && has.has(x));
+  return [...shown.map(id => ({ id, on: true })), ...all.filter(a => !shown.includes(a.id)).map(a => ({ id: a.id, on: !hid.has(a.id) }))];
+}
+function dtMenuList() { const by = new Map(dtMenuAll().map(a => [a.id, a])); return dtMenuRows().filter(r => r.on).map(r => by.get(r.id)); }
+function dtRow(a) {
+  return '<button class="sm-item' + (a.id === dtCur ? ' dt-cur' : '') + '" ' + (a.sv ? 'data-svgo' : 'data-sm') + '="' + a.id + '" title="' + escHtml(a.label + (a.desc ? ' - ' + a.desc : '')) + '"><span class="sm-item-icon">' + (a.img ? '<img src="' + a.img + '" alt="">' : a.icon) + '</span><span class="sm-item-text"><span>' + escHtml(a.label) + (a.badge && a.badge() ? ' <span class="home-tile-badge">' + escHtml(a.badge()) + '</span>' : '') + '</span></span></button>';
+}
+function dtMenuFoot() {
+  return '<div class="sm-sec"></div><button class="sm-item" data-dtmenu title="Customise menu"><span class="sm-item-icon">⚙️</span><span class="sm-item-text"><span>Customise menu</span></span></button>'
+    + '<button class="sm-item" data-dtset="off" title="Switch off desktop layout"><span class="sm-item-icon">📱</span><span class="sm-item-text"><span>Switch off desktop layout</span></span></button>';
+}
+function dtMenuEdit() {
+  let rows = dtMenuRows(); const by = new Map(dtMenuAll().map(a => [a.id, a]));
+  hubSheet('<div class="hub-sh-head"><button class="k-btn ghost" data-close>✕ Close</button><b>Customise menu</b></div>'
+    + '<p class="rp-small">Tick what shows in your menu on a computer, and use the arrows to set the order. This is only for the desktop layout: your iPhone and iPad menus, and everyone else\'s, do not change.</p>'
+    + '<div class="dtm-list" id="dtm-list"></div><div class="sv-btns"><button type="button" class="k-btn" data-dtmsave>Save</button><button type="button" class="k-btn ghost" data-dtmreset>Back to the standard menu</button></div><div class="sv-add-msg" id="dtm-msg"></div>');
+  const box = document.getElementById('dtm-list'), msg = document.getElementById('dtm-msg');
+  const draw = () => { box.innerHTML = rows.map((r, i) => { const a = by.get(r.id); return '<div class="dtm-row' + (r.on ? '' : ' off') + '"><label><input type="checkbox" data-dtmon="' + i + '"' + (r.on ? ' checked' : '') + '><span class="sm-item-icon">' + (a.img ? '<img src="' + a.img + '" alt="">' : a.icon) + '</span>' + escHtml(a.label) + '</label>'
+    + '<button type="button" class="k-btn ghost" data-dtmup="' + i + '"' + (i ? '' : ' disabled') + ' aria-label="Move ' + escHtml(a.label) + ' up">↑</button><button type="button" class="k-btn ghost" data-dtmdn="' + i + '"' + (i < rows.length - 1 ? '' : ' disabled') + ' aria-label="Move ' + escHtml(a.label) + ' down">↓</button></div>'; }).join(''); };
+  const save = async (items, done) => { msg.textContent = 'Saving…'; try { dtMenuCfg = (await authFetch('/desktop/menu', { method: 'POST', body: JSON.stringify({ items }) })).items || null; smRender(); hubSheetClose(); showToast(done); } catch (e) { msg.textContent = e.message; } };
+  draw();
+  document.getElementById('hub-sheet').onclick = e => {
+    const t = e.target;
+    if (t.closest('[data-close]')) return hubSheetClose();
+    const on = t.closest('[data-dtmon]'); if (on) { rows[Number(on.dataset.dtmon)].on = on.checked; on.closest('.dtm-row').classList.toggle('off', !on.checked); return; }
+    const up = t.closest('[data-dtmup]'), dn = t.closest('[data-dtmdn]');
+    if (up || dn) { const i = Number((up || dn).dataset[up ? 'dtmup' : 'dtmdn']), j = up ? i - 1 : i + 1; if (j < 0 || j >= rows.length) return; [rows[i], rows[j]] = [rows[j], rows[i]]; draw(); const f = box.querySelector('[data-' + (up ? 'dtmup' : 'dtmdn') + '="' + j + '"]'); if (f && !f.disabled) f.focus(); return; }
+    if (t.closest('[data-dtmsave]')) { if (!rows.some(r => r.on)) { msg.textContent = 'Tick at least one item.'; return; } return save([...rows.filter(r => r.on).map(r => r.id), ...rows.filter(r => !r.on).map(r => '-' + r.id)], 'Menu saved (on computers only)'); }
+    if (t.closest('[data-dtmreset]')) return save([], 'Standard menu back');
+  };
+}
+document.addEventListener('click', e => { const b = e.target.closest && e.target.closest('#side-menu [data-dtmenu]'); if (!b) return; if (typeof dtClosePages === 'function') dtClosePages(); dtMenuEdit(); });
 function dtMenuHtml() {
+  if (dtMenuCfg) { const L = dtMenuList(); if (L.length) return L.map(dtRow).join('') + dtMenuFoot(); }   // his own menu (desktop only)
   const ok = HOME_ACTIONS.filter(homeAllowed), seen = new Set();
-  const row = a => '<button class="sm-item' + (a.id === dtCur ? ' dt-cur' : '') + '" data-sm="' + a.id + '" title="' + escHtml(a.desc || '') + '"><span class="sm-item-icon">' + (a.img ? '<img src="' + a.img + '" alt="">' : a.icon) + '</span><span class="sm-item-text"><span>' + escHtml(a.label) + (a.badge && a.badge() ? ' <span class="home-tile-badge">' + escHtml(a.badge()) + '</span>' : '') + '</span></span></button>';
-  let h = '<button class="sm-item' + (dtCur === 'home' ? ' dt-cur' : '') + '" data-sm="home"><span class="sm-item-icon">🏠</span><span class="sm-item-text"><span>Home</span></span></button>';
+  const row = a => '<button class="sm-item' + (a.id === dtCur ? ' dt-cur' : '') + '" data-sm="' + a.id + '" title="' + escHtml(a.label + (a.desc ? ' - ' + a.desc : '')) + '"><span class="sm-item-icon">' + (a.img ? '<img src="' + a.img + '" alt="">' : a.icon) + '</span><span class="sm-item-text"><span>' + escHtml(a.label) + (a.badge && a.badge() ? ' <span class="home-tile-badge">' + escHtml(a.badge()) + '</span>' : '') + '</span></span></button>';
+  let h = '<button class="sm-item' + (dtCur === 'home' ? ' dt-cur' : '') + '" data-sm="home" title="Home"><span class="sm-item-icon">🏠</span><span class="sm-item-text"><span>Home</span></span></button>';
   for (const [name, ids] of DT_GROUPS) { const g = ids.map(id => ok.find(a => a.id === id)).filter(Boolean); g.forEach(a => seen.add(a.id)); if (g.length) h += (name ? '<div class="sm-sec">' + name + '</div>' : '<div class="sm-sec"></div>') + g.map(row).join(''); }
   const rest = ok.filter(a => !seen.has(a.id)); if (rest.length) h += '<div class="sm-sec">More</div>' + rest.map(row).join('');
-  if (typeof svOn === 'function' && svOn()) h += '<div class="sm-sec">ServiceM8</div>' + [['svjobs', '🧾', 'Jobs'], ['svclients', '👤', 'Clients'], ['svsched', '📆', 'Schedule']].map(([id, ic, l]) => '<button class="sm-item' + (dtCur === id ? ' dt-cur' : '') + '" data-svgo="' + id + '"><span class="sm-item-icon">' + ic + '</span><span class="sm-item-text"><span>' + l + '</span></span></button>').join('');
-  if (realRole() === 'owner') h += '<button class="sm-item' + (dtCur === 'health' ? ' dt-cur' : '') + '" data-sm="health"><span class="sm-item-icon">🩺</span><span class="sm-item-text"><span>Systems health</span></span></button>';
-  h += '<div class="sm-sec"></div><button class="sm-item" data-dtset="off"><span class="sm-item-icon">📱</span><span class="sm-item-text"><span>Switch off desktop layout</span></span></button>';
-  return h;
+  if (typeof svOn === 'function' && svOn()) h += '<div class="sm-sec">ServiceM8</div>' + [['svjobs', '🧾', 'Jobs'], ['svclients', '👤', 'Clients'], ['svsched', '📆', 'Schedule']].map(([id, ic, l]) => '<button class="sm-item' + (dtCur === id ? ' dt-cur' : '') + '" data-svgo="' + id + '" title="' + l + '"><span class="sm-item-icon">' + ic + '</span><span class="sm-item-text"><span>' + l + '</span></span></button>').join('');
+  if (realRole() === 'owner') h += '<button class="sm-item' + (dtCur === 'health' ? ' dt-cur' : '') + '" data-sm="health" title="Systems health"><span class="sm-item-icon">🩺</span><span class="sm-item-text"><span>Systems health</span></span></button>';
+  return h + dtMenuFoot();
 }
 document.addEventListener('click', e => { if (!document.body.classList.contains('dt')) return; const b = e.target.closest && e.target.closest('#side-menu [data-sm]'); if (!b) return; dtCur = b.dataset.sm; dtClosePages(); setTimeout(smRender, 0); }, true);
 // pages that open over the app (Quotes, Reports, Tasks, Bundle builder…): on a computer they sit beside the menu; picking another menu item closes them first
@@ -7902,7 +7971,7 @@ document.addEventListener('input', e => {
 // ── REPORT A PROBLEM ─────────────────────────────────────────────────────────
 // Logged-in staff only. Their words plus what the app knows (screen, version, phone, recent errors and — if
 // ticked — the job number and quote lines). Saved on our server and emailed to Matt. Never to ServiceM8.
-const APP_VERSION = '2026-12-10a pilot';   // bump on every release: logged-in phones see the change and refresh (nvCheck)
+const APP_VERSION = '2026-12-10b pilot';   // bump on every release: logged-in phones see the change and refresh (nvCheck)
 const RP_ERRORS = [];
 window.addEventListener('error', e => { RP_ERRORS.push(new Date().toISOString().slice(11, 19) + ' ' + String(e.message || 'error').slice(0, 200) + (e.filename ? ' @' + String(e.filename).split('/').pop() + ':' + e.lineno : '')); if (RP_ERRORS.length > 20) RP_ERRORS.shift(); });
 window.addEventListener('unhandledrejection', e => { RP_ERRORS.push(new Date().toISOString().slice(11, 19) + ' ' + String((e.reason && e.reason.message) || e.reason || 'rejected').slice(0, 200)); if (RP_ERRORS.length > 20) RP_ERRORS.shift(); });
