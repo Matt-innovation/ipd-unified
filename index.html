@@ -1163,6 +1163,7 @@ body.dt .screen,body.dt #screen-home{padding-left:0!important;padding-right:0!im
 body.dt.dt-mini{--dt-w:64px}body.dt.dt-mini .sm-hd{justify-content:center;padding:12px 0}body.dt.dt-mini .sm-hd>span{display:none}
 body.dt.dt-mini .sm-item{justify-content:center;padding:5px 0}body.dt.dt-mini .sm-item-text{display:none}body.dt.dt-mini .sm-ver{display:none}
 body.dt.dt-mini .sm-sec{font-size:0;padding:0;margin:6px 12px;border-top:1px solid var(--border)}body.dt.dt-mini .sm-item.dt-cur{box-shadow:inset 3px 0 0 var(--orange)}
+a.sm-item{text-decoration:none;color:inherit}.dt-ext{opacity:.6;font-size:12px}
 /* DESKTOP Customise menu */
 .dtm-list{max-width:580px;margin:10px 0}.dtm-row{display:flex;align-items:center;gap:8px;padding:5px 6px;border-top:1px solid #f1f5f9}.dtm-row label{flex:1;display:flex;gap:10px;align-items:center;cursor:pointer;font-size:14.5px}
 .dtm-row input{width:18px;height:18px;cursor:pointer}.dtm-row .k-btn{min-width:38px;min-height:32px;padding:0 8px}.dtm-row.off label{color:#9ca3af}.dtm-row .sm-item-icon img{width:20px}
@@ -6536,6 +6537,8 @@ document.addEventListener('click', e => { const b = e.target.closest && e.target
 // ONLY by the desktop layout. Phone and iPad menus never read it; staff menus are unaffected. Same access rules as before:
 // an item he cannot use never shows. Items added to the app later appear at the end until he hides them.
 let dtMenuCfg = null;   // [ids shown, in order, then '-id' for hidden ones] or null = the standard menu
+// GoHighLevel (Matt 10 Dec): owners only, desktop only. It refuses to be shown inside other sites (x-frame-options SAMEORIGIN), so it opens in a new tab.
+const DT_GHL = { id: 'ghl', icon: '📇', label: 'GoHighLevel', desc: 'Opens in a new tab', href: 'https://app.gohighlevel.com/' };
 const DT_SV = [{ id: 'svjobs', icon: '🧾', label: 'Jobs', sv: 1 }, { id: 'svclients', icon: '👤', label: 'Clients', sv: 1 }, { id: 'svsched', icon: '📆', label: 'Schedule', sv: 1 }];
 function dtMiniOn() { try { return localStorage.getItem('ipd_dt_mini') === '1'; } catch (e) { return false; } }
 function dtMiniSet(on) { try { if (on) localStorage.setItem('ipd_dt_mini', '1'); else localStorage.removeItem('ipd_dt_mini'); } catch (e) {} document.body.classList.toggle('dt-mini', !!on && document.body.classList.contains('dt')); dtMiniBtn(); }
@@ -6551,7 +6554,7 @@ function dtMenuAll() {   // every item his desktop menu may show (the standard o
   for (const [, ids] of DT_GROUPS) for (const id of ids) { const a = ok.find(x => x.id === id); if (a && !seen.has(id)) { seen.add(id); out.push(a); } }
   for (const a of ok) if (!seen.has(a.id)) { seen.add(a.id); out.push(a); }
   if (typeof svOn === 'function' && svOn()) out.push(...DT_SV);
-  if (realRole() === 'owner') out.push({ id: 'health', icon: '🩺', label: 'Systems health' });
+  if (realRole() === 'owner') out.push(DT_GHL, { id: 'health', icon: '🩺', label: 'Systems health' });
   return out;
 }
 function dtMenuRows() {   // [{id, on}] in his order
@@ -6561,6 +6564,7 @@ function dtMenuRows() {   // [{id, on}] in his order
 }
 function dtMenuList() { const by = new Map(dtMenuAll().map(a => [a.id, a])); return dtMenuRows().filter(r => r.on).map(r => by.get(r.id)); }
 function dtRow(a) {
+  if (a.href) return '<a class="sm-item" href="' + a.href + '" target="_blank" rel="noopener" data-dtlink="' + a.id + '" title="' + escHtml(a.label + ' (opens in a new tab)') + '"><span class="sm-item-icon">' + a.icon + '</span><span class="sm-item-text"><span>' + escHtml(a.label) + ' <small class="dt-ext">↗</small></span></span></a>';
   return '<button class="sm-item' + (a.id === dtCur ? ' dt-cur' : '') + '" ' + (a.sv ? 'data-svgo' : 'data-sm') + '="' + a.id + '" title="' + escHtml(a.label + (a.desc ? ' - ' + a.desc : '')) + '"><span class="sm-item-icon">' + (a.img ? '<img src="' + a.img + '" alt="">' : a.icon) + '</span><span class="sm-item-text"><span>' + escHtml(a.label) + (a.badge && a.badge() ? ' <span class="home-tile-badge">' + escHtml(a.badge()) + '</span>' : '') + '</span></span></button>';
 }
 function dtMenuFoot() {
@@ -6596,6 +6600,7 @@ function dtMenuHtml() {
   for (const [name, ids] of DT_GROUPS) { const g = ids.map(id => ok.find(a => a.id === id)).filter(Boolean); g.forEach(a => seen.add(a.id)); if (g.length) h += (name ? '<div class="sm-sec">' + name + '</div>' : '<div class="sm-sec"></div>') + g.map(row).join(''); }
   const rest = ok.filter(a => !seen.has(a.id)); if (rest.length) h += '<div class="sm-sec">More</div>' + rest.map(row).join('');
   if (typeof svOn === 'function' && svOn()) h += '<div class="sm-sec">ServiceM8</div>' + [['svjobs', '🧾', 'Jobs'], ['svclients', '👤', 'Clients'], ['svsched', '📆', 'Schedule']].map(([id, ic, l]) => '<button class="sm-item' + (dtCur === id ? ' dt-cur' : '') + '" data-svgo="' + id + '" title="' + l + '"><span class="sm-item-icon">' + ic + '</span><span class="sm-item-text"><span>' + l + '</span></span></button>').join('');
+  if (realRole() === 'owner') h += '<div class="sm-sec">Links</div>' + dtRow(DT_GHL);
   if (realRole() === 'owner') h += '<button class="sm-item' + (dtCur === 'health' ? ' dt-cur' : '') + '" data-sm="health" title="Systems health"><span class="sm-item-icon">🩺</span><span class="sm-item-text"><span>Systems health</span></span></button>';
   return h + dtMenuFoot();
 }
