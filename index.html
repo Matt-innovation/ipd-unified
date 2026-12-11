@@ -7982,7 +7982,7 @@ document.addEventListener('input', e => {
 // ── REPORT A PROBLEM ─────────────────────────────────────────────────────────
 // Logged-in staff only. Their words plus what the app knows (screen, version, phone, recent errors and — if
 // ticked — the job number and quote lines). Saved on our server and emailed to Matt. Never to ServiceM8.
-const APP_VERSION = '2026-12-11c pilot';   // bump on every release: logged-in phones see the change and refresh (nvCheck)
+const APP_VERSION = '2026-12-12a pilot';   // bump on every release: logged-in phones see the change and refresh (nvCheck)
 const RP_ERRORS = [];
 window.addEventListener('error', e => { RP_ERRORS.push(new Date().toISOString().slice(11, 19) + ' ' + String(e.message || 'error').slice(0, 200) + (e.filename ? ' @' + String(e.filename).split('/').pop() + ':' + e.lineno : '')); if (RP_ERRORS.length > 20) RP_ERRORS.shift(); });
 window.addEventListener('unhandledrejection', e => { RP_ERRORS.push(new Date().toISOString().slice(11, 19) + ' ' + String((e.reason && e.reason.message) || e.reason || 'rejected').slice(0, 200)); if (RP_ERRORS.length > 20) RP_ERRORS.shift(); });
@@ -13662,6 +13662,30 @@ let prCfg = null, prCur = null, prTimer = 0, prBiz = null, prLogo = null, prAtta
 const prImgs = new Map();
 const PR_URG = { urgent: ['Urgent', 'Needs attention now', '#b91c1c'], soon: ['Soon', 'Book in within the next few weeks', '#b45309'], monitor: ['Monitor', 'Keep an eye on it; no work needed yet', '#047857'] };
 const PR_VALID_DAYS = 30;
+// REPORT_AI (Matt 12 Dec): Improve with AI on the three description boxes. Never replaces the text by itself: the suggestion shows
+// beside the original with Use this / Keep mine / Try again; Use this first saves the original as a version.
+const PR_AI_F = { why: 'Reason we were called', found: 'What we found', recs: 'Recommendations' };
+const prAiSug = {};
+function prAiBox(k, html) { const b = document.getElementById('pr-ai-' + k); if (b) b.innerHTML = html; }
+async function prAi(k) {
+  const c = prCur; if (!c) return; const ta = document.getElementById('pr-' + k); const text = ta ? ta.value : (c.data[k] || '');
+  if (text.trim().length < 3) return prAiBox(k, '<div class="pr-msg bad">Type or speak a few words first, then tap Improve with AI.</div>');
+  if (!navigator.onLine) return prAiBox(k, '<div class="pr-msg bad">Improve with AI needs a signal. Your text is unchanged.</div>');
+  prAiBox(k, '<div class="pr-msg">✨ Improving… (your text is unchanged)</div>');
+  let r; try { r = await authFetch('/reports/' + encodeURIComponent(c.report.id) + '/ai', { method: 'POST', body: JSON.stringify({ field: k, text }) }); }
+  catch (e) { return prAiBox(k, '<div class="pr-msg bad">' + escHtml(/HTTP|fetch/i.test(e.message) ? 'Improve with AI is not available just now. Your text is unchanged.' : e.message) + '</div><div class="pr-row"><button type="button" class="pr-btn sm" data-praitry="' + k + '">Try again</button><button type="button" class="pr-btn sm" data-praikeep="' + k + '">Keep mine</button></div>'); }
+  prAiSug[k] = { orig: text, text: r.text };
+  prAiBox(k, '<div class="pr-aicmp"><div><div class="pr-ail">Yours</div><div class="pr-ro">' + escHtml(text) + '</div></div><div><div class="pr-ail">✨ Suggestion</div><div class="pr-ro pr-aisug">' + escHtml(r.text) + '</div></div></div>'
+    + '<div class="pr-hint">Check it says only what you wrote. Numbers and product names are kept as typed.' + (r.left != null && r.left < 6 ? ' ' + r.left + ' left today.' : '') + '</div>'
+    + '<div class="pr-row"><button type="button" class="pr-btn go sm" data-praiuse="' + k + '">Use this</button><button type="button" class="pr-btn sm" data-praikeep="' + k + '">Keep mine</button><button type="button" class="pr-btn sm" data-praitry="' + k + '">Try again</button></div>');
+}
+async function prAiUse(k) {
+  const c = prCur, sg = prAiSug[k]; if (!c || !sg) return;
+  const ta = document.getElementById('pr-' + k); if (ta) c.data[k] = ta.value;
+  await prSave('version', 'My words before AI: ' + PR_AI_F[k]);   // the original is always kept in Versions
+  c.data[k] = sg.text; if (ta) ta.value = sg.text; delete prAiSug[k];
+  prAiBox(k, '<div class="pr-msg">Used the suggestion. Your own words are kept in 🕘 Versions.</div>'); prChanged();
+}
 const PR_TERMS = [   // v1, approved by Matt 11 Dec 2026 (to be checked by his solicitor or insurer before staff use)
   ['Visual inspection only.', 'This report is based on a visual, non-invasive inspection of the areas we could safely reach at the time of our attendance on the date shown. We did not remove fixtures, linings, floor or wall coverings, or dig, cut or dismantle anything unless this report says so.'],
   ['Hidden defects.', 'Defects that are hidden, concealed, intermittent or in areas we could not access or see may not have been found. Conditions can change after our attendance.'],
@@ -13687,7 +13711,7 @@ function prStyle() {
     + '.pr textarea{min-height:130px;resize:vertical}.pr textarea:focus,.pr input.pr-in:focus{outline:none;border-color:#f97316;box-shadow:0 0 0 3px rgba(249,115,22,.2)}.pr .pr-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}@media (max-width:560px){.pr .pr-grid{grid-template-columns:1fr}}'
     + '.pr .pr-btn{min-height:52px;padding:10px 16px;border-radius:12px;border:2px solid #f97316;background:#fff;color:#111827;font:700 16px inherit;font-family:inherit;cursor:pointer}.pr .pr-btn.go{background:#f97316;color:#fff}.pr .pr-btn.sm{min-height:44px;font-size:15px;border-width:1.5px;border-color:#d1d5db}.pr .pr-btn:disabled{opacity:.5}'
     + '.pr .pr-urg{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}.pr .pr-urg button{min-height:64px;border-radius:12px;border:2px solid #d1d5db;background:#fff;font:700 17px inherit;font-family:inherit;color:#111827;cursor:pointer}.pr .pr-urg button small{display:block;font-weight:400;font-size:12px;color:#4b5563}'
-    + '.pr .pr-urg button.on{color:#fff}.pr .pr-urg button.on small{color:#fff}.pr .pr-row{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}.pr .pr-work{display:flex;gap:8px;margin:0 0 8px;align-items:flex-start}.pr .pr-work textarea{min-height:56px}.pr .pr-term{display:flex;gap:12px;align-items:flex-start;padding:10px 4px;border-top:1px solid #e5e7eb;font-size:15px;line-height:1.4;cursor:pointer}.pr .pr-term input{width:26px;height:26px;flex:0 0 26px;margin:1px 0 0;accent-color:#f97316}'
+    + '.pr .pr-urg button.on{color:#fff}.pr .pr-urg button.on small{color:#fff}.pr .pr-row{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}.pr .pr-work{display:flex;gap:8px;margin:0 0 8px;align-items:flex-start}.pr .pr-work textarea{min-height:56px}.pr .pr-aibox:not(:empty){margin-top:10px;padding:10px;border:2px solid #fdba74;border-radius:12px;background:#fff7ed}.pr .pr-aicmp{display:grid;grid-template-columns:1fr;gap:10px}@media(min-width:700px){.pr .pr-aicmp{grid-template-columns:1fr 1fr}}.pr .pr-ail{font-weight:700;font-size:14px;margin-bottom:4px}.pr .pr-aisug{background:#fff;border-color:#f97316}.pr .pr-term{display:flex;gap:12px;align-items:flex-start;padding:10px 4px;border-top:1px solid #e5e7eb;font-size:15px;line-height:1.4;cursor:pointer}.pr .pr-term input{width:26px;height:26px;flex:0 0 26px;margin:1px 0 0;accent-color:#f97316}'
     + '.pr .pr-ph{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:12px}.pr .pr-phc{border:1.5px solid #e5e7eb;border-radius:12px;padding:8px;background:#fafafa}.pr .pr-phc img{width:100%;height:180px;object-fit:contain;background:#111;border-radius:8px;display:block}'
     + '.pr .pr-phc textarea{min-height:60px;margin-top:6px;font-size:16px}.pr .pr-tag{display:inline-block;font-size:12px;padding:2px 8px;border-radius:99px;background:#e5e7eb;margin:6px 0 0}.pr .pr-bar{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:4px 0 30px}.pr .pr-bar .pr-btn{width:100%;font-size:15px;padding:8px 10px}.pr .pr-bar .pr-btn.go{grid-column:1/-1}@media (min-width:900px){.pr .pr-bar{grid-template-columns:repeat(3,1fr)}}'
     + '.pr .pr-st{font-size:14px;color:#4b5563;margin-left:auto}.pr .pr-li{display:block;width:100%;text-align:left;min-height:60px;padding:10px 14px;margin:0 0 8px;border:1.5px solid #e5e7eb;border-radius:12px;background:#fff;font:400 16px inherit;font-family:inherit;color:#111827;cursor:pointer}'
@@ -13745,7 +13769,7 @@ function prEditFrom(r) {
 function prRender() {
   const c = prCur, d = c.data, cl = d.client || {};
   const ta = (k, label, hint, ph) => '<div class="pr-card"><label class="pr-l" for="pr-' + k + '">' + label + '</label>' + (hint ? '<div class="pr-hint">' + hint + '</div>' : '')
-    + '<textarea id="pr-' + k + '" data-prf="' + k + '" placeholder="' + escHtml(ph || '') + '">' + escHtml(d[k] || '') + '</textarea>' + prMicBtn('pr-' + k) + '</div>';
+    + '<textarea id="pr-' + k + '" data-prf="' + k + '" placeholder="' + escHtml(ph || '') + '">' + escHtml(d[k] || '') + '</textarea>' + prMicBtn('pr-' + k) + (prCfg && prCfg.ai && PR_AI_F[k] ? ' <button type="button" class="pr-btn sm pr-ai" data-prai="' + k + '">✨ Improve with AI</button><div class="pr-aibox" id="pr-ai-' + k + '" role="status"></div>' : '') + '</div>';
   const fld = (k, label, type) => '<div><label class="pr-l" for="pr-c-' + k + '" style="font-size:15px">' + label + '</label><input class="pr-in" id="pr-c-' + k + '" data-prc="' + k + '" type="' + (type || 'text') + '" value="' + escHtml(cl[k] || '') + '"></div>';
   prPage('<button class="k-btn ghost" data-prback>‹ Reports</button><b>' + escHtml(c.report.number) + '</b><span class="pr-st" id="pr-st">Saved</span>',
     '<div class="pr-card"><label class="pr-l">Client and job ' + escHtml(c.report.job) + '</label><div class="pr-hint">From ServiceM8. Changes here are for this report only.</div>'
@@ -13843,6 +13867,10 @@ async function prClick(e) {
   const sw = q('[data-prswap]'); if (sw) { const p = c.data.photos[Number(sw.dataset.prswap)]; p.useMark = !p.useMark; prPhotos(); return prChanged(); }
   const mk = q('[data-prmark]'); if (mk) return prMarkUp(Number(mk.dataset.prmark));
   const mic = q('[data-prmic]'); if (mic) return prSpeak(mic);
+  const ai = q('[data-prai]'); if (ai) return prAi(ai.dataset.prai);
+  const aiu = q('[data-praiuse]'); if (aiu) return prAiUse(aiu.dataset.praiuse);
+  const aik = q('[data-praikeep]'); if (aik) { delete prAiSug[aik.dataset.praikeep]; return prAiBox(aik.dataset.praikeep, ''); }
+  const ait = q('[data-praitry]'); if (ait) return prAi(ait.dataset.praitry);
   if (q('[data-prreread]')) return prReread();
   if (q('[data-prver]')) { const r = await prSave('version', 'Saved by hand'); prMsg(r ? 'Saved as version ' + (r.latest ? r.latest.v : '') + '.' : 'Not saved: no signal. It is kept on this device.', !r); return; }
   if (q('[data-prvers]')) return prVersions();
