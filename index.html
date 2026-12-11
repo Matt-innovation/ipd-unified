@@ -7982,7 +7982,7 @@ document.addEventListener('input', e => {
 // ── REPORT A PROBLEM ─────────────────────────────────────────────────────────
 // Logged-in staff only. Their words plus what the app knows (screen, version, phone, recent errors and — if
 // ticked — the job number and quote lines). Saved on our server and emailed to Matt. Never to ServiceM8.
-const APP_VERSION = '2026-12-11b pilot';   // bump on every release: logged-in phones see the change and refresh (nvCheck)
+const APP_VERSION = '2026-12-11c pilot';   // bump on every release: logged-in phones see the change and refresh (nvCheck)
 const RP_ERRORS = [];
 window.addEventListener('error', e => { RP_ERRORS.push(new Date().toISOString().slice(11, 19) + ' ' + String(e.message || 'error').slice(0, 200) + (e.filename ? ' @' + String(e.filename).split('/').pop() + ':' + e.lineno : '')); if (RP_ERRORS.length > 20) RP_ERRORS.shift(); });
 window.addEventListener('unhandledrejection', e => { RP_ERRORS.push(new Date().toISOString().slice(11, 19) + ' ' + String((e.reason && e.reason.message) || e.reason || 'rejected').slice(0, 200)); if (RP_ERRORS.length > 20) RP_ERRORS.shift(); });
@@ -13687,7 +13687,7 @@ function prStyle() {
     + '.pr textarea{min-height:130px;resize:vertical}.pr textarea:focus,.pr input.pr-in:focus{outline:none;border-color:#f97316;box-shadow:0 0 0 3px rgba(249,115,22,.2)}.pr .pr-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}@media (max-width:560px){.pr .pr-grid{grid-template-columns:1fr}}'
     + '.pr .pr-btn{min-height:52px;padding:10px 16px;border-radius:12px;border:2px solid #f97316;background:#fff;color:#111827;font:700 16px inherit;font-family:inherit;cursor:pointer}.pr .pr-btn.go{background:#f97316;color:#fff}.pr .pr-btn.sm{min-height:44px;font-size:15px;border-width:1.5px;border-color:#d1d5db}.pr .pr-btn:disabled{opacity:.5}'
     + '.pr .pr-urg{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}.pr .pr-urg button{min-height:64px;border-radius:12px;border:2px solid #d1d5db;background:#fff;font:700 17px inherit;font-family:inherit;color:#111827;cursor:pointer}.pr .pr-urg button small{display:block;font-weight:400;font-size:12px;color:#4b5563}'
-    + '.pr .pr-urg button.on{color:#fff}.pr .pr-urg button.on small{color:#fff}.pr .pr-row{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}.pr .pr-work{display:flex;gap:8px;margin:0 0 8px;align-items:flex-start}.pr .pr-work textarea{min-height:56px}'
+    + '.pr .pr-urg button.on{color:#fff}.pr .pr-urg button.on small{color:#fff}.pr .pr-row{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}.pr .pr-work{display:flex;gap:8px;margin:0 0 8px;align-items:flex-start}.pr .pr-work textarea{min-height:56px}.pr .pr-term{display:flex;gap:12px;align-items:flex-start;padding:10px 4px;border-top:1px solid #e5e7eb;font-size:15px;line-height:1.4;cursor:pointer}.pr .pr-term input{width:26px;height:26px;flex:0 0 26px;margin:1px 0 0;accent-color:#f97316}'
     + '.pr .pr-ph{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:12px}.pr .pr-phc{border:1.5px solid #e5e7eb;border-radius:12px;padding:8px;background:#fafafa}.pr .pr-phc img{width:100%;height:180px;object-fit:contain;background:#111;border-radius:8px;display:block}'
     + '.pr .pr-phc textarea{min-height:60px;margin-top:6px;font-size:16px}.pr .pr-tag{display:inline-block;font-size:12px;padding:2px 8px;border-radius:99px;background:#e5e7eb;margin:6px 0 0}.pr .pr-bar{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:4px 0 30px}.pr .pr-bar .pr-btn{width:100%;font-size:15px;padding:8px 10px}.pr .pr-bar .pr-btn.go{grid-column:1/-1}@media (min-width:900px){.pr .pr-bar{grid-template-columns:repeat(3,1fr)}}'
     + '.pr .pr-st{font-size:14px;color:#4b5563;margin-left:auto}.pr .pr-li{display:block;width:100%;text-align:left;min-height:60px;padding:10px 14px;margin:0 0 8px;border:1.5px solid #e5e7eb;border-radius:12px;background:#fff;font:400 16px inherit;font-family:inherit;color:#111827;cursor:pointer}'
@@ -13725,7 +13725,7 @@ async function prNew() {
   msg.className = 'pr-msg'; msg.textContent = 'Reading job ' + job + ' from ServiceM8…';
   let j = null;
   try { j = await authFetch('/reports/job/' + job); } catch (e) { msg.className = 'pr-msg bad'; msg.textContent = e.message + '. Check the number, or start it anyway and type the details.'; if (!/start it anyway/.test(inp.dataset.tried || '')) { inp.dataset.tried = 'start it anyway'; return; } }
-  const data = { client: j ? j.client : {}, jobDetails: j ? j.description : '', attended: prToday(), why: '', found: '', recs: '', works: [], urgency: '', photos: [] };
+  const data = { client: j ? j.client : {}, jobDetails: j ? j.description : '', attended: prToday(), why: '', found: '', recs: '', works: [], urgency: '', photos: [], termsOff: [] };
   try { const r = await authFetch('/reports', { method: 'POST', body: JSON.stringify({ job, data }) }); prEditFrom(r); showToast('Report ' + r.report.number + ' started'); }
   catch (e) { msg.className = 'pr-msg bad'; msg.textContent = e.message; }
 }
@@ -13762,6 +13762,8 @@ function prRender() {
     + '<div class="pr-card"><label class="pr-l">Photos</label><div class="pr-hint">Add as many as you need, each with a caption. ✏️ Mark up draws arrows, circles, lines and text on a copy: the original is always kept.</div>'
     + '<div class="pr-row" style="margin:0 0 10px"><label class="pr-btn"><input type="file" accept="image/*" capture="environment" data-pradd hidden>📷 Take photo</label><label class="pr-btn"><input type="file" accept="image/*" multiple data-pradd hidden>🖼 Choose photos</label></div>'
     + '<div class="pr-ph" id="pr-ph"></div><div class="pr-msg" id="pr-phmsg" role="status"></div></div>'
+    + '<div class="pr-card" id="pr-terms"><label class="pr-l">Terms and conditions</label><div class="pr-hint">Tick the clauses that apply to this report. Only ticked clauses print on the PDF, numbered in order.</div>'
+    + PR_TERMS.map(([t, b], i) => '<label class="pr-term"><input type="checkbox" data-prterm="' + i + '"' + ((d.termsOff || []).includes(i) ? '' : ' checked') + '><span><b>' + escHtml(t) + '</b> ' + escHtml(b) + '</span></label>').join('') + '</div>'
     + '<div class="pr-bar"><button type="button" class="pr-btn go" data-prpdf>📄 Make the PDF</button><button type="button" class="pr-btn" data-prsm8>📎 Save PDF to ServiceM8 job ' + escHtml(c.report.job) + '</button><button type="button" class="pr-btn" data-premail>✉️ Email to the client</button>'
     + '<button type="button" class="pr-btn" data-prquote>🧾 Build a quote from this report</button><button type="button" class="pr-btn sm" data-prver>💾 Save as a version</button><button type="button" class="pr-btn sm" data-prvers>🕘 Versions</button></div><div class="pr-msg" id="pr-msg" role="status"></div>');
   prPhotos();
@@ -13832,6 +13834,7 @@ async function prClick(e) {
   const op = q('[data-propen]'); if (op) return prEdit(op.dataset.propen);
   if (!c) return;
   if (q('[data-prback]')) { await prSave('auto'); return prOpen(); }
+  const tm = t.matches && t.matches('input[data-prterm]') ? t : null; if (tm) { const i = Number(tm.dataset.prterm), off = new Set(c.data.termsOff || []); if (tm.checked) off.delete(i); else off.add(i); c.data.termsOff = [...off].sort((a, b) => a - b); return prChanged(); }
   const u = q('[data-prurg]'); if (u) { c.data.urgency = c.data.urgency === u.dataset.prurg ? '' : u.dataset.prurg; document.querySelectorAll('[data-prurg]').forEach(b => { const on = b.dataset.prurg === c.data.urgency, col = PR_URG[b.dataset.prurg][2]; b.classList.toggle('on', on); b.style.background = on ? col : ''; b.style.borderColor = on ? col : ''; }); return prChanged(); }
   if (q('[data-prworkadd]')) { c.data.works.push({ text: '' }); prKeepScroll(prRender); const ws = document.querySelectorAll('[data-prwork]'); if (ws.length) ws[ws.length - 1].focus(); return; }
   const wx = q('[data-prworkx]'); if (wx) { c.data.works.splice(Number(wx.dataset.prworkx), 1); prKeepScroll(prRender); return prChanged(); }
@@ -13903,7 +13906,7 @@ async function prVersionView(n) {
   const ro = (h, v) => v ? '<label class="pr-l">' + h + '</label><div class="pr-ro">' + escHtml(v) + '</div>' : '';
   prPage('<button class="k-btn ghost" data-prvers>‹ Versions</button><b>' + escHtml(c.report.number) + ' · version ' + n + '</b>',
     '<div class="pr-card">' + ro('Client', [d.client.name, d.client.address].filter(Boolean).join('\n')) + ro('Reason we were called', d.why) + ro('What we found', d.found) + ro('Recommendations', d.recs)
-    + ro('Recommended works', (d.works || []).map((w, i) => (i + 1) + '. ' + w.text).join('\n')) + ro('Urgency', d.urgency ? PR_URG[d.urgency][0] : '') + ro('Photos', (d.photos || []).length + ' photo(s)') + '</div>'
+    + ro('Recommended works', (d.works || []).map((w, i) => (i + 1) + '. ' + w.text).join('\n')) + ro('Urgency', d.urgency ? PR_URG[d.urgency][0] : '') + ro('Photos', (d.photos || []).length + ' photo(s)') + ro('Terms ticked', PR_TERMS.filter((x, i) => !(d.termsOff || []).includes(i)).map(x => x[0]).join(String.fromCharCode(10)) || 'None') + '</div>'
     + '<div class="pr-bar"><button type="button" class="pr-btn go" data-prvuse>Use this version</button><button type="button" class="pr-btn" data-prvclose>Back to the report</button></div>');
 }
 async function prVersionUse() {
@@ -13957,7 +13960,9 @@ async function prMakePdf(report, d) {
   }
   // terms (own page)
   doc.addPage(); y = TOP; head('Terms and conditions of this report');
-  PR_TERMS.forEach(([t, b], i) => { doc.setFontSize(9.5); const lines = doc.splitTextToSize(prAscii(b), W - 2 * M - 8); need(lines.length * 4 + 6); doc.setFont('helvetica', 'bold'); doc.text((i + 1) + '. ' + t, M, y + 3.6); y += 5; doc.setFont('helvetica', 'normal'); lines.forEach(l => { doc.text(l, M + 5, y + 3.4); y += 4; }); y += 2; });
+  const prTk = PR_TERMS.filter((x, i) => !(d.termsOff || []).includes(i));
+  para(prTk.length ? 'The terms shown are those selected for this report.' : 'No terms and conditions were selected for this report.', 8.5, false);
+  prTk.forEach(([t, b], i) => { doc.setFontSize(9.5); const lines = doc.splitTextToSize(prAscii(b), W - 2 * M - 8); need(lines.length * 4 + 6); doc.setFont('helvetica', 'bold'); doc.text((i + 1) + '. ' + t, M, y + 3.6); y += 5; doc.setFont('helvetica', 'normal'); lines.forEach(l => { doc.text(l, M + 5, y + 3.4); y += 4; }); y += 2; });
   para('This report is valid until ' + prDay(valid) + '.', 9.5, true);
   // header and footer on every page
   const n = doc.getNumberOfPages();
