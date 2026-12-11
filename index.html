@@ -672,6 +672,7 @@ html.acc-nosm8 button[onclick="sendQuoteToSM8()"],html.acc-nocq #cq-send,html.ac
 .gq-on #gq-client{order:2}.gq-on #gq-review{order:9}.gq-on #sw-card{order:10}
 .gq-more > summary{min-height:48px;display:flex;align-items:center;font-size:16px;font-weight:700;color:var(--text-mid);cursor:pointer;font-family:inherit}
 .gq-more-b{padding-bottom:12px}
+#gq-more-job #qt-notes{display:flex!important;position:static!important;inset:auto!important;overflow:visible!important}#gq-more-job .qn-wrap{margin:8px 0;padding:10px 0;box-shadow:none}   /* diary notes on the Job page (were left hidden by the tab switch) */
 .gq-client .gq-cl-v{font-size:17px;padding:4px 0}
 .gq-rv{display:flex;align-items:center;gap:10px;padding:12px 0;border-bottom:1px solid var(--border)}
 .gq-rv-t{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}
@@ -5573,6 +5574,7 @@ function gqNewScope() { const S = secGet().slice(), id = scoNewId(); S.push({ id
 // "More options" on each page: the extras, never in the way
 function gqMorePanel(page, nodes) {
   const steps = document.getElementById('qs-steps'), d = document.createElement('details'); d.id = 'gq-more-' + page; d.className = 'gq-more';
+  if (page === 'job') d.addEventListener('toggle', () => { if (d.open && typeof qnRender === 'function') qnRender(); });   // fill the job and its notes when opened
   d.innerHTML = '<summary>More options</summary><div class="gq-more-b"></div>'; steps.appendChild(d);
   const b = d.querySelector('.gq-more-b'); nodes.filter(Boolean).forEach(n => b.appendChild(n)); return d;
 }
@@ -7976,7 +7978,7 @@ document.addEventListener('input', e => {
 // ── REPORT A PROBLEM ─────────────────────────────────────────────────────────
 // Logged-in staff only. Their words plus what the app knows (screen, version, phone, recent errors and — if
 // ticked — the job number and quote lines). Saved on our server and emailed to Matt. Never to ServiceM8.
-const APP_VERSION = '2026-12-10b pilot';   // bump on every release: logged-in phones see the change and refresh (nvCheck)
+const APP_VERSION = '2026-12-11a pilot';   // bump on every release: logged-in phones see the change and refresh (nvCheck)
 const RP_ERRORS = [];
 window.addEventListener('error', e => { RP_ERRORS.push(new Date().toISOString().slice(11, 19) + ' ' + String(e.message || 'error').slice(0, 200) + (e.filename ? ' @' + String(e.filename).split('/').pop() + ':' + e.lineno : '')); if (RP_ERRORS.length > 20) RP_ERRORS.shift(); });
 window.addEventListener('unhandledrejection', e => { RP_ERRORS.push(new Date().toISOString().slice(11, 19) + ' ' + String((e.reason && e.reason.message) || e.reason || 'rejected').slice(0, 200)); if (RP_ERRORS.length > 20) RP_ERRORS.shift(); });
