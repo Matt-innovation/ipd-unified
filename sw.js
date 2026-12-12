@@ -2,13 +2,15 @@
 // It does not cache or change how the app loads, except with OFFLINE_QUEUE on (see the end): then a copy opens the app with no signal.
 // SW_VERSION matches APP_VERSION in index.html and is bumped with it on every release (deploy-preview checks), so phones
 // fetch the new worker; a new worker takes over at once.
-const SW_VERSION = '2026-12-12f pilot';
+const SW_VERSION = '2026-12-12g pilot';
 self.addEventListener('install', () => self.skipWaiting());
 self.addEventListener('activate', event => event.waitUntil(self.clients.claim()));
 self.addEventListener('push', event => {
   let d = {};
   try { d = event.data ? event.data.json() : {}; } catch (e) { d = { title: 'IPD App', body: event.data ? event.data.text() : '' }; }
-  event.waitUntil(self.registration.showNotification(d.title || 'IPD App', { body: d.body || '', icon: 'icon-400.png', data: { url: d.url || './' } }));
+  // IPD Tasks (TASKS_FULL) sends a tag (one notification per task, a repeat replaces the old one) and the overdue count for the app icon
+  if (typeof d.badge === 'number' && self.navigator && self.navigator.setAppBadge) { try { (d.badge ? self.navigator.setAppBadge(d.badge) : self.navigator.clearAppBadge()).catch(() => {}); } catch (e) {} }
+  event.waitUntil(self.registration.showNotification(d.title || 'IPD App', { body: d.body || '', icon: 'icon-400.png', data: { url: d.url || './' }, ...(d.tag ? { tag: d.tag, renotify: true } : {}) }));
 });
 self.addEventListener('notificationclick', event => {
   event.notification.close();

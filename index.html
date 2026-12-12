@@ -345,6 +345,13 @@ body.tk-open{overflow:hidden}
 .tk-sub{display:flex;align-items:center;gap:8px;min-height:40px;font-size:15px}.tk-sub input{width:22px;height:22px}.tk-sub .done{text-decoration:line-through;opacity:.6}
 .tk-file{display:flex;gap:6px;align-items:center;min-height:40px;color:#14284B;font-weight:600;text-decoration:none}.tk-file small{color:#5b6472}
 .tk-row2{display:flex;gap:8px;flex-wrap:wrap}
+.home-tile-badge.red,.tk-badge.red,.dtt-n.red{background:#dc2626}.tk-red{display:inline-block;margin-left:6px;padding:1px 8px;border-radius:999px;background:#dc2626;color:#fff;font-size:12px;font-weight:800;vertical-align:middle}
+.tk-tag{display:inline-block;margin-left:4px;padding:0 6px;border-radius:6px;background:#eef2f7;color:#14284B;font-weight:700}.tk-tag.snz{background:#ede9fe;color:#5b21b6}.tk-tag.wait{background:#fff7ed;color:#9a3412}
+.tk-snz{display:flex;flex-wrap:wrap;gap:6px;align-items:center;font-size:14px}.tk-snz button{min-height:40px;padding:6px 12px;border-radius:10px;border:1px solid #d5d9e0;background:#fff;font-weight:700;font-family:var(--font);cursor:pointer}.tk-snz .on{color:#5b21b6;font-weight:800}
+.tk-drop{border:2px dashed #94a3b8;border-radius:12px;padding:8px;color:#5b6472;font-size:13px;text-align:center}.tk-detail.tk-over{outline:3px dashed #F26A1B;outline-offset:-6px}
+.tk-dev{display:flex;justify-content:space-between;gap:8px;padding:6px 0;border-bottom:1px solid #eef2f7;font-size:14px}.tk-dev .good{color:#15803d;font-weight:800}.tk-dev .bad{color:#dc2626;font-weight:800}
+.tk-how{font-size:13px;color:#374151;background:#f8fafc;border-radius:10px;padding:8px 10px;margin-top:6px}.tk-how b{color:#14284B}.tk-time{display:flex;gap:8px;align-items:center}.tk-time input[type=date]{flex:1 1 60%;min-width:0}.tk-time input[type=time]{flex:1 1 40%;min-width:0;max-width:170px}.tk-fields .tk-wide{grid-column:1/-1}
+.tk-lk{display:flex;gap:6px;align-items:center}.tk-lk input{flex:1}.tk-lk .tk-link{white-space:nowrap}
 .tk-b,.tk-b2{min-height:44px;padding:0 14px;border-radius:10px;border:0;background:#F26A1B;color:#fff;font:700 14px var(--font);cursor:pointer;display:inline-flex;align-items:center;justify-content:center}
 .tk-b2{background:#14284B}
 .tk-com{background:#fff;border:1px solid #e2e5ea;border-radius:10px;padding:8px 10px;font-size:14px}.tk-com small{color:#5b6472}
@@ -6322,7 +6329,8 @@ const HOME_ACTIONS = [
   { id: 'training', icon: '🎓', label: 'Learn the app', desc: 'Step-by-step guide', roles: ALL_ROLES, go: () => goScreen('training') },
   { id: 'whatsapp', icon: '💬', label: 'Message the team', desc: 'IPD BOYS WhatsApp group', roles: ALL_ROLES, href: 'https://chat.whatsapp.com/D9bDzCG7f9UK7ZhmddIuKw' },
   { id: 'bundlebuilder', icon: '🧰', label: 'Bundle builder', desc: 'See, build and edit our bundles (owners)', roles: ['owner'], needsBB: true, go: () => bbOpen() },
-  { id: 'tasks', icon: '✅', label: 'Tasks', desc: 'Your tasks, lists and reminders', roles: ALL_ROLES, needsTasks: true, go: () => tkOpen('mine') },
+  { id: 'tasks', icon: '✅', label: 'Tasks', desc: 'Your tasks, lists and reminders', roles: ALL_ROLES, needsTasks: true, go: () => tkOpen('mine'),
+    red: true, badge: () => (typeof tkFull === 'function' && tkFull() && tkData.counts.overdue ? tkData.counts.overdue + ' overdue' : '') },   // TASKS_FULL: red overdue count
   { id: 'users', icon: '👥', label: 'Manage users', desc: 'Add, change or remove people', roles: ['owner'], needsManage: true, go: () => openUsers() },
   { id: 'preports', icon: '📝', label: 'Reports', desc: 'Plumbing reports: what we found, photos, PDF', roles: ['owner'], needsPR: true, go: () => prOpen() },
   { id: 'quotes', icon: '🗂', label: 'Quotes', desc: 'Find any quote, its versions and status', roles: ALL_ROLES, needsQuotes: true, go: () => qpOpen() },
@@ -6374,7 +6382,7 @@ function smRender() {
   const list = document.getElementById('sm-list'); if (!list || !on) return;
   if (dt) { list.innerHTML = dtMenuHtml(); return; }
   const tl = homeTiles(), items = HOME_ACTIONS.filter(homeAllowed).filter(a => !tl.includes(a.id) || a.id === 'preports');
-  const row = a => '<button class="sm-item" data-sm="' + a.id + '"><span class="sm-item-icon">' + (a.img ? '<img src="' + a.img + '" alt="">' : a.icon) + '</span><span class="sm-item-text"><span>' + escHtml(a.label) + (a.badge && a.badge() ? ' <span class="home-tile-badge">' + escHtml(a.badge()) + '</span>' : '') + '</span><span class="sm-item-desc">' + escHtml(a.desc) + '</span></span></button>';
+  const row = a => '<button class="sm-item" data-sm="' + a.id + '"><span class="sm-item-icon">' + (a.img ? '<img src="' + a.img + '" alt="">' : a.icon) + '</span><span class="sm-item-text"><span>' + escHtml(a.label) + (a.badge && a.badge() ? ' <span class="home-tile-badge' + (a.red ? ' red' : '') + '">' + escHtml(a.badge()) + '</span>' : '') + '</span><span class="sm-item-desc">' + escHtml(a.desc) + '</span></span></button>';
   list.innerHTML = '<button class="sm-item" data-sm="home"><span class="sm-item-icon">🏠</span><span class="sm-item-text"><span>Home</span></span></button>' +
     items.map(row).join('') + (CURRENT_USER && CURRENT_USER.desktop && dtDevice() && dtOffHere() ? '<button class="sm-item" data-dtset="on"><span class="sm-item-icon">🖥</span><span class="sm-item-text"><span>Use the desktop layout</span><span class="sm-item-desc">Left menu, full-width screens</span></span></button>' : '') + (realRole() === 'owner' ? '<div class="sm-sec">Owners</div><button class="sm-item" data-sm="health"><span class="sm-item-icon">🩺</span><span class="sm-item-text"><span>Systems health</span><span class="sm-item-desc">Is everything working?</span></span></button>' : '');
 }
@@ -6575,7 +6583,7 @@ function dtMenuRows() {   // [{id, on}] in his order
 function dtMenuList() { const by = new Map(dtMenuAll().map(a => [a.id, a])); return dtMenuRows().filter(r => r.on).map(r => by.get(r.id)); }
 function dtRow(a) {
   if (a.href) return '<a class="sm-item" href="' + a.href + '" target="_blank" rel="noopener" data-dtlink="' + a.id + '" title="' + escHtml(a.label + ' (opens in a new tab)') + '"><span class="sm-item-icon">' + a.icon + '</span><span class="sm-item-text"><span>' + escHtml(a.label) + ' <small class="dt-ext">↗</small></span></span></a>';
-  return '<button class="sm-item' + (a.id === dtCur ? ' dt-cur' : '') + '" ' + (a.sv ? 'data-svgo' : 'data-sm') + '="' + a.id + '" title="' + escHtml(a.label + (a.desc ? ' - ' + a.desc : '')) + '"><span class="sm-item-icon">' + (a.img ? '<img src="' + a.img + '" alt="">' : a.icon) + '</span><span class="sm-item-text"><span>' + escHtml(a.label) + (a.badge && a.badge() ? ' <span class="home-tile-badge">' + escHtml(a.badge()) + '</span>' : '') + '</span></span></button>';
+  return '<button class="sm-item' + (a.id === dtCur ? ' dt-cur' : '') + '" ' + (a.sv ? 'data-svgo' : 'data-sm') + '="' + a.id + '" title="' + escHtml(a.label + (a.desc ? ' - ' + a.desc : '')) + '"><span class="sm-item-icon">' + (a.img ? '<img src="' + a.img + '" alt="">' : a.icon) + '</span><span class="sm-item-text"><span>' + escHtml(a.label) + (a.badge && a.badge() ? ' <span class="home-tile-badge' + (a.red ? ' red' : '') + '">' + escHtml(a.badge()) + '</span>' : '') + '</span></span></button>';
 }
 function dtMenuFoot() {
   return '<div class="sm-sec"></div><button class="sm-item" data-dtmenu title="Customise menu"><span class="sm-item-icon">⚙️</span><span class="sm-item-text"><span>Customise menu</span></span></button>'
@@ -6605,7 +6613,7 @@ document.addEventListener('click', e => { const b = e.target.closest && e.target
 function dtMenuHtml() {
   if (dtMenuCfg) { const L = dtMenuList(); if (L.length) return L.map(dtRow).join('') + dtMenuFoot(); }   // his own menu (desktop only)
   const ok = HOME_ACTIONS.filter(homeAllowed), seen = new Set();
-  const row = a => '<button class="sm-item' + (a.id === dtCur ? ' dt-cur' : '') + '" data-sm="' + a.id + '" title="' + escHtml(a.label + (a.desc ? ' - ' + a.desc : '')) + '"><span class="sm-item-icon">' + (a.img ? '<img src="' + a.img + '" alt="">' : a.icon) + '</span><span class="sm-item-text"><span>' + escHtml(a.label) + (a.badge && a.badge() ? ' <span class="home-tile-badge">' + escHtml(a.badge()) + '</span>' : '') + '</span></span></button>';
+  const row = a => '<button class="sm-item' + (a.id === dtCur ? ' dt-cur' : '') + '" data-sm="' + a.id + '" title="' + escHtml(a.label + (a.desc ? ' - ' + a.desc : '')) + '"><span class="sm-item-icon">' + (a.img ? '<img src="' + a.img + '" alt="">' : a.icon) + '</span><span class="sm-item-text"><span>' + escHtml(a.label) + (a.badge && a.badge() ? ' <span class="home-tile-badge' + (a.red ? ' red' : '') + '">' + escHtml(a.badge()) + '</span>' : '') + '</span></span></button>';
   let h = '<button class="sm-item' + (dtCur === 'home' ? ' dt-cur' : '') + '" data-sm="home" title="Home"><span class="sm-item-icon">🏠</span><span class="sm-item-text"><span>Home</span></span></button>';
   for (const [name, ids] of DT_GROUPS) { const g = ids.map(id => ok.find(a => a.id === id)).filter(Boolean); g.forEach(a => seen.add(a.id)); if (g.length) h += (name ? '<div class="sm-sec">' + name + '</div>' : '<div class="sm-sec"></div>') + g.map(row).join(''); }
   const rest = ok.filter(a => !seen.has(a.id)); if (rest.length) h += '<div class="sm-sec">More</div>' + rest.map(row).join('');
@@ -6658,10 +6666,10 @@ function renderHome() {
   const stars = homeStars();
   const allowed = HOME_ACTIONS.filter(homeAllowed);
   const tile = (a, small) => '<div class="home-tile' + (small ? ' small' : '') + '" data-act="' + a.id + '" role="button" tabindex="0">' +
-    '<span class="home-tile-icon">' + (a.img ? '<img class="om-tile" src="' + a.img + '" width="120" height="176" alt="" loading="lazy" decoding="async">' : a.icon) + '</span><span class="home-tile-text"><span class="home-tile-label">' + escHtml(a.label) + (a.badge && a.badge() ? '<span class="home-tile-badge">' + escHtml(a.badge()) + '</span>' : '') + '</span>' +
+    '<span class="home-tile-icon">' + (a.img ? '<img class="om-tile" src="' + a.img + '" width="120" height="176" alt="" loading="lazy" decoding="async">' : a.icon) + '</span><span class="home-tile-text"><span class="home-tile-label">' + escHtml(a.label) + (a.badge && a.badge() ? '<span class="home-tile-badge' + (a.red ? ' red' : '') + '">' + escHtml(a.badge()) + '</span>' : '') + '</span>' +
     (small ? '' : '<span class="home-tile-desc">' + escHtml(a.desc) + '</span>') + '</span>' +
     '<button class="home-star' + (stars.includes(a.id) ? ' on' : '') + '" data-star="' + a.id + '" aria-label="' + (stars.includes(a.id) ? 'Unpin' : 'Pin') + ' ' + escHtml(a.label) + '">' + (stars.includes(a.id) ? '★' : '☆') + '</button></div>';
-  const big = a => '<div class="home-big" data-act="' + a.id + '" role="button" tabindex="0"><span class="home-big-icon">' + (a.img ? '<img src="' + a.img + '" alt="">' : a.icon) + '</span><span><span class="home-big-label">' + escHtml((HOME5_TEXT[a.id] || [a.label, a.desc])[0]) + (a.badge && a.badge() ? ' <span class="home-tile-badge">' + escHtml(a.badge()) + '</span>' : '') + '</span><br><span class="home-big-desc">' + escHtml((HOME5_TEXT[a.id] || [a.label, a.desc])[1]) + '</span></span></div>';
+  const big = a => '<div class="home-big" data-act="' + a.id + '" role="button" tabindex="0"><span class="home-big-icon">' + (a.img ? '<img src="' + a.img + '" alt="">' : a.icon) + '</span><span><span class="home-big-label">' + escHtml((HOME5_TEXT[a.id] || [a.label, a.desc])[0]) + (a.badge && a.badge() ? ' <span class="home-tile-badge' + (a.red ? ' red' : '') + '">' + escHtml(a.badge()) + '</span>' : '') + '</span><br><span class="home-big-desc">' + escHtml((HOME5_TEXT[a.id] || [a.label, a.desc])[1]) + '</span></span></div>';
   el('home-want').innerHTML = h5 ? homeTiles().map(id => allowed.find(a => a.id === id)).filter(Boolean).map(big).join('') : allowed.map(a => tile(a, false)).join('');
   { let he = el('hub-home-edit'); if (!he) { el('home-want').insertAdjacentHTML('afterend', '<button class="hub-home-edit" id="hub-home-edit" type="button" hidden>✏️ Edit my Home page</button>'); he = el('hub-home-edit'); he.onclick = () => hubEditMyHome(); }
     he.hidden = !(typeof hubOn === 'function' && hubOn()) || !!homeViewAs; }
@@ -7987,7 +7995,7 @@ document.addEventListener('input', e => {
 // ── REPORT A PROBLEM ─────────────────────────────────────────────────────────
 // Logged-in staff only. Their words plus what the app knows (screen, version, phone, recent errors and — if
 // ticked — the job number and quote lines). Saved on our server and emailed to Matt. Never to ServiceM8.
-const APP_VERSION = '2026-12-12f pilot';   // bump on every release: logged-in phones see the change and refresh (nvCheck)
+const APP_VERSION = '2026-12-12g pilot';   // bump on every release: logged-in phones see the change and refresh (nvCheck)
 const RP_ERRORS = [];
 window.addEventListener('error', e => { RP_ERRORS.push(new Date().toISOString().slice(11, 19) + ' ' + String(e.message || 'error').slice(0, 200) + (e.filename ? ' @' + String(e.filename).split('/').pop() + ':' + e.lineno : '')); if (RP_ERRORS.length > 20) RP_ERRORS.shift(); });
 window.addEventListener('unhandledrejection', e => { RP_ERRORS.push(new Date().toISOString().slice(11, 19) + ' ' + String((e.reason && e.reason.message) || e.reason || 'rejected').slice(0, 200)); if (RP_ERRORS.length > 20) RP_ERRORS.shift(); });
@@ -11207,12 +11215,30 @@ const tkPriTag = t => t.priority === 'high' ? '<span class="tk-pri hi">High</spa
 const tkJobTag = t => t.job ? '<span class="tk-job">Job ' + escHtml(t.job) + '</span>' : '';
 function tkBoardOk() { return tkPlus() && document.body.classList.contains('dt') && tkSel.list !== 'archived'; }
 function tkOn() { return !!(PILOT_UI && CURRENT_USER && typeof cqFeat !== 'undefined' && cqFeat && cqFeat.tasks); }
+// TASKS_FULL (Matt 12 Dec; the server says full:true for whom): due time, any file, links, amount / invoice no., waiting on,
+// snooze, reminders on every device at each person's times, a test button, red overdue counts (menu, Home, Today, app icon)
+const tkFull = () => !!(tkData && tkData.full);
+const tkHm = v => { if (!v) return ''; let [h, m] = v.split(':').map(Number); const ap = h >= 12 ? 'pm' : 'am'; h = h % 12 || 12; return h + (m ? ':' + String(m).padStart(2, '0') : '') + ap; };
+const tkSnoozed = t => !!(t.snoozeUntil && Date.parse(t.snoozeUntil) > Date.now());
+const tkWhen = iso => new Date(iso).toLocaleString('en-AU', { weekday: 'short', day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' });
+const tkFullTags = t => !tkFull() ? '' : (t.amount ? '<span class="tk-tag">$' + escHtml(Number(t.amount).toLocaleString('en-AU', { minimumFractionDigits: 2 })) + '</span>' : '') + (t.invoiceNo ? '<span class="tk-tag">Inv ' + escHtml(t.invoiceNo) + '</span>' : '')
+  + (t.waitingOn ? '<span class="tk-tag wait">⏳ ' + escHtml(t.waitingOn.length > 28 ? t.waitingOn.slice(0, 27) + '…' : t.waitingOn) + '</span>' : '') + (t.client ? '<span class="tk-tag">' + escHtml(t.client) + '</span>' : '') + (t.quote ? '<span class="tk-tag">Quote ' + escHtml(t.quote) + '</span>' : '') + (t.report ? '<span class="tk-tag">' + escHtml(t.report) + '</span>' : '')
+  + (tkSnoozed(t) ? '<span class="tk-tag snz">💤 ' + escHtml(tkWhen(t.snoozeUntil)) + '</span>' : '');
+let tkFullTimer = null;
+function tkFullAfterLoad() {   // red counts everywhere + the app icon badge; keep them fresh while the app is open
+  if (!tkFull()) return;
+  const n = tkData.counts.overdue || 0;
+  try { if (navigator.setAppBadge) { if (n) navigator.setAppBadge(n); else navigator.clearAppBadge(); } } catch (e) {}
+  try { if (typeof renderHome === 'function' && document.getElementById('home-want')) renderHome(); else if (typeof smRender === 'function') smRender(); } catch (e) {}
+  if (!tkFullTimer) { tkFullTimer = setInterval(() => { if (document.visibilityState === 'visible' && tkFull()) tkLoad(); }, 10 * 60e3);
+    document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && tkFull()) tkLoad(); }); }
+}
 const tkToday = () => (tkData && tkData.today) || new Date(Date.now() + 10 * 3600e3).toISOString().slice(0, 10);
 const tkName = id => ((tkData && tkData.people.find(p => p.id === id)) || {}).name || '';
-const tkDue = t => (!t.due ? '' : t.due < tkToday() ? '<span class="tk-due late">Overdue · ' + escHtml(t.due) + '</span>' : t.due === tkToday() ? '<span class="tk-due today">Today</span>' : '<span class="tk-due">' + escHtml(t.due) + '</span>');
+const tkDue = t => (!t.due ? '' : t.due < tkToday() ? '<span class="tk-due late">Overdue · ' + escHtml(t.due) + '</span>' : t.due === tkToday() ? '<span class="tk-due today">Today' + (tkFull() && t.dueTime ? ' ' + tkHm(t.dueTime) : '') + '</span>' : '<span class="tk-due">' + escHtml(t.due) + (tkFull() && t.dueTime ? ' ' + tkHm(t.dueTime) : '') + '</span>');
 const tkList = id => (tkData.lists.find(l => l.id === id) || {});
 const tkMine = () => tkData.tasks.filter(t => t.assignee === tkData.me.id && t.status !== 'done' && !t.archived);
-async function tkLoad() { if (!tkOn()) return null; try { tkData = await authFetch('/tasks/me'); } catch (e) { tkData = null; } tkHome(); return tkData; }
+async function tkLoad() { if (!tkOn()) return null; try { tkData = await authFetch('/tasks/me'); } catch (e) { tkData = null; } tkHome(); if (tkFull()) tkFullAfterLoad(); return tkData; }
 // Home: a small "My tasks" card under the big tabs (and Old Mate's word on overdue)
 function tkHome() {
   let el = document.getElementById('tk-home');
@@ -11221,7 +11247,7 @@ function tkHome() {
   if (!el) { el = document.createElement('button'); el.type = 'button'; el.id = 'tk-home'; el.className = 'tk-home'; host.parentNode.insertBefore(el, host.nextSibling); el.onclick = () => tkOpen('today'); }
   const c = tkData.counts, n = c.overdue + c.today;
   el.hidden = false;
-  el.innerHTML = '<span class="tk-home-l">✅ My tasks' + (n ? ' <b class="tk-badge">' + n + '</b>' : '') + '</span><span class="tk-home-s">' + (c.overdue ? '<b class="late">' + c.overdue + ' overdue</b> · ' : '') + (c.today ? c.today + ' due today' : (c.overdue ? '' : 'Nothing due today')) + '</span>'
+  el.innerHTML = '<span class="tk-home-l">✅ My tasks' + (n ? ' <b class="tk-badge' + (tkFull() && c.overdue ? ' red' : '') + '">' + n + '</b>' : '') + '</span><span class="tk-home-s">' + (c.overdue ? '<b class="late">' + c.overdue + ' overdue</b> · ' : '') + (c.today ? c.today + ' due today' : (c.overdue ? '' : 'Nothing due today')) + '</span>'
     + (c.overdue ? '<span class="tk-om"><img src="old-mate/old-mate-120.png" alt=""> Old Mate: you’ve got ' + c.overdue + ' overdue. Tap to see them.</span>' : '');
 }
 // on opening the app: "Your tasks today" first, only when there is something due or overdue
@@ -11277,7 +11303,7 @@ function tkRender() {
     + '<div class="tk-grid pane-' + tkPane + (tkBoardOk() && tkView === 'board' ? ' tk-grid-board' : '') + '">' + lists + tasks + detail + '</div>';
 }
 const tkRowHtml = t => '<div class="tk-row' + (t.status === 'done' ? ' done' : '') + (t.due && t.due < tkToday() && t.status !== 'done' ? ' late' : '') + (tkSel.task === t.id ? ' on' : '') + '" data-tkrow="' + t.id + '"><label class="tk-tick"><input type="checkbox" data-tkdone="' + t.id + '"' + (t.status === 'done' ? ' checked' : '') + ' aria-label="Done"></label>'
-      + '<span class="tk-rn">' + escHtml(t.name) + '<small>' + (tkPlus() ? tkPriTag(t) + tkJobTag(t) : '') + tkDue(t) + (t.assignee && t.assignee !== tkData.me.id ? ' · ' + escHtml(tkName(t.assignee)) : '') + (t.status === 'check' ? ' · <b>New - check</b>' : '') + (t.repeat ? ' · 🔁' : '') + ((t.subtasks || []).length ? ' · ' + t.subtasks.filter(x => x.done).length + '/' + t.subtasks.length : '') + ((t.files || []).length ? ' · 📎' + t.files.length : '') + '</small></span></div>';
+      + '<span class="tk-rn">' + escHtml(t.name) + '<small>' + (tkPlus() ? tkPriTag(t) + tkJobTag(t) : '') + tkDue(t) + (t.assignee && t.assignee !== tkData.me.id ? ' · ' + escHtml(tkName(t.assignee)) : '') + (t.status === 'check' ? ' · <b>New - check</b>' : '') + tkFullTags(t) + (t.repeat ? ' · 🔁' : '') + ((t.subtasks || []).length ? ' · ' + t.subtasks.filter(x => x.done).length + '/' + t.subtasks.length : '') + ((t.files || []).length ? ' · 📎' + t.files.length : '') + '</small></span></div>';
 function tkRowsHtml(T) {
   if (!T.length) return '';
   if (!tkPlus() || !T.some(t => t.section)) return T.map(tkRowHtml).join('');
@@ -11351,7 +11377,8 @@ function tkDetailHtml() {
     + '<input type="text" class="tk-name" data-tkf="name" maxlength="200" value="' + escHtml(t.name) + '" aria-label="Task name">'
     + '<div class="tk-fields">'
     + '<label>Status<select data-tkf="status">' + opt('open', 'Open', t.status) + (l.checkStatus ? opt('check', 'New - check', t.status) : '') + opt('done', 'Done', t.status) + '</select></label>'
-    + '<label>Due<input type="date" data-tkf="due" value="' + escHtml(t.due || '') + '"></label>'
+    + (tkFull() ? '<label class="tk-wide">Due date and time<span class="tk-time"><input type="date" data-tkf="due" value="' + escHtml(t.due || '') + '" aria-label="Due date"><input type="time" data-tkf="dueTime" value="' + escHtml(t.dueTime || '') + '" aria-label="Due time"' + (t.due ? '' : ' disabled title="Pick a date first"') + '></span></label>'
+      : '<label>Due<input type="date" data-tkf="due" value="' + escHtml(t.due || '') + '"></label>')
     + '<label>For<select data-tkf="assignee"' + (own ? '' : ' disabled') + '>' + opt('', '(nobody)', t.assignee || '') + tkData.people.map(p => opt(p.id, p.name, t.assignee)).join('') + '</select></label>'
     + (tkData.lists.some(x => x.id === t.listId) ? '<label>List<select data-tkf="listId">' + tkData.lists.filter(x => !x.archived || x.id === t.listId).map(x => opt(x.id, x.name, t.listId)).join('') + '</select></label>'
       : '<label>List<select disabled><option>An owners’ list</option></select></label>')   // given to you from a list you don't see
@@ -11360,16 +11387,119 @@ function tkDetailHtml() {
       + '<label>Job<input type="text" inputmode="numeric" data-tkf="job" maxlength="9" value="' + escHtml(t.job || '') + '" placeholder="Job number">' + (t.job && typeof qpOn === 'function' && qpOn() ? '<button type="button" class="tk-link" data-tkjob="' + escHtml(t.job) + '">Open job ' + escHtml(t.job) + ' quotes ›</button>' : '') + '</label>' : '')
     + '<label>Repeat<select data-tkf="repeat">' + opt('', 'Does not repeat', rp) + ['weekly', 'fortnightly', 'monthly', 'quarterly', 'yearly'].map(k => opt(k, k[0].toUpperCase() + k.slice(1), rp)).join('') + opt('custom', t.repeat && !t.repeat.label ? 'Every ' + t.repeat.every + ' ' + t.repeat.unit + (t.repeat.every === 1 ? '' : 's') : 'Custom…', rp) + '</select></label>'
     + '</div>'
-    + '<label class="tk-notes">Notes<textarea data-tkf="notes" rows="4" maxlength="5000">' + escHtml(t.notes || '') + '</textarea></label>'
+    + (tkFull() ? tkFullFieldsHtml(t) : '')
+    + '<label class="tk-notes">Notes' + (tkFull() ? ' (important info)' : '') + '<textarea data-tkf="notes" rows="4" maxlength="5000">' + escHtml(t.notes || '') + '</textarea></label>'
     + '<div class="tk-sec">Subtasks</div>' + (t.subtasks || []).map(s => '<label class="tk-sub"><input type="checkbox" data-tksub="' + escHtml(s.id) + '"' + (s.done ? ' checked' : '') + '> <span' + (s.done ? ' class="done"' : '') + '>' + escHtml(s.text) + '</span></label>').join('')
     + '<input type="text" id="tk-subadd" class="tk-quick" maxlength="200" placeholder="+ Add a subtask, then press Enter" autocomplete="off">'
-    + '<div class="tk-sec">Attachments</div>' + (tkItem.files || []).map(f => '<a class="tk-file" href="' + escHtml(PROXY + f.url) + '" target="_blank" rel="noopener">' + (/^image/.test(f.mime) ? '🖼' : '📄') + ' ' + escHtml(f.name) + ' <small>' + escHtml(f.by || '') + '</small></a>').join('')
-    + '<div class="tk-row2"><label class="tk-b2 tk-filebtn"><input type="file" accept="image/*" capture="environment" data-tkfile hidden>📷 Photo</label><label class="tk-b2 tk-filebtn"><input type="file" accept="image/*,application/pdf" data-tkfile hidden>📎 File or PDF</label></div>'
+    + '<div class="tk-sec">Attachments</div>' + (tkItem.files || []).map(f => '<a class="tk-file" href="' + escHtml(PROXY + f.url) + '" target="_blank" rel="noopener">' + (/^image/.test(f.mime) ? '🖼' : '📄') + ' ' + escHtml(f.name) + ' <small>' + escHtml(f.by || '') + (tkFull() && f.size ? ' · ' + (f.size >= 1e6 ? (f.size / 1e6).toFixed(1) + ' MB' : Math.max(1, Math.round(f.size / 1e3)) + ' KB') : '') + '</small></a>').join('')
+    + (tkFull() ? '<div class="tk-row2"><label class="tk-b2 tk-filebtn"><input type="file" accept="image/*" capture="environment" data-tkfile hidden>📷 Take a photo</label><label class="tk-b2 tk-filebtn"><input type="file" multiple data-tkfile hidden>📎 Add files</label></div>'
+        + '<div class="tk-drop">Any file up to ' + (tkData.maxFileMb || 10) + ' MB: photos, PDFs, invoices, quotes, Word, Excel…' + (document.body.classList.contains('dt') ? ' Or drag files here.' : '') + '</div>'
+      : '<div class="tk-row2"><label class="tk-b2 tk-filebtn"><input type="file" accept="image/*" capture="environment" data-tkfile hidden>📷 Photo</label><label class="tk-b2 tk-filebtn"><input type="file" accept="image/*,application/pdf" data-tkfile hidden>📎 File or PDF</label></div>')
     + '<div class="tk-sec">Comments</div>' + tkItem.events.filter(e => e.type === 'comment').map(e => '<div class="tk-com"><b>' + escHtml(e.byName) + '</b> <small>' + new Date(e.at).toLocaleString('en-AU', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' }) + '</small><div>' + (tkPlus() ? escHtml(e.text).replace(/@([A-Za-z][\w'-]*)/g, '<b class="tk-at">@$1</b>') : escHtml(e.text)) + '</div></div>').join('')
     + '<input type="text" id="tk-com" class="tk-quick" maxlength="2000" placeholder="' + (tkPlus() ? 'Write a comment (type @name to tell someone), then Enter' : 'Write a comment, then press Enter') + '" autocomplete="off">'
     + '<details class="tk-hist"><summary>History</summary>' + tkItem.events.filter(e => e.type !== 'comment').map(e => '<div><small>' + new Date(e.at).toLocaleString('en-AU', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' }) + '</small> ' + escHtml(e.byName) + ' ' + escHtml(e.type === 'created' ? 'made the task' : e.type === 'file' ? 'added ' + e.name : e.type === 'repeated' ? 'made the next one (repeat)' : 'changed ' + (e.changes || []).map(c => c.field).join(', ')) + '</div>').join('') + '</details>'
     + '<button type="button" class="tk-link" data-tk="archive">' + (t.archived ? 'Restore this task' : 'Archive (kept in history)') + '</button>';
 }
+function tkFullFieldsHtml(t) {
+  const v = k => escHtml(t[k] || ''), snz = tkSnoozed(t);
+  return '<div class="tk-fields">'
+    + '<label>Waiting on<input type="text" data-tkf="waitingOn" maxlength="160" value="' + v('waitingOn') + '" placeholder="e.g. Reece to confirm delivery"></label>'
+    + '<label>Amount ($)<input type="text" inputmode="decimal" data-tkf="amount" maxlength="14" value="' + v('amount') + '" placeholder="e.g. 1250.00"></label>'
+    + '<label>Invoice number<input type="text" data-tkf="invoiceNo" maxlength="40" value="' + v('invoiceNo') + '" placeholder="e.g. INV-88812"></label></div>'
+    + '<div class="tk-sec">Linked to</div><div class="tk-fields">'
+    + '<label>Client<input type="text" data-tkf="client" maxlength="120" value="' + v('client') + '" placeholder="Client name"></label>'
+    + '<label>Quote<span class="tk-lk"><input type="text" data-tkf="quote" maxlength="14" value="' + v('quote') + '" placeholder="Job no., e.g. 7724 v6">' + (t.quote && typeof qpOn === 'function' && qpOn() ? '<button type="button" class="tk-link" data-tkquote="' + escHtml(String(t.quote).split(' ')[0]) + '">Open ›</button>' : '') + '</span></label>'
+    + '<label>Report<span class="tk-lk"><input type="text" data-tkf="report" maxlength="16" value="' + v('report') + '" placeholder="e.g. R-7724-1">' + (t.report && typeof prOn === 'function' && prOn() ? '<button type="button" class="tk-link" data-tkrep="' + escHtml(t.report) + '">Open ›</button>' : '') + '</span></label></div>'
+    + (t.due && t.status !== 'done' ? '<div class="tk-sec">Reminders</div><div class="tk-snz">' + (snz ? '<span class="on">💤 Snoozed until ' + escHtml(tkWhen(t.snoozeUntil)) + '</span><button type="button" data-tksnz="">Wake it now</button>'
+      : '<span>Snooze reminders:</span>' + [['1h', '1 hour'], ['tomorrow', 'Tomorrow 7am'], ['3d', '3 days'], ['1w', '1 week']].map(([k, l]) => '<button type="button" data-tksnz="' + k + '">' + l + '</button>').join('')) + '</div>' : '');
+}
+async function tkSnooze(until) {
+  if (!tkItem) return;
+  try { await authFetch('/tasks/item/' + tkItem.task.id + '/snooze', { method: 'POST', body: JSON.stringify({ until: until || null }) }); showToast(until ? 'Snoozed' : 'Reminders back on'); await tkLoad(); tkItem = await authFetch('/tasks/item/' + tkItem.task.id); tkRender(); }
+  catch (e) { showToast(e.message); }
+}
+async function tkOpenReport(num) {
+  try { const { reports } = await authFetch('/reports'); const r = reports.find(x => String(x.number).toUpperCase() === String(num).toUpperCase()); if (!r) return showToast('No report ' + num + ' found'); tkClose(); prEdit(r.id); }
+  catch (e) { showToast(e.message); }
+}
+// this device: can it get notifications, and is it turned on?
+const tkDevName = () => /iPad/.test(navigator.userAgent) || (/Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1) ? 'iPad' : /iPhone/.test(navigator.userAgent) ? 'iPhone' : /Android/.test(navigator.userAgent) ? 'Android phone' : /Mac/.test(navigator.userAgent) ? 'Mac' : /Windows/.test(navigator.userAgent) ? 'Windows computer' : 'Computer';
+async function tkDeviceState() {
+  const ios = tkDevName() === 'iPhone' || tkDevName() === 'iPad', standalone = window.navigator.standalone === true || matchMedia('(display-mode: standalone)').matches;
+  if (ios && !standalone) return { state: 'homescreen', text: 'On ' + tkDevName() + ', notifications only work from the app on the Home Screen. In Safari tap Share (the square with the arrow), then "Add to Home Screen", then open IPD from that icon and come back here.' };
+  if (!('serviceWorker' in navigator) || !('PushManager' in window) || !('Notification' in window)) return { state: 'cannot', text: 'This browser can\'t show notifications. On a computer use Chrome or Edge; on iPhone / iPad use the Home Screen app.' };
+  if (Notification.permission === 'denied') return { state: 'blocked', text: ios ? 'Notifications are blocked for IPD. On the ' + tkDevName() + ': Settings > Notifications > IPD > Allow Notifications.' : 'Notifications are blocked for this site. Click the padlock / settings icon left of the web address > Notifications > Allow, then reload.' };
+  let sub = null; try { const reg = await navigator.serviceWorker.getRegistration(); sub = reg && await reg.pushManager.getSubscription(); } catch (e) {}
+  if (Notification.permission === 'granted' && sub) return { state: 'on', text: 'Notifications are on for this ' + tkDevName() + '.', endpoint: sub.endpoint };
+  return { state: 'off', text: 'Not turned on for this ' + tkDevName() + ' yet.' };
+}
+async function tkPushOnFull() {
+  try {
+    const perm = await Notification.requestPermission(); if (perm !== 'granted') { showToast('Notifications were not allowed'); return false; }
+    const reg = await navigator.serviceWorker.register('sw.js'); await navigator.serviceWorker.ready;
+    const key = tkData.pushKey || (typeof kSummary !== 'undefined' && kSummary && kSummary.pushKey); if (!key) throw new Error('push is not set up on the server');
+    const sub = (await reg.pushManager.getSubscription()) || await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: kKey(key) });
+    await authFetch('/kiosk/push/subscribe', { method: 'POST', body: JSON.stringify({ subscription: sub.toJSON(), device: tkDevName() }) });
+    try { localStorage.setItem('ipd_tk_push_asked', '1'); } catch (e) {}
+    showToast('Notifications are on for this ' + tkDevName()); return true;
+  } catch (e) { showToast('Could not turn on notifications: ' + e.message); return false; }
+}
+async function tkDevicesFill() {
+  const box = document.getElementById('tk-devs'); if (!box) return;
+  const here = await tkDeviceState(); let list = [];
+  try { list = (await authFetch('/tasks/push/devices')).devices; } catch (e) {}
+  box.innerHTML = '<div class="tk-how"><b>This device:</b> ' + escHtml(here.text) + (here.state === 'off' ? ' <button type="button" class="tk-b" data-tkfp="on">🔔 Turn on notifications here</button>' : '') + '</div>'
+    + '<div class="tk-sec">Your devices that get notifications</div>' + (list.length ? list.map(d => '<div class="tk-dev"><span>' + escHtml(d.device) + (here.endpoint && d.endpoint && here.endpoint.startsWith(d.endpoint) ? ' (this one)' : '') + '</span><span><small>since ' + escHtml(d.since ? new Date(d.since).toLocaleDateString('en-AU') : '') + '</small></span></div>').join('') : '<div class="tk-how">None yet. Turn them on from each device: your iPhone, iPad and computer.</div>')
+    + '<button type="button" class="tk-b" data-tkfp="test"' + (list.length ? '' : ' disabled') + '>Send me a test notification</button><div id="tk-test-res" class="tk-how" hidden></div>';
+}
+function tkPrefsFull() {
+  const p = tkData.prefs, ck = (k, l) => '<label class="qs-same"><input type="checkbox" data-tkp="' + k + '"' + (p[k] !== false ? ' checked' : '') + '> ' + l + '</label>';
+  const tm = (k, l) => '<label class="tk-f">' + l + '<input type="time" data-tkt="' + k + '" value="' + escHtml(p[k] || '') + '"></label>';
+  const cats = [['assigned', 'A task is given to me'], ['done', 'Someone ticks done a task I gave them'], ['announce', 'Announcements from the owners']];
+  tkSheet('Notifications', '<div id="tk-devs"><div class="tk-how">Checking this device…</div></div>'
+    + '<div class="tk-sec">Daily summary</div>' + ck('summaryOn', 'Each morning: what is overdue, due today and due tomorrow') + tm('summaryTime', 'At')
+    + '<div class="tk-sec">Reminders</div>' + ck('remindOn', 'On the due date (at the task\'s time, or at this time if it has none)') + tm('remindTime', 'Reminder time') + ck('overdueOn', 'Overdue tasks: remind me again every day at that time until done or snoozed')
+    + '<div class="tk-sec">How</div>' + ck('push', 'Notifications on my phone, iPad and computer') + ck('email', 'Email too (the daily summary; and a due reminder when no device is on)')
+    + '<div class="tk-sec">Also tell me when…</div>' + cats.map(([k, l]) => '<label class="qs-same"><input type="checkbox" data-tkc="' + k + '"' + (p.cats[k] !== false ? ' checked' : '') + '> ' + l + '</label>').join('')
+    + '<div class="tk-how"><b>If nothing arrives</b><br>iPhone / iPad: use the IPD icon on the Home Screen (not Safari); Settings > Notifications > IPD: Allow, Lock Screen, Banners; Focus / Do Not Disturb off.<br>Windows: Settings > System > Notifications: on for Chrome (or Edge), and Do not disturb off. Chrome must be running (it can be in the background).<br>Mac: System Settings > Notifications > Google Chrome: Allow, style Alerts or Banners.</div>', async box => {
+      const b = { cats: Object.fromEntries(cats.map(([k]) => [k, box.querySelector('[data-tkc="' + k + '"]').checked])) };
+      for (const k of ['summaryOn', 'remindOn', 'overdueOn', 'push', 'email']) b[k] = box.querySelector('[data-tkp="' + k + '"]').checked;
+      for (const k of ['summaryTime', 'remindTime']) { const v = box.querySelector('[data-tkt="' + k + '"]').value; if (!/^\d{2}:\d{2}$/.test(v)) { showToast('Pick a time'); return false; } b[k] = v; }
+      await authFetch('/tasks/prefs', { method: 'POST', body: JSON.stringify(b) }); await tkLoad(); showToast('Saved');
+    });
+  const sh = document.getElementById('tk-sheet');
+  sh.addEventListener('click', async e => {
+    const a = e.target.closest('[data-tkfp]'); if (!a) return;
+    if (a.dataset.tkfp === 'on') { a.disabled = true; await tkPushOnFull(); return tkDevicesFill(); }
+    if (a.dataset.tkfp === 'test') {
+      a.disabled = true; a.textContent = 'Sending…'; const out = document.getElementById('tk-test-res');
+      try { const j = await authFetch('/tasks/push/test', { method: 'POST', body: '{}' });
+        out.hidden = false; out.innerHTML = j.results.length ? j.results.map(r => '<div class="tk-dev"><span>' + escHtml(r.device) + '</span>' + (r.ok ? '<span class="good">Sent ✓</span>' : '<span class="bad">' + (r.gone ? 'Gone: turn it on again on that device' : 'Not delivered') + '</span>') + '</div>').join('') + '<div>It should pop up within a few seconds. Nothing? See "If nothing arrives" below.</div>' : escHtml(j.message || 'No device is turned on yet');
+      } catch (err) { out.hidden = false; out.textContent = err.message; }
+      a.disabled = false; a.textContent = 'Send me a test notification';
+    }
+  });
+  tkDevicesFill();
+}
+async function tkFilesUpload(list) {
+  const max = (tkData.maxFileMb || 10) * 1e6; let n = 0;
+  for (const f of list) {
+    if (!tkItem) break;
+    if (f.size > max && !/^image\/(jpeg|png|webp)/.test(f.type)) { showToast(f.name + ' is too big (over ' + (tkData.maxFileMb || 10) + ' MB)'); continue; }
+    try {
+      const raw = () => new Promise((ok, no) => { const r = new FileReader(); r.onload = () => ok(r.result); r.onerror = () => no(new Error('Could not read ' + f.name)); r.readAsDataURL(f); });
+      let data, name = f.name || 'file';
+      if (/^image\/(jpeg|png|webp)/.test(f.type)) { try { data = await cqShrink(f, 2400, 0.85); name = name.replace(/\.\w+$/, '') + '.jpg'; } catch (e) { data = await raw(); } }
+      else data = await raw();
+      showToast('Uploading ' + name + '…');
+      await authFetch('/tasks/item/' + tkItem.task.id + '/files', { method: 'POST', body: JSON.stringify({ name, data }) }); n++;
+    } catch (e) { showToast(e.message); }
+  }
+  if (n && tkItem) { tkItem = await authFetch('/tasks/item/' + tkItem.task.id); await tkLoad(); tkRender(); showToast(n === 1 ? 'Attached' : n + ' files attached'); }
+}
+document.addEventListener('dragover', e => { if (!tkFull() || !tkItem || !e.dataTransfer || ![...e.dataTransfer.types].includes('Files')) return; const d = e.target.closest && e.target.closest('#tk-detail'); if (!d) return; e.preventDefault(); d.classList.add('tk-over'); });
+document.addEventListener('dragleave', e => { const d = e.target.closest && e.target.closest('#tk-detail'); if (d && !d.contains(e.relatedTarget)) d.classList.remove('tk-over'); });
+document.addEventListener('drop', e => { if (!tkFull() || !tkItem || !e.dataTransfer || !e.dataTransfer.files.length) return; const d = e.target.closest && e.target.closest('#tk-detail'); if (!d) return; e.preventDefault(); d.classList.remove('tk-over'); tkFilesUpload([...e.dataTransfer.files]); });
 async function tkOpenTask(id) {
   tkSel.task = id; tkPane = 'detail';
   try { tkItem = await authFetch('/tasks/item/' + encodeURIComponent(id)); } catch (e) { tkItem = null; showToast(e.message); }
@@ -11441,6 +11571,7 @@ function tkSheet(title, html, onSave) {
   back.addEventListener('click', async e => { if (e.target === back || e.target.closest('[data-tks="no"]')) return back.remove(); if (e.target.closest('[data-tks="yes"]')) { try { if ((await onSave(back)) !== false) back.remove(); } catch (err) { showToast(err.message); } } });
 }
 async function tkFile(input) {
+  if (tkFull()) { const L = [...(input.files || [])]; input.value = ''; return tkFilesUpload(L); }
   const f = input.files && input.files[0]; if (!f || !tkItem) return;
   try {
     const data = /^image/.test(f.type) ? await cqShrink(f, 1800, 0.82) : await new Promise((ok, no) => { const r = new FileReader(); r.onload = () => ok(r.result); r.onerror = () => no(new Error('Could not read the file')); r.readAsDataURL(f); });
@@ -11456,7 +11587,7 @@ document.addEventListener('click', async e => {
   if (k === 'close') return tkClose();
   if (k === 'pushon') return tkPushOn();
   if (k === 'pushno') { try { localStorage.setItem('ipd_tk_push_asked', '1'); } catch (err) {} return tkRender(); }
-  if (k === 'prefs') return tkPrefs();
+  if (k === 'prefs') return tkFull() ? tkPrefsFull() : tkPrefs();
   if (k === 'announce') return tkAnnounce();
   if (k === 'listset') return tkListSettings();
   if (k === 'asana') return asOpen();
@@ -11464,6 +11595,9 @@ document.addEventListener('click', async e => {
   if (k === 'archive') return tkSave({ archived: !tkItem.task.archived });
   const vw = t.closest('[data-tkview]'); if (vw) { tkView = vw.dataset.tkview; return tkRender(); }
   if (k === 'addcol') { const n = (prompt('Name of the new section:') || '').trim().slice(0, 60); if (!n) return; (tkExtraCols[tkSel.list] = tkExtraCols[tkSel.list] || {})[n] = 1; return tkRender(); }
+  const sz = t.closest('[data-tksnz]'); if (sz) return tkSnooze(sz.dataset.tksnz);
+  const qb = t.closest('[data-tkquote]'); if (qb) { tkClose(); if (typeof qpState !== 'undefined') { qpState.q = qb.dataset.tkquote; qpState.status = ''; } return qpOpen(); }
+  const rb = t.closest('[data-tkrep]'); if (rb) return tkOpenReport(rb.dataset.tkrep);
   const jb = t.closest('[data-tkjob]'); if (jb) { tkClose(); if (typeof qpState !== 'undefined') { qpState.q = jb.dataset.tkjob; qpState.status = ''; } return qpOpen(); }
   const li = t.closest('[data-tklist]'); if (li) { tkSel.list = li.dataset.tklist; tkSel.task = null; tkItem = null; tkPane = 'tasks'; return tkRender(); }
   const pn = t.closest('[data-tkpane]'); if (pn) { tkPane = pn.dataset.tkpane; return tkRender(); }
@@ -11504,7 +11638,9 @@ document.addEventListener('keydown', async e => {
   if (t.matches('[data-tkf="name"]')) { e.preventDefault(); tkSave({ name: t.value }); }
 });
 // a notification or email link: ?task=<id> (or ?tasks=1) opens it once logged in
-function tkFromUrl() { const q = new URLSearchParams(location.search), id = q.get('task'); if (id && /^[\w-]{8,60}$/.test(id)) { tkOpen('mine', id); return true; } if (q.get('tasks') === '1') { tkOpen('today'); return true; } return false; }
+function tkFromUrl() { const q = new URLSearchParams(location.search), id = q.get('task');
+  const tidy = () => { if (!tkFull()) return; try { q.delete('task'); q.delete('tasks'); history.replaceState(null, '', location.pathname + (q.toString() ? '?' + q : '') + location.hash); } catch (e) {} };   // a reload doesn't reopen it
+  if (id && /^[\w-]{8,60}$/.test(id)) { tkOpen('mine', id); tidy(); return true; } if (q.get('tasks') === '1') { tkOpen('today'); tidy(); return true; } return false; }
 if ('serviceWorker' in navigator) navigator.serviceWorker.addEventListener('message', e => { const u = e.data && e.data.openUrl; if (!u) return; if (/\/quote\.html/.test(u)) { location.href = u; return; } const m = /[?&]task=([\w-]+)/.exec(u); if (m) tkOpen('mine', m[1]); else if (/tasks=1/.test(u)) tkOpen('today'); });
 // the Staff Kiosk gets a Tasks button
 function tkKiosk() {
@@ -13127,7 +13263,8 @@ function dttRender() {
   if (qpOn()) { const L = D && D.acc; h += dttCard('acc', '🎉 Recently accepted', Array.isArray(L) ? L.length : 0, !D ? load : L === 'err' ? err : !L || !L.length ? '<div class="dtt-note">No quotes accepted in the last 30 days.</div>' : L.slice(0, 6).map(g => dttQRow(g, g.current.outcome === 'Won' ? 'won' : 'accepted')).join(''), 'acc'); }
   if (typeof tkOn === 'function' && tkOn()) {
     const due = tkData ? tkMine().filter(t => t.due && t.due <= tkToday()).sort((a, b) => String(a.due).localeCompare(String(b.due))) : null;
-    h += dttCard('tk', '✅ My tasks due', due ? due.length : 0, !tkData ? load : !due.length ? '<div class="dtt-note">Nothing due today.</div>' : due.slice(0, 7).map(t => '<button type="button" class="dtt-row" data-dtttask="' + escHtml(t.id) + '"><span class="dtt-main"><b>' + escHtml(t.name) + '</b><span>' + escHtml((tkList(t.list).name) || '') + '</span></span><span class="dtt-side">' + tkDue(t) + '</span></button>').join(''), 'tk');
+    const ov = tkFull() ? tkData.counts.overdue : 0;
+    h += dttCard('tk', '✅ My tasks due' + (ov ? ' <span class="tk-red">' + ov + ' overdue</span>' : ''), due ? due.length : 0, !tkData ? load : !due.length ? '<div class="dtt-note">Nothing due today.</div>' : due.slice(0, 7).map(t => '<button type="button" class="dtt-row" data-dtttask="' + escHtml(t.id) + '"><span class="dtt-main"><b>' + escHtml(t.name) + '</b><span>' + escHtml((tkList(tkFull() ? t.listId : t.list).name) || '') + '</span></span><span class="dtt-side">' + tkDue(t) + '</span></button>').join(''), 'tk');
   }
   if (canManage()) {
     const a = [];
