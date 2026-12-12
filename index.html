@@ -4586,7 +4586,11 @@ const qIsFav = it => qRead(Q_FAV_KEY).some(x => qKey(x) === qKey(it));
 
 // one row for a product or bundle: name, code, sell price, ☆, and "Add" or − qty +
 function qRow(it) {
-  const inQ = quote.find(i => i.id === (it.type === 'bundle' ? it.uuid : 'r_' + it.code));
+  // Matt 12 Dec (job 7724): in a scope's add sheet, only THIS scope's line counts (each scope has its own materials and
+  // bundles, starting empty); − and + change only this scope's line, never another scope's.
+  const qrBase = it.type === 'bundle' ? it.uuid : 'r_' + it.code, qrT = typeof scoTarget === 'function' && typeof scpOn === 'function' && scpOn() ? scoTarget() : null;
+  const qrNew = !qrT && typeof scoT !== 'undefined' && scoT === 'new' && typeof scpOn === 'function' && scpOn();   // "Bundle as a scope": only the line made in this sheet
+  const inQ = qrT ? quote.find(i => bUid(i) === qrBase && i.sec === qrT) : qrNew ? (scpNew.get(qrBase) ? quote.find(i => i.id === scpNew.get(qrBase)) : null) : quote.find(i => i.id === qrBase);
   const p = parseFloat(it.price);
   const data = esc(JSON.stringify(it));
   return '<div class="qrow">' +
@@ -7982,7 +7986,7 @@ document.addEventListener('input', e => {
 // ── REPORT A PROBLEM ─────────────────────────────────────────────────────────
 // Logged-in staff only. Their words plus what the app knows (screen, version, phone, recent errors and — if
 // ticked — the job number and quote lines). Saved on our server and emailed to Matt. Never to ServiceM8.
-const APP_VERSION = '2026-12-12a pilot';   // bump on every release: logged-in phones see the change and refresh (nvCheck)
+const APP_VERSION = '2026-12-12b pilot';   // bump on every release: logged-in phones see the change and refresh (nvCheck)
 const RP_ERRORS = [];
 window.addEventListener('error', e => { RP_ERRORS.push(new Date().toISOString().slice(11, 19) + ' ' + String(e.message || 'error').slice(0, 200) + (e.filename ? ' @' + String(e.filename).split('/').pop() + ':' + e.lineno : '')); if (RP_ERRORS.length > 20) RP_ERRORS.shift(); });
 window.addEventListener('unhandledrejection', e => { RP_ERRORS.push(new Date().toISOString().slice(11, 19) + ' ' + String((e.reason && e.reason.message) || e.reason || 'rejected').slice(0, 200)); if (RP_ERRORS.length > 20) RP_ERRORS.shift(); });
