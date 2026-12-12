@@ -5554,6 +5554,7 @@ function gqGo(p, sub) {
   try { localStorage.setItem('ipd_gq_page', gqPage); } catch (e) {}
   if (p === 'scopes') { gqPickSub(); renderQuote(); } else gqRefresh();
   const st = document.getElementById('qs-steps'); if (st) st.scrollTop = 0;   // a new page starts at its top
+  if (p === 'send' && typeof prQuoteBtnIfOpen === 'function') prQuoteBtnIfOpen();   // REPORTS: Attach a report, also when More options was already open
   if (p === 'review') gqReview();
   if (p === 'preview') { gqReturn = null; gqPreviewLoad(); }
   if (p === 'job' && typeof qnRender === 'function') qnRender();
@@ -13739,7 +13740,7 @@ async function prLoadCfg(retry) {
     }
     if (prCfg) prCfg.user = CURRENT_USER.id;
   }
-  if (prOn()) prStyle();
+  if (prOn()) { prStyle(); prQuoteBtnIfOpen(); }
   if (typeof renderHome === 'function' && document.getElementById('home-want')) renderHome(); else if (typeof smRender === 'function') smRender();
 }
 function prStyle() {
@@ -14123,6 +14124,10 @@ async function prBuildQuote() {
 }
 // ── in the quote: "Attach a report" (Send page, More options) ──
 document.addEventListener('toggle', e => { const d = e.target; if (!d || d.id !== 'gq-more-send' || !d.open || !prOn()) return; prQuoteBtn(d); }, true);
+// Matt 12 Dec (no Attach a report on desktop): More options is remembered open and reopened as the app starts, before the
+// Reports check has answered, so the toggle above saw Reports as off and nothing added the button later. Now also when the
+// check answers and whenever the Send page shows.
+function prQuoteBtnIfOpen() { const d = document.getElementById('gq-more-send'); if (d && d.open && prOn()) prQuoteBtn(d); }
 function prQuoteBtn(d) {
   const b = d.querySelector('.gq-more-b'); if (!b || b.querySelector('[data-prattach]')) return;
   b.insertAdjacentHTML('afterbegin', '<button type="button" class="sco-switch" data-prattach>📎 Attach a report</button><div class="qc-note" id="pr-att-note" hidden></div>');
