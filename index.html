@@ -6040,6 +6040,8 @@ const ROLE_NAMES = { owner: 'Owner', admin: 'Admin', office: 'Office', tech: 'Te
 // (shared PIN) or switch off: everything as before.
 function accOn() { return !!(CURRENT_USER && CURRENT_USER.access && typeof cqFeat !== 'undefined' && cqFeat && cqFeat.roleAccess); }
 function acc(k) { return !accOn() || !!CURRENT_USER.access[k]; }
+// GUIDE_OWNERS (Matt 13 Dec): the Markup guide (tile, course, 'guide' tick) is for Owners only. Off = as before.
+function guideOwnersOn() { return !!(typeof cqFeat !== 'undefined' && cqFeat && cqFeat.guideOwners); }
 function canManage() { return !!(CURRENT_USER && (CURRENT_USER.canManageUsers || (accOn() && CURRENT_USER.access.manageUsers))); }
 function accApply() {
   const h = document.documentElement; h.classList.toggle('acc-nogp', !acc('gp')); h.classList.toggle('acc-nodisc', !acc('discounts'));
@@ -6363,7 +6365,7 @@ function homeAllowed(a) {
   if (a.needsBB) return !homeViewAs && typeof bbOn === 'function' && bbOn();
   if (a.needsKiosk) return !!(CURRENT_USER && kSummary && kSummary.enabled);
   if (a.needsDirectory) return !!(CURRENT_USER && dirConfig && dirConfig.enabled);
-  if (a.needsGuide) return !!(CURRENT_USER && guideCfg && guideCfg.enabled);
+  if (a.needsGuide) return !!(CURRENT_USER && guideCfg && guideCfg.enabled) && !(guideOwnersOn() && homeRole() !== 'owner');   // GUIDE_OWNERS: owners only (View as Staff/Tech hides it too)
   if (a.needsSocial) return !!(CURRENT_USER && sConfig && sConfig.enabled);
   return true;
 }
@@ -7997,7 +7999,7 @@ document.addEventListener('input', e => {
 // ── REPORT A PROBLEM ─────────────────────────────────────────────────────────
 // Logged-in staff only. Their words plus what the app knows (screen, version, phone, recent errors and — if
 // ticked — the job number and quote lines). Saved on our server and emailed to Matt. Never to ServiceM8.
-const APP_VERSION = '2026-12-12h pilot';   // bump on every release: logged-in phones see the change and refresh (nvCheck)
+const APP_VERSION = '2026-12-13a pilot';   // bump on every release: logged-in phones see the change and refresh (nvCheck)
 const RP_ERRORS = [];
 window.addEventListener('error', e => { RP_ERRORS.push(new Date().toISOString().slice(11, 19) + ' ' + String(e.message || 'error').slice(0, 200) + (e.filename ? ' @' + String(e.filename).split('/').pop() + ':' + e.lineno : '')); if (RP_ERRORS.length > 20) RP_ERRORS.shift(); });
 window.addEventListener('unhandledrejection', e => { RP_ERRORS.push(new Date().toISOString().slice(11, 19) + ' ' + String((e.reason && e.reason.message) || e.reason || 'rejected').slice(0, 200)); if (RP_ERRORS.length > 20) RP_ERRORS.shift(); });
@@ -12246,7 +12248,8 @@ function matRender() {
   document.getElementById('mat-mk-label').firstChild.textContent = matMode === 'pct' ? 'Markup %' : 'Markup $ (ex GST)';
   const c = parseFloat(document.getElementById('mat-cost').value);
   const g = c > 0 && typeof markupSuggest === 'function' ? markupSuggest(matInc ? c : c * 1.1, true) : null;
-  document.getElementById('mat-guide').innerHTML = g ? 'Markup guide suggests <b>' + g.markupPct + '%</b> (sell $' + g.sellInc.toFixed(2) + ' inc GST) <button class="qrow-add ghost" id="mat-use-guide">Use it</button>' : '';
+  const gOwn = !guideOwnersOn() || realRole() === 'owner';   // GUIDE_OWNERS: staff see the suggested sell price only, not the guide or its %
+  document.getElementById('mat-guide').innerHTML = g ? (gOwn ? 'Markup guide suggests <b>' + g.markupPct + '%</b> (sell $' + g.sellInc.toFixed(2) + ' inc GST)' : 'Suggested sell <b>$' + g.sellInc.toFixed(2) + '</b> inc GST') + ' <button class="qrow-add ghost" id="mat-use-guide">Use it</button>' : '';
   const r = matCalc();
   document.getElementById('mat-result').innerHTML = r ? '<div class="g-sell">$' + r.sellInc.toFixed(2) + ' <span>sell inc GST</span></div><div class="g-kv">' +
     '<span>Sell ex GST</span><b>$' + r.sellEx.toFixed(2) + '</b><span>Cost ex GST</span><b>$' + r.costEx.toFixed(2) + '</b>' +
