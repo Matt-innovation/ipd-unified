@@ -1963,7 +1963,7 @@ body.sm-simple #gq-more-price,body.sm-simple #gq-more-send,body.sm-simple label:
             <button class="settings-btn" onclick="logOut()">Log out</button>
           </div>
         </div>
-        <div class="settings-card">
+        <div class="settings-card" id="set-datasrc">
           <div class="settings-card-hd">📊 Quote Data Source</div>
           <div class="settings-row">
             <div class="settings-label">Google Apps Script Web App URL</div>
@@ -6164,7 +6164,8 @@ function setUser(u) {
   CURRENT_USER = u;
   try { localStorage.setItem('ipd_new_app', '1'); } catch (e) {}   // this device uses the new app: its Home Screen icon opens it
   enablePilotUI();
-  setTimeout(() => { if (typeof nvCheck === 'function') nvCheck(); }, 1500);   // on open: is there a newer app version?
+  setTimeout(() => { if (typeof nvCheck === 'function') nvCheck(); }, 1500);
+  { const ds = document.getElementById('set-datasrc'); if (ds) ds.hidden = !!(u && !['owner', 'admin'].includes(u.role)); }   // 13 Dec: Staff and Tech don't see the data-source setting (owners only); PIN app unchanged   // on open: is there a newer app version?
   setTimeout(() => { if (typeof placeRestore === 'function') placeRestore(); }, 700);   // after any reload: back to where they were
   if (typeof qdRestore === 'function') qdRestore();
   try { localStorage.setItem(AUTH_USER_KEY, JSON.stringify(u)); } catch (e) {}
@@ -7999,7 +8000,7 @@ document.addEventListener('input', e => {
 // ── REPORT A PROBLEM ─────────────────────────────────────────────────────────
 // Logged-in staff only. Their words plus what the app knows (screen, version, phone, recent errors and — if
 // ticked — the job number and quote lines). Saved on our server and emailed to Matt. Never to ServiceM8.
-const APP_VERSION = '2026-12-13b pilot';   // bump on every release: logged-in phones see the change and refresh (nvCheck)
+const APP_VERSION = '2026-12-13c pilot';   // bump on every release: logged-in phones see the change and refresh (nvCheck)
 const RP_ERRORS = [];
 window.addEventListener('error', e => { RP_ERRORS.push(new Date().toISOString().slice(11, 19) + ' ' + String(e.message || 'error').slice(0, 200) + (e.filename ? ' @' + String(e.filename).split('/').pop() + ':' + e.lineno : '')); if (RP_ERRORS.length > 20) RP_ERRORS.shift(); });
 window.addEventListener('unhandledrejection', e => { RP_ERRORS.push(new Date().toISOString().slice(11, 19) + ' ' + String((e.reason && e.reason.message) || e.reason || 'rejected').slice(0, 200)); if (RP_ERRORS.length > 20) RP_ERRORS.shift(); });
