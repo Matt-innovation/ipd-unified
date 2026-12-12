@@ -7999,7 +7999,7 @@ document.addEventListener('input', e => {
 // ── REPORT A PROBLEM ─────────────────────────────────────────────────────────
 // Logged-in staff only. Their words plus what the app knows (screen, version, phone, recent errors and — if
 // ticked — the job number and quote lines). Saved on our server and emailed to Matt. Never to ServiceM8.
-const APP_VERSION = '2026-12-13a pilot';   // bump on every release: logged-in phones see the change and refresh (nvCheck)
+const APP_VERSION = '2026-12-13b pilot';   // bump on every release: logged-in phones see the change and refresh (nvCheck)
 const RP_ERRORS = [];
 window.addEventListener('error', e => { RP_ERRORS.push(new Date().toISOString().slice(11, 19) + ' ' + String(e.message || 'error').slice(0, 200) + (e.filename ? ' @' + String(e.filename).split('/').pop() + ':' + e.lineno : '')); if (RP_ERRORS.length > 20) RP_ERRORS.shift(); });
 window.addEventListener('unhandledrejection', e => { RP_ERRORS.push(new Date().toISOString().slice(11, 19) + ' ' + String((e.reason && e.reason.message) || e.reason || 'rejected').slice(0, 200)); if (RP_ERRORS.length > 20) RP_ERRORS.shift(); });
@@ -11319,7 +11319,7 @@ function tkRender() {
   const vis = l => (l.visibility === 'private' ? '🔒' : l.visibility === 'owners' ? '👔' : '👥');
   const lists = '<div class="tk-col tk-lists"><div class="tk-h">Lists</div>' + lr('mine', '🙋 My tasks', tkMine().length) + lr('today', '📅 Today & overdue', c.overdue + c.today)
     + L.map(l => lr(l.id, vis(l) + ' ' + escHtml(l.name), tkData.tasks.filter(t => t.listId === l.id && t.status !== 'done' && !t.archived).length)).join('')
-    + (A.length || own ? lr('archived', '🗄 Archived', 0) : '') + (own ? '<button type="button" class="tk-add-l" data-tk="newlist">+ New list</button>' : '') + (own && tkPlus() ? '<button type="button" class="tk-add-l" data-tk="asana">⬆ Import from Asana</button>' : '') + '</div>';
+    + (A.length || own ? lr('archived', '🗄 Archived', 0) : '') + (own ? '<button type="button" class="tk-add-l" data-tk="newlist">+ New list</button>' : '') + (own && tkPlus() && !(typeof cqFeat !== 'undefined' && cqFeat && cqFeat.asanaImport === false) ? '<button type="button" class="tk-add-l" data-tk="asana">⬆ Import from Asana</button>' : '') + '</div>';
   const T = tkVisibleTasks(), cur = tkData.lists.find(l => l.id === tkSel.list);
   const title = tkSel.list === 'mine' ? 'My tasks' : tkSel.list === 'today' ? 'Today & overdue' : tkSel.list === 'archived' ? 'Archived' : (cur ? cur.name : '');
   const tasks = '<div class="tk-col tk-tasks"><div class="tk-h"><button type="button" class="tk-back-b" data-tkpane="lists">‹ Lists</button>' + escHtml(title)
