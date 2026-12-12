@@ -7987,7 +7987,7 @@ document.addEventListener('input', e => {
 // ── REPORT A PROBLEM ─────────────────────────────────────────────────────────
 // Logged-in staff only. Their words plus what the app knows (screen, version, phone, recent errors and — if
 // ticked — the job number and quote lines). Saved on our server and emailed to Matt. Never to ServiceM8.
-const APP_VERSION = '2026-12-12e pilot';   // bump on every release: logged-in phones see the change and refresh (nvCheck)
+const APP_VERSION = '2026-12-12f pilot';   // bump on every release: logged-in phones see the change and refresh (nvCheck)
 const RP_ERRORS = [];
 window.addEventListener('error', e => { RP_ERRORS.push(new Date().toISOString().slice(11, 19) + ' ' + String(e.message || 'error').slice(0, 200) + (e.filename ? ' @' + String(e.filename).split('/').pop() + ':' + e.lineno : '')); if (RP_ERRORS.length > 20) RP_ERRORS.shift(); });
 window.addEventListener('unhandledrejection', e => { RP_ERRORS.push(new Date().toISOString().slice(11, 19) + ' ' + String((e.reason && e.reason.message) || e.reason || 'rejected').slice(0, 200)); if (RP_ERRORS.length > 20) RP_ERRORS.shift(); });
@@ -14064,12 +14064,21 @@ async function prPdfReady(fresh) {
     const sv = await prSave('pdf', 'PDF'); const v = sv && sv.latest ? sv.latest.v : null;
     const doc = await prMakePdf(c.report, c.data), data = doc.output('datauristring');
     const r = await authFetch('/reports/' + encodeURIComponent(c.report.id) + '/pdf', { method: 'POST', body: JSON.stringify({ data, v }) });
-    c.pdf = { ...r, data, name: 'Plumbing report ' + c.report.number + '.pdf' }; c.pdfJson = now; prMsg('');
+    c.pdf = { ...r, data, name: 'Plumbing report ' + c.report.number + '.pdf' }; c.pdfJson = now;
+    prMsg(r.sm8 && r.sm8.ok ? '📎 ' + (r.sm8.attached ? 'Also saved to ServiceM8 job ' + c.report.job + ' with a diary note: ' : 'Already on ServiceM8 job ' + c.report.job + ': ') + r.sm8.name : '');
     return c.pdf;
   } catch (e) { prMsg('The PDF was not made: ' + e.message, true); return null; }
 }
 async function prToSm8() {
   const c = prCur; const p = await prPdfReady(false); if (!p) return;
+  if (prCfg && prCfg.sm8) {   // REPORT_SM8: the server attaches each version once, with a diary note
+    if (p.sm8 && p.sm8.ok && p.sm8.attached && !p.sm8Seen) { p.sm8Seen = true; prMsg('✓ On ServiceM8 job ' + c.report.job + ': ' + p.sm8.name + ' (with a diary note).'); return; }
+    prMsg('Saving the PDF to ServiceM8 job ' + c.report.job + '…');
+    try { const r = await authFetch('/reports/' + encodeURIComponent(c.report.id) + '/sm8', { method: 'POST', body: JSON.stringify({ pdfId: p.pdfId, event: 'saved' }) }); p.sm8Seen = true;
+      prMsg('✓ ' + (r.attached ? 'Saved to ServiceM8 job ' + c.report.job + ': ' : 'This version is already on ServiceM8 job ' + c.report.job + ' (not attached twice): ') + r.name + '. A diary note was added.'); }
+    catch (e) { prMsg('Not saved to ServiceM8: ' + e.message, true); }
+    return;
+  }
   if (!confirm('Save "' + p.name + '" to ServiceM8 job ' + c.report.job + '?')) return;
   prMsg('Saving the PDF to ServiceM8 job ' + c.report.job + '…');
   try {
@@ -14152,9 +14161,11 @@ document.addEventListener('click', async e => {
   const msg = (t, bad) => { const m = back.querySelector('#pr-att-msg'); m.className = 'pr-msg' + (bad ? ' bad' : ''); m.textContent = t; };
   const mk = async () => { const { r, restore } = await pick(); msg('Making the PDF…'); try { const doc = await prMakePdf(r.report, r.latest.data), data = doc.output('datauristring'); const up = await authFetch('/reports/' + encodeURIComponent(r.report.id) + '/pdf', { method: 'POST', body: JSON.stringify({ data, v: r.latest.v }) }); return { r, up, data }; } finally { restore(); } };
   const bm = back.querySelector('#pr-att-mail'); if (bm) bm.onclick = async () => { try { const { r, up } = await mk(); prAttach = { job, number: r.report.number, link: up.link }; prAttachNote();
+    if (prCfg && prCfg.sm8) authFetch('/reports/' + encodeURIComponent(r.report.id) + '/sm8', { method: 'POST', body: JSON.stringify({ pdfId: up.pdfId, event: 'quote' }) }).catch(e => showToast('Report not saved to ServiceM8: ' + e.message));   // REPORT_SM8
     const ta = document.getElementById('qe-body'); if (ta && !ta.value.includes(up.link)) { ta.value = prQeLine(ta.value); }
     back.remove(); showToast('Report ' + r.report.number + ' will be linked in the quote email'); } catch (x) { msg(x.message, true); } };
   const bs = back.querySelector('#pr-att-sm8'); if (bs) bs.onclick = async () => { try { const { r, up, data } = await mk(); if (!confirm('Save the PDF of ' + r.report.number + ' to ServiceM8 job ' + job + '?')) return msg('');
+    if (prCfg && prCfg.sm8) { msg('Saving to ServiceM8…'); const x = await authFetch('/reports/' + encodeURIComponent(r.report.id) + '/sm8', { method: 'POST', body: JSON.stringify({ pdfId: up.pdfId, event: 'saved' }) }); return msg('✓ ' + (x.attached ? 'Saved to ServiceM8 job ' + job + ': ' : 'Already on ServiceM8 job ' + job + ' (not attached twice): ') + x.name + '. A diary note was added.'); }
     msg('Saving to ServiceM8…'); const w = await authFetch('/sm8/job/' + job + '/file', { method: 'POST', body: JSON.stringify({ name: 'Plumbing report ' + r.report.number + '.pdf', type: 'application/pdf', data: data.split(',').pop(), key: 'pr-' + up.pdfId }) });
     msg(w.ok ? '✓ Saved to ServiceM8 job ' + job + '.' : 'ServiceM8 did not take it.', !w.ok); } catch (x) { msg('Not saved: ' + x.message, true); } };
 });
