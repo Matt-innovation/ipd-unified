@@ -3912,7 +3912,7 @@ function exportQuote() {
   const a=document.createElement('a');a.href=url;a.download='IPD_Quote_'+new Date().toISOString().slice(0,10)+'.txt';a.click();URL.revokeObjectURL(url);
 }
 // the Send to ServiceM8 body (also kept with a client link when ACCEPT_AUTO is on)
-function sm8SendBody(totalInc,jobNumber,jobDescription,invoiceDescription,diaryNote,sbT){return {quoteItems:(typeof usCur==='function'&&usCur()?quote.filter(i=>i.id!=='uplift'):quote).map(i=>({name:i.name,qty:i.qty,price:typeof qp==='function'?Math.round(qp(i)*100)/100:i.price,...(typeof usShare==='function'&&usShare(i)?{basePrice:Number(i.price),upliftInc:Math.round(usShare(i)*100)/100}:{}),cost:quoteLineCost(i),code:i.code||'',type:i.type||'reece',uuid:i.type==='bundle'?bUid(i):'',...(i.type==='bundle'&&i.mod&&typeof bmOn==='function'&&bmOn()?{bundleMod:i.mod.parts.filter(p=>Number(p.qty)>0).map(p=>{const o=(i.mod.orig||[]).find(x=>x.uuid&&x.uuid===p.uuid);return {uuid:p.uuid||'',code:p.code||'',name:p.name,qty:Number(p.qty),sell:Number(p.sell)||0,cost:Number(p.cost)||0,...(typeof blabOn==='function'&&blabOn()&&o&&Math.abs((Number(o.sell)||0)-(Number(p.sell)||0))>0.004?{ownSell:Number(p.sell)||0}:{})};})}:{}),...(i.type==='labour'?{lineKind:lineKindOf(i)}:{})})),totalInc,jobNumber,...(jobDescription?{jobDescription}:{}),...(invoiceDescription?{invoiceDescription}:{}),...(diaryNote?{diaryNote}:{}),...(sbT&&sbT.scopeBilling?{scopeBilling:sbT.scopeBilling}:{})};}
+function sm8SendBody(totalInc,jobNumber,jobDescription,invoiceDescription,diaryNote,sbT){return {quoteItems:(typeof usCur==='function'&&usCur()?quote.filter(i=>i.id!=='uplift'):quote).map(i=>({name:i.name,qty:i.qty,price:typeof qp==='function'?Math.round(qp(i)*100)/100:i.price,...(typeof usShare==='function'&&usShare(i)?{basePrice:Number(i.price),upliftInc:Math.round(usShare(i)*100)/100}:{}),cost:quoteLineCost(i),code:i.code||'',type:i.type||'reece',uuid:i.type==='bundle'?bUid(i):'',...(i.type==='bundle'&&i.mod&&typeof bmOn==='function'&&bmOn()?{bundleMod:i.mod.parts.filter(p=>Number(p.qty)>0).map(p=>{const o=(i.mod.orig||[]).find(x=>x.uuid&&x.uuid===p.uuid);return {uuid:p.uuid||'',code:p.code||'',name:p.name,qty:Number(p.qty),sell:Number(p.sell)||0,cost:Number(p.cost)||0,...(typeof blabOn==='function'&&blabOn()&&o&&Math.abs((Number(o.sell)||0)-(Number(p.sell)||0))>0.004?{ownSell:Number(p.sell)||0}:{})};})}:{}),...(i.type==='labour'?{lineKind:lineKindOf(i)}:{}),lid:String(i.id),...(i.sec?{sec:String(i.sec)}:{})})),totalInc,jobNumber,...(jobDescription?{jobDescription}:{}),...(invoiceDescription?{invoiceDescription}:{}),...(diaryNote?{diaryNote}:{}),...(sbT&&sbT.scopeBilling?{scopeBilling:sbT.scopeBilling}:{})};}
 async function sendQuoteToSM8() {
   if(!quote.length){showToast('Nothing to send');return;}
   if (typeof qfSendOk === 'function' && !(await qfSendOk())) return;   // QUOTE_FRESH: the quote must match its job
@@ -7986,7 +7986,7 @@ document.addEventListener('input', e => {
 // ── REPORT A PROBLEM ─────────────────────────────────────────────────────────
 // Logged-in staff only. Their words plus what the app knows (screen, version, phone, recent errors and — if
 // ticked — the job number and quote lines). Saved on our server and emailed to Matt. Never to ServiceM8.
-const APP_VERSION = '2026-12-12c pilot';   // bump on every release: logged-in phones see the change and refresh (nvCheck)
+const APP_VERSION = '2026-12-12d pilot';   // bump on every release: logged-in phones see the change and refresh (nvCheck)
 const RP_ERRORS = [];
 window.addEventListener('error', e => { RP_ERRORS.push(new Date().toISOString().slice(11, 19) + ' ' + String(e.message || 'error').slice(0, 200) + (e.filename ? ' @' + String(e.filename).split('/').pop() + ':' + e.lineno : '')); if (RP_ERRORS.length > 20) RP_ERRORS.shift(); });
 window.addEventListener('unhandledrejection', e => { RP_ERRORS.push(new Date().toISOString().slice(11, 19) + ' ' + String((e.reason && e.reason.message) || e.reason || 'rejected').slice(0, 200)); if (RP_ERRORS.length > 20) RP_ERRORS.shift(); });
@@ -10822,7 +10822,7 @@ function scchBody(b) {
     return x;
   });
   const r2 = v => Math.round((Number(v) || 0) * 100) / 100;
-  if (has || (sync && anyOpt)) b.body.sm8 = rows.map(r => ({ lines: (r.items || []).filter(i => i.id !== 'discount').map(i => Object.assign({ n: i.name, q: Number(i.qty) || 1 }, i.type === 'bundle' ? { b: true } : {})),
+  if (has || (sync && anyOpt)) b.body.sm8 = rows.map(r => ({ lines: (r.items || []).filter(i => i.id !== 'discount').map(i => Object.assign({ n: i.name, q: Number(i.qty) || 1, id: String(i.id) }, i.type === 'bundle' ? { b: true } : {})),   // id: SCOPE_KEEP, the exact line (not just its name)
     ...(r.item && r.item.id === 'discount' ? {} : (g => (g && g.sellExFull > 0 ? { gp: { S: r2(g.sellExFull), C: r2(g.cost), E: r2(g.eSellEx) } } : {}))(scchCalc(quote, i => (r.items || []).includes(i) && !scchSkip(i)))),
     block: r.sec ? (n => { const dd = typeof sbFuture === 'function' ? sbFuture(r.sec.desc) : String(r.sec.desc || '').trim(); return n && dd ? n + '\n' + dd : n || dd; })(String(r.sec.name || '').trim()) : '' }));
   return b;
