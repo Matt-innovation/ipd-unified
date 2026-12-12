@@ -351,6 +351,8 @@ body.tk-open{overflow:hidden}
 .tk-drop{border:2px dashed #94a3b8;border-radius:12px;padding:8px;color:#5b6472;font-size:13px;text-align:center}.tk-detail.tk-over{outline:3px dashed #F26A1B;outline-offset:-6px}
 .tk-dev{display:flex;justify-content:space-between;gap:8px;padding:6px 0;border-bottom:1px solid #eef2f7;font-size:14px}.tk-dev .good{color:#15803d;font-weight:800}.tk-dev .bad{color:#dc2626;font-weight:800}
 .tk-how{font-size:13px;color:#374151;background:#f8fafc;border-radius:10px;padding:8px 10px;margin-top:6px}.tk-how b{color:#14284B}.tk-time{display:flex;gap:8px;align-items:center}.tk-time input[type=date]{flex:1 1 60%;min-width:0}.tk-time input[type=time]{flex:1 1 40%;min-width:0;max-width:170px}.tk-fields .tk-wide{grid-column:1/-1}
+.tk-inv{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:6px 0 10px}.tk-paid{min-height:46px;padding:8px 16px;border-radius:12px;border:0;background:#15803d;color:#fff;font-weight:800;font-size:16px;font-family:var(--font);cursor:pointer}
+.tk-paidok{color:#15803d;font-weight:800}.tk-inbox{background:#eef6ff;border:1px solid #bfdbfe;border-radius:12px;padding:8px 12px;margin:0 0 10px;font-size:13px;color:#14284B}.tk-inbox code{font-size:13px;font-weight:800;user-select:all}
 .tk-lk{display:flex;gap:6px;align-items:center}.tk-lk input{flex:1}.tk-lk .tk-link{white-space:nowrap}
 .tk-b,.tk-b2{min-height:44px;padding:0 14px;border-radius:10px;border:0;background:#F26A1B;color:#fff;font:700 14px var(--font);cursor:pointer;display:inline-flex;align-items:center;justify-content:center}
 .tk-b2{background:#14284B}
@@ -7995,7 +7997,7 @@ document.addEventListener('input', e => {
 // ── REPORT A PROBLEM ─────────────────────────────────────────────────────────
 // Logged-in staff only. Their words plus what the app knows (screen, version, phone, recent errors and — if
 // ticked — the job number and quote lines). Saved on our server and emailed to Matt. Never to ServiceM8.
-const APP_VERSION = '2026-12-12g pilot';   // bump on every release: logged-in phones see the change and refresh (nvCheck)
+const APP_VERSION = '2026-12-12h pilot';   // bump on every release: logged-in phones see the change and refresh (nvCheck)
 const RP_ERRORS = [];
 window.addEventListener('error', e => { RP_ERRORS.push(new Date().toISOString().slice(11, 19) + ' ' + String(e.message || 'error').slice(0, 200) + (e.filename ? ' @' + String(e.filename).split('/').pop() + ':' + e.lineno : '')); if (RP_ERRORS.length > 20) RP_ERRORS.shift(); });
 window.addEventListener('unhandledrejection', e => { RP_ERRORS.push(new Date().toISOString().slice(11, 19) + ' ' + String((e.reason && e.reason.message) || e.reason || 'rejected').slice(0, 200)); if (RP_ERRORS.length > 20) RP_ERRORS.shift(); });
@@ -11222,9 +11224,35 @@ const tkHm = v => { if (!v) return ''; let [h, m] = v.split(':').map(Number); co
 const tkSnoozed = t => !!(t.snoozeUntil && Date.parse(t.snoozeUntil) > Date.now());
 const tkWhen = iso => new Date(iso).toLocaleString('en-AU', { weekday: 'short', day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' });
 const tkFullTags = t => !tkFull() ? '' : (t.amount ? '<span class="tk-tag">$' + escHtml(Number(t.amount).toLocaleString('en-AU', { minimumFractionDigits: 2 })) + '</span>' : '') + (t.invoiceNo ? '<span class="tk-tag">Inv ' + escHtml(t.invoiceNo) + '</span>' : '')
-  + (t.waitingOn ? '<span class="tk-tag wait">⏳ ' + escHtml(t.waitingOn.length > 28 ? t.waitingOn.slice(0, 27) + '…' : t.waitingOn) + '</span>' : '') + (t.client ? '<span class="tk-tag">' + escHtml(t.client) + '</span>' : '') + (t.quote ? '<span class="tk-tag">Quote ' + escHtml(t.quote) + '</span>' : '') + (t.report ? '<span class="tk-tag">' + escHtml(t.report) + '</span>' : '')
+  + (t.waitingOn ? '<span class="tk-tag wait">⏳ ' + escHtml(t.waitingOn.length > 28 ? t.waitingOn.slice(0, 27) + '…' : t.waitingOn) + '</span>' : '') + (t.supplier ? '<span class="tk-tag">' + escHtml(t.supplier) + '</span>' : '') + (t.client ? '<span class="tk-tag">' + escHtml(t.client) + '</span>' : '') + (t.quote ? '<span class="tk-tag">Quote ' + escHtml(t.quote) + '</span>' : '') + (t.report ? '<span class="tk-tag">' + escHtml(t.report) + '</span>' : '')
   + (tkSnoozed(t) ? '<span class="tk-tag snz">💤 ' + escHtml(tkWhen(t.snoozeUntil)) + '</span>' : '');
 let tkFullTimer = null;
+// INVOICE_INBOX (owners on the switch): the inbox address + Check now on the invoice lists; Mark as paid; unsure: It's an invoice / Not an invoice
+let tkInv = null;
+const tkInvOn = () => !!(tkInv && tkInv.on);
+async function tkInvLoad() { if (!tkData || !tkData.me.owner) { tkInv = null; return; } try { tkInv = await authFetch('/invoices/status'); } catch (e) { tkInv = null; } }
+function tkInvBanner() {
+  if (!tkInvOn()) return '';
+  const l = tkData.lists.find(x => x.id === tkSel.list); if (!l || !tkInv.lists.includes(l.name)) return '';
+  const last = tkInv.last ? (tkInv.last.ok ? 'Last checked ' + new Date(tkInv.last.at).toLocaleString('en-AU', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' }) : 'Last check failed: ' + escHtml(tkInv.last.error || '')) : 'Not checked yet';
+  return '<div class="tk-inbox">📥 Invoices inbox: forward invoices to <code>' + escHtml(tkInv.address) + '</code>. ' + (tkInv.connected ? 'Checked every 10 minutes. ' + last + '. <button type="button" class="tk-link" data-tkinv="run">Check now</button>' : 'Waiting for the one-time Google Allow.') + '</div>';
+}
+function tkInvHtml(t) {
+  if (!tkInvOn() || !t.invoice) return '';
+  if (t.invoice.unsure) return '<div class="tk-inv"><button type="button" class="tk-b" data-tkinv="yes">✓ It\'s an invoice</button><button type="button" class="tk-b2" data-tkinv="no">Not an invoice</button></div>';
+  if (t.status === 'done') return '<div class="tk-inv"><span class="tk-paidok">✓ ' + (t.paidAt ? 'Paid ' + escHtml(new Date(t.paidAt).toLocaleDateString('en-AU')) + (t.paidBy ? ' (marked by ' + escHtml(t.paidBy) + ')' : '') : 'Done') + '</span></div>';
+  return '<div class="tk-inv"><button type="button" class="tk-paid" data-tkinv="paid">✓ Mark as paid</button><small>Ticks it done and keeps the invoice. The app never pays anything.</small></div>';
+}
+async function tkInvAct(k) {
+  try {
+    if (k === 'run') { showToast('Checking the invoices inbox…'); const r = await authFetch('/invoices/run', { method: 'POST', body: '{}' }); showToast(r.error ? 'Could not check: ' + r.error : r.ran ? (r.done.length ? r.done.length + ' new email' + (r.done.length === 1 ? '' : 's') + ' read' : 'No new emails') : 'Not checked: ' + (r.why || '')); await tkInvLoad(); await tkLoad(); return tkRender(); }
+    const id = tkItem && tkItem.task.id; if (!id) return;
+    if (k === 'paid') await authFetch('/invoices/paid/' + id, { method: 'POST', body: '{}' });
+    else await authFetch('/invoices/unsure/' + id, { method: 'POST', body: JSON.stringify({ action: k === 'yes' ? 'invoice' : 'not' }) });
+    showToast(k === 'paid' ? 'Marked as paid' : k === 'yes' ? 'Moved to Invoices to be paid' : 'Put away (kept in Archived)');
+    await tkLoad(); tkItem = await authFetch('/tasks/item/' + id); tkRender();
+  } catch (e) { showToast(e.message); }
+}
 function tkFullAfterLoad() {   // red counts everywhere + the app icon badge; keep them fresh while the app is open
   if (!tkFull()) return;
   const n = tkData.counts.overdue || 0;
@@ -11238,7 +11266,7 @@ const tkName = id => ((tkData && tkData.people.find(p => p.id === id)) || {}).na
 const tkDue = t => (!t.due ? '' : t.due < tkToday() ? '<span class="tk-due late">Overdue · ' + escHtml(t.due) + '</span>' : t.due === tkToday() ? '<span class="tk-due today">Today' + (tkFull() && t.dueTime ? ' ' + tkHm(t.dueTime) : '') + '</span>' : '<span class="tk-due">' + escHtml(t.due) + (tkFull() && t.dueTime ? ' ' + tkHm(t.dueTime) : '') + '</span>');
 const tkList = id => (tkData.lists.find(l => l.id === id) || {});
 const tkMine = () => tkData.tasks.filter(t => t.assignee === tkData.me.id && t.status !== 'done' && !t.archived);
-async function tkLoad() { if (!tkOn()) return null; try { tkData = await authFetch('/tasks/me'); } catch (e) { tkData = null; } tkHome(); if (tkFull()) tkFullAfterLoad(); return tkData; }
+async function tkLoad() { if (!tkOn()) return null; try { tkData = await authFetch('/tasks/me'); } catch (e) { tkData = null; } if (tkData && tkData.me.owner && !tkInv) await tkInvLoad(); tkHome(); if (tkFull()) tkFullAfterLoad(); return tkData; }
 // Home: a small "My tasks" card under the big tabs (and Old Mate's word on overdue)
 function tkHome() {
   let el = document.getElementById('tk-home');
@@ -11294,7 +11322,7 @@ function tkRender() {
   const title = tkSel.list === 'mine' ? 'My tasks' : tkSel.list === 'today' ? 'Today & overdue' : tkSel.list === 'archived' ? 'Archived' : (cur ? cur.name : '');
   const tasks = '<div class="tk-col tk-tasks"><div class="tk-h"><button type="button" class="tk-back-b" data-tkpane="lists">‹ Lists</button>' + escHtml(title)
     + (cur && own ? ' <button type="button" class="tk-link" data-tk="listset">⚙ List</button>' : '') + '</div>'
-    + (tkSel.list !== 'archived' ? '<input type="text" id="tk-quick" class="tk-quick" maxlength="200" placeholder="+ Add a task, then press Enter" autocomplete="off">' : '')
+    + tkInvBanner() + (tkSel.list !== 'archived' ? '<input type="text" id="tk-quick" class="tk-quick" maxlength="200" placeholder="+ Add a task, then press Enter" autocomplete="off">' : '')
     + (tkFilterHtml() + (tkBoardOk() && tkView === 'board' ? tkBoardHtml(T) : tkRowsHtml(T)) || '<div class="tk-empty">Nothing here.</div>')
     + '<label class="tk-showdone"><input type="checkbox" data-tk="showdone"' + (tkShowDone ? ' checked' : '') + '> Show done</label></div>';
   const detail = '<div class="tk-col tk-detail" id="tk-detail">' + tkDetailHtml() + '</div>';
@@ -11374,7 +11402,7 @@ function tkDetailHtml() {
   const own = tkData.me.owner, l = tkList(t.listId), opt = (v, lab, cur) => '<option value="' + escHtml(v) + '"' + (v === cur ? ' selected' : '') + '>' + escHtml(lab) + '</option>';
   const rp = t.repeat ? (t.repeat.label || 'custom') : '';
   return '<div class="tk-h"><button type="button" class="tk-back-b" data-tkpane="tasks">‹ Tasks</button>Task</div>'
-    + '<input type="text" class="tk-name" data-tkf="name" maxlength="200" value="' + escHtml(t.name) + '" aria-label="Task name">'
+    + '<input type="text" class="tk-name" data-tkf="name" maxlength="200" value="' + escHtml(t.name) + '" aria-label="Task name">' + tkInvHtml(t)
     + '<div class="tk-fields">'
     + '<label>Status<select data-tkf="status">' + opt('open', 'Open', t.status) + (l.checkStatus ? opt('check', 'New - check', t.status) : '') + opt('done', 'Done', t.status) + '</select></label>'
     + (tkFull() ? '<label class="tk-wide">Due date and time<span class="tk-time"><input type="date" data-tkf="due" value="' + escHtml(t.due || '') + '" aria-label="Due date"><input type="time" data-tkf="dueTime" value="' + escHtml(t.dueTime || '') + '" aria-label="Due time"' + (t.due ? '' : ' disabled title="Pick a date first"') + '></span></label>'
@@ -11596,6 +11624,7 @@ document.addEventListener('click', async e => {
   const vw = t.closest('[data-tkview]'); if (vw) { tkView = vw.dataset.tkview; return tkRender(); }
   if (k === 'addcol') { const n = (prompt('Name of the new section:') || '').trim().slice(0, 60); if (!n) return; (tkExtraCols[tkSel.list] = tkExtraCols[tkSel.list] || {})[n] = 1; return tkRender(); }
   const sz = t.closest('[data-tksnz]'); if (sz) return tkSnooze(sz.dataset.tksnz);
+  const iv = t.closest('[data-tkinv]'); if (iv) return tkInvAct(iv.dataset.tkinv);
   const qb = t.closest('[data-tkquote]'); if (qb) { tkClose(); if (typeof qpState !== 'undefined') { qpState.q = qb.dataset.tkquote; qpState.status = ''; } return qpOpen(); }
   const rb = t.closest('[data-tkrep]'); if (rb) return tkOpenReport(rb.dataset.tkrep);
   const jb = t.closest('[data-tkjob]'); if (jb) { tkClose(); if (typeof qpState !== 'undefined') { qpState.q = jb.dataset.tkjob; qpState.status = ''; } return qpOpen(); }
