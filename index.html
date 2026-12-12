@@ -7986,7 +7986,7 @@ document.addEventListener('input', e => {
 // ── REPORT A PROBLEM ─────────────────────────────────────────────────────────
 // Logged-in staff only. Their words plus what the app knows (screen, version, phone, recent errors and — if
 // ticked — the job number and quote lines). Saved on our server and emailed to Matt. Never to ServiceM8.
-const APP_VERSION = '2026-12-12d pilot';   // bump on every release: logged-in phones see the change and refresh (nvCheck)
+const APP_VERSION = '2026-12-12e pilot';   // bump on every release: logged-in phones see the change and refresh (nvCheck)
 const RP_ERRORS = [];
 window.addEventListener('error', e => { RP_ERRORS.push(new Date().toISOString().slice(11, 19) + ' ' + String(e.message || 'error').slice(0, 200) + (e.filename ? ' @' + String(e.filename).split('/').pop() + ':' + e.lineno : '')); if (RP_ERRORS.length > 20) RP_ERRORS.shift(); });
 window.addEventListener('unhandledrejection', e => { RP_ERRORS.push(new Date().toISOString().slice(11, 19) + ' ' + String((e.reason && e.reason.message) || e.reason || 'rejected').slice(0, 200)); if (RP_ERRORS.length > 20) RP_ERRORS.shift(); });
@@ -11151,7 +11151,7 @@ async function nvCheck() {
   } catch (e) {}
 }
 setInterval(nvCheck, 5 * 60 * 1000);
-document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') nvCheck(); });
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') { nvCheck(); if (typeof prLoadCfg === 'function' && CURRENT_USER && !prCfg && (CURRENT_USER.role === 'owner' || CURRENT_USER.canManageUsers)) prLoadCfg(); } });
 window.addEventListener('pageshow', e => { if (e.persisted) nvCheck(); });    // brought back from memory (iPhone / iPad Home Screen app)
 window.addEventListener('focus', () => nvCheck());
 window.addEventListener('online', () => nvCheck());
@@ -13725,9 +13725,20 @@ const PR_TERMS = [   // v1, approved by Matt 11 Dec 2026 (to be checked by his s
   ['Validity.', 'This report reflects conditions on the date of attendance and is valid for 30 days from the report date. After that it should not be relied on without a further inspection.'],
 ];
 function prOn() { return !!(CURRENT_USER && prCfg && prCfg.on); }
-async function prLoadCfg() {
-  prCfg = null;
-  if (CURRENT_USER && (CURRENT_USER.role === 'owner' || CURRENT_USER.canManageUsers)) { try { prCfg = await authFetch('/reports/status'); } catch (e) { prCfg = null; } }
+// Matt 12 Dec (could not find R-7724-1): the check ran once at login, so if the server was restarting then, Reports stayed
+// hidden until the next login. Now a failed check keeps the last answer and tries again (10s, 30s, 2 min, then when the app comes back).
+let prCfgTry = 0, prCfgTimer = 0;
+async function prLoadCfg(retry) {
+  if (!retry) { prCfgTry = 0; clearTimeout(prCfgTimer); }
+  const was = prCfg; prCfg = null;
+  if (CURRENT_USER && (CURRENT_USER.role === 'owner' || CURRENT_USER.canManageUsers)) {
+    try { prCfg = await authFetch('/reports/status'); prCfgTry = 0; }
+    catch (e) {
+      prCfg = was && was.user === (CURRENT_USER && CURRENT_USER.id) ? was : null;
+      const wait = [10e3, 30e3, 120e3][prCfgTry++]; if (wait) prCfgTimer = setTimeout(() => prLoadCfg(true), wait);
+    }
+    if (prCfg) prCfg.user = CURRENT_USER.id;
+  }
   if (prOn()) prStyle();
   if (typeof renderHome === 'function' && document.getElementById('home-want')) renderHome(); else if (typeof smRender === 'function') smRender();
 }
