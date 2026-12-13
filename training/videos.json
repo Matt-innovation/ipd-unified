@@ -151,5 +151,14 @@
   "seconds": 81,
   "w": 1296,
   "h": 3072
+ },
+ "quotes": {
+  "file": "training/videos/19-quotes.mp4",
+  "poster": "training/videos/19-quotes.jpg",
+  "v": "202612130031",
+  "voice": "en-AU-WilliamNeural",
+  "seconds": 78,
+  "w": 1296,
+  "h": 3072
  }
 }
