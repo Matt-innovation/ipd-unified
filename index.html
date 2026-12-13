@@ -7007,7 +7007,7 @@ async function hubReport() {
         + (canMark ? '<label class="k-label">Mark the result by hand (ServiceM8 still wins)<select class="k-input" data-mark="' + escHtml(q.jobNumber) + '">' + ['open', 'won', 'lost'].map(o => '<option value="' + o + '"' + (o === q.outcome ? ' selected' : '') + '>' + HUB_OUT[o][1] + '</option>').join('') + '</select></label>' : '') + '</details>'; }).join('')
       : '<div class="k-empty">No quotes sent in this period.</div>') + '</div>';
   el.onclick = async e => {
-    const t = e.target, pb = t.closest('[data-period]'); if (pb) { hubRep.period = pb.dataset.period; if (hubRep.period === 'custom' && !hubRep.from) { const d = new Date(); hubRep.to = d.toISOString().slice(0, 10); hubRep.from = new Date(d - 30 * 864e5).toISOString().slice(0, 10); } return hubReport(); }
+    const t = e.target, pb = t.closest('[data-period]'); if (pb) { hubRep.period = pb.dataset.period; if (hubRep.period === 'custom' && !hubRep.from) { const d = new Date(Date.now() + 10 * 3600e3); hubRep.to = d.toISOString().slice(0, 10); hubRep.from = new Date(d - 30 * 864e5).toISOString().slice(0, 10)   /* 13 Dec: Brisbane day */; } return hubReport(); }
     if (t.closest('[data-custom]')) { hubRep.from = document.getElementById('hub-from').value; hubRep.to = document.getElementById('hub-to').value; return hubReport(); }
     const w = t.closest('[data-who]'); if (w) { hubRep.who = w.dataset.who === hubRep.who ? '' : w.dataset.who; return hubReport(); }
     if (t.closest('[data-csv]')) {
@@ -7135,7 +7135,7 @@ async function kLoadCalendar() {
     for (let i = 0; i < lead; i++) cells += '<div class="k-day empty"></div>';
     for (let d = 1; d <= last; d++) {
       const ds = kCalMonth + '-' + String(d).padStart(2, '0'), ev = on(ds);
-      cells += '<div class="k-day' + (ds === new Date().toISOString().slice(0, 10) ? ' today' : '') + '"><span>' + d + '</span><span class="k-dots">' + [...new Set(ev.map(e => e.kind))].map(k => '<i class="k-dot ' + k + '"></i>').join('') + '</span></div>';
+      cells += '<div class="k-day' + (ds === new Date(Date.now() + 10 * 3600e3).toISOString().slice(0, 10) ? ' today' : '') + '"><span>' + d + '</span><span class="k-dots">' + [...new Set(ev.map(e => e.kind))].map(k => '<i class="k-dot ' + k + '"></i>').join('') + '</span></div>';
     }
     document.getElementById('k-cal-grid').innerHTML = ['M', 'T', 'W', 'T', 'F', 'S', 'S'].map(x => '<div class="k-dow">' + x + '</div>').join('') + cells;
     document.getElementById('k-cal-list').innerHTML = events.length ? events.map(e => '<div class="k-ev"><i class="k-dot ' + e.kind + '"></i><div><b>' + kRange(e.start, e.end) + '</b> · ' + escHtml(e.title) + (e.reason ? '<div class="k-line">Reason: ' + escHtml(e.reason) + '</div>' : '') + '</div></div>').join('') : '<div class="k-empty">Nothing on this month.</div>';
@@ -7144,7 +7144,7 @@ async function kLoadCalendar() {
 
 async function kLoadOwner() {
   try {
-    const [rq, nt, cal] = await Promise.all([authFetch('/kiosk/owner/requests'), authFetch('/kiosk/owner/notices'), authFetch('/kiosk/calendar?from=' + new Date().toISOString().slice(0, 10) + '&to=' + new Date(Date.now() + 400 * 864e5).toISOString().slice(0, 10))]);
+    const [rq, nt, cal] = await Promise.all([authFetch('/kiosk/owner/requests'), authFetch('/kiosk/owner/notices'), authFetch('/kiosk/calendar?from=' + new Date(Date.now() + 10 * 3600e3).toISOString().slice(0, 10) + '&to=' + new Date(Date.now() + 400 * 864e5).toISOString().slice(0, 10))]);
     document.getElementById('k-pending').innerHTML = rq.pending.length ? rq.pending.map(r =>
       '<div class="k-card"><div class="k-row"><b>' + escHtml(r.name) + '</b><span class="k-pill pending">Waiting</span></div><div class="k-line">' + escHtml(r.typeName) + ' · ' + kRange(r.start, r.end) + ' · ' + r.workingDays + ' working day' + (r.workingDays === 1 ? '' : 's') + '</div>' +
       (r.note ? '<div class="k-note">' + escHtml(r.note) + '</div>' : '') + (r.noLeaveWarning && r.noLeaveWarning.length ? '<div class="k-warn">In a no-leave period: ' + escHtml(r.noLeaveWarning.join(', ')) + '</div>' : '') +
@@ -8000,7 +8000,7 @@ document.addEventListener('input', e => {
 // ── REPORT A PROBLEM ─────────────────────────────────────────────────────────
 // Logged-in staff only. Their words plus what the app knows (screen, version, phone, recent errors and — if
 // ticked — the job number and quote lines). Saved on our server and emailed to Matt. Never to ServiceM8.
-const APP_VERSION = '2026-12-13c pilot';   // bump on every release: logged-in phones see the change and refresh (nvCheck)
+const APP_VERSION = '2026-12-13d pilot';   // bump on every release: logged-in phones see the change and refresh (nvCheck)
 const RP_ERRORS = [];
 window.addEventListener('error', e => { RP_ERRORS.push(new Date().toISOString().slice(11, 19) + ' ' + String(e.message || 'error').slice(0, 200) + (e.filename ? ' @' + String(e.filename).split('/').pop() + ':' + e.lineno : '')); if (RP_ERRORS.length > 20) RP_ERRORS.shift(); });
 window.addEventListener('unhandledrejection', e => { RP_ERRORS.push(new Date().toISOString().slice(11, 19) + ' ' + String((e.reason && e.reason.message) || e.reason || 'rejected').slice(0, 200)); if (RP_ERRORS.length > 20) RP_ERRORS.shift(); });
