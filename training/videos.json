@@ -133,5 +133,14 @@
   "seconds": 121,
   "w": 1296,
   "h": 3072
+ },
+ "homescreen": {
+  "file": "training/videos/16-homescreen.mp4",
+  "poster": "training/videos/16-homescreen.jpg",
+  "v": "202612130007",
+  "voice": "en-AU-WilliamNeural",
+  "seconds": 82,
+  "w": 1296,
+  "h": 3072
  }
 }
