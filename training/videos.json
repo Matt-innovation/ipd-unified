@@ -142,5 +142,14 @@
   "seconds": 82,
   "w": 1296,
   "h": 3072
+ },
+ "today": {
+  "file": "training/videos/17-today.mp4",
+  "poster": "training/videos/17-today.jpg",
+  "v": "202612130011",
+  "voice": "en-AU-WilliamNeural",
+  "seconds": 81,
+  "w": 1296,
+  "h": 3072
  }
 }
