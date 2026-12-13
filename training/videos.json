@@ -2,45 +2,45 @@
  "login": {
   "file": "training/videos/01-login.mp4",
   "poster": "training/videos/01-login.jpg",
-  "v": "202612031327",
+  "v": "202612130003",
   "voice": "en-AU-WilliamNeural",
-  "seconds": 189,
+  "seconds": 112,
   "w": 1296,
   "h": 3072
  },
  "search": {
   "file": "training/videos/02-search.mp4",
   "poster": "training/videos/02-search.jpg",
-  "v": "202612111304",
+  "v": "202612130035",
   "voice": "en-AU-WilliamNeural",
-  "seconds": 127,
+  "seconds": 125,
   "w": 1296,
   "h": 3072
  },
  "labour": {
   "file": "training/videos/03-labour.mp4",
   "poster": "training/videos/03-labour.jpg",
-  "v": "202612051312",
+  "v": "202612130050",
   "voice": "en-AU-WilliamNeural",
-  "seconds": 133,
+  "seconds": 131,
   "w": 1296,
   "h": 3072
  },
  "quote": {
   "file": "training/videos/04-quote.mp4",
   "poster": "training/videos/04-quote.jpg",
-  "v": "202612051307",
+  "v": "202612130018",
   "voice": "en-AU-WilliamNeural",
-  "seconds": 244,
+  "seconds": 198,
   "w": 1296,
   "h": 3072
  },
  "send": {
   "file": "training/videos/05-send.mp4",
   "poster": "training/videos/05-send.jpg",
-  "v": "202612031341",
+  "v": "202612130026",
   "voice": "en-AU-WilliamNeural",
-  "seconds": 99,
+  "seconds": 146,
   "w": 1296,
   "h": 3072
  },
@@ -74,36 +74,36 @@
  "notes": {
   "file": "training/videos/09-notes.mp4",
   "poster": "training/videos/09-notes.jpg",
-  "v": "202612111307",
+  "v": "202612130105",
   "voice": "en-AU-WilliamNeural",
-  "seconds": 81,
+  "seconds": 80,
   "w": 1296,
   "h": 3072
  },
  "stock": {
   "file": "training/videos/10-stock.mp4",
   "poster": "training/videos/10-stock.jpg",
-  "v": "202611290228",
+  "v": "202612130054",
   "voice": "en-AU-WilliamNeural",
-  "seconds": 91,
+  "seconds": 90,
   "w": 1296,
   "h": 3072
  },
  "oldmate": {
   "file": "training/videos/11-oldmate.mp4",
   "poster": "training/videos/11-oldmate.jpg",
-  "v": "202611290231",
+  "v": "202612130102",
   "voice": "en-AU-WilliamNeural",
-  "seconds": 84,
+  "seconds": 81,
   "w": 1296,
   "h": 3072
  },
  "team": {
   "file": "training/videos/12-team.mp4",
   "poster": "training/videos/12-team.jpg",
-  "v": "202611300006",
+  "v": "202612130058",
   "voice": "en-AU-WilliamNeural",
-  "seconds": 101,
+  "seconds": 108,
   "w": 1296,
   "h": 3072
  },
@@ -119,9 +119,9 @@
  "help": {
   "file": "training/videos/14-help.mp4",
   "poster": "training/videos/14-help.jpg",
-  "v": "202611300011",
+  "v": "202612130046",
   "voice": "en-AU-WilliamNeural",
-  "seconds": 65,
+  "seconds": 61,
   "w": 1296,
   "h": 3072
  },
@@ -131,6 +131,51 @@
   "v": "202611300015",
   "voice": "en-AU-WilliamNeural",
   "seconds": 121,
+  "w": 1296,
+  "h": 3072
+ },
+ "homescreen": {
+  "file": "training/videos/16-homescreen.mp4",
+  "poster": "training/videos/16-homescreen.jpg",
+  "v": "202612130007",
+  "voice": "en-AU-WilliamNeural",
+  "seconds": 82,
+  "w": 1296,
+  "h": 3072
+ },
+ "today": {
+  "file": "training/videos/17-today.mp4",
+  "poster": "training/videos/17-today.jpg",
+  "v": "202612130011",
+  "voice": "en-AU-WilliamNeural",
+  "seconds": 81,
+  "w": 1296,
+  "h": 3072
+ },
+ "quotes": {
+  "file": "training/videos/19-quotes.mp4",
+  "poster": "training/videos/19-quotes.jpg",
+  "v": "202612130031",
+  "voice": "en-AU-WilliamNeural",
+  "seconds": 78,
+  "w": 1296,
+  "h": 3072
+ },
+ "followups": {
+  "file": "training/videos/18-followups.mp4",
+  "poster": "training/videos/18-followups.jpg",
+  "v": "202612130039",
+  "voice": "en-AU-WilliamNeural",
+  "seconds": 87,
+  "w": 1296,
+  "h": 3072
+ },
+ "settings": {
+  "file": "training/videos/20-settings.mp4",
+  "poster": "training/videos/20-settings.jpg",
+  "v": "202612130044",
+  "voice": "en-AU-WilliamNeural",
+  "seconds": 80,
   "w": 1296,
   "h": 3072
  }
