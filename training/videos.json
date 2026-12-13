@@ -160,5 +160,14 @@
   "seconds": 78,
   "w": 1296,
   "h": 3072
+ },
+ "followups": {
+  "file": "training/videos/18-followups.mp4",
+  "poster": "training/videos/18-followups.jpg",
+  "v": "202612130039",
+  "voice": "en-AU-WilliamNeural",
+  "seconds": 87,
+  "w": 1296,
+  "h": 3072
  }
 }
