@@ -169,5 +169,14 @@
   "seconds": 87,
   "w": 1296,
   "h": 3072
+ },
+ "settings": {
+  "file": "training/videos/20-settings.mp4",
+  "poster": "training/videos/20-settings.jpg",
+  "v": "202612130044",
+  "voice": "en-AU-WilliamNeural",
+  "seconds": 80,
+  "w": 1296,
+  "h": 3072
  }
 }
