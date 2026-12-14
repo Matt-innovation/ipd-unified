@@ -6181,6 +6181,7 @@ function setUser(u) {
   if (typeof kioskRefreshSummary === 'function') kioskRefreshSummary();
   if (typeof svLoadCfg === 'function') svLoadCfg();
   if (typeof prLoadCfg === 'function') prLoadCfg();
+  if (typeof brLoadCfg === 'function') brLoadCfg();   // BUNDLE_REVIEW
   if (typeof dtMenuLoad === 'function') dtMenuLoad();
   if (typeof dirRefresh === 'function') dirRefresh();
   if (typeof guideRefresh === 'function') guideRefresh();
@@ -6336,6 +6337,8 @@ const HOME_ACTIONS = [
   { id: 'bundlebuilder', icon: '🧰', label: 'Bundle builder', desc: 'See, build and edit our bundles (owners)', roles: ['owner'], needsBB: true, go: () => bbOpen() },
   { id: 'tasks', icon: '✅', label: 'Tasks', desc: 'Your tasks, lists and reminders', roles: ALL_ROLES, needsTasks: true, go: () => tkOpen('mine'),
     red: true, badge: () => (typeof tkFull === 'function' && tkFull() && tkData.counts.overdue ? tkData.counts.overdue + ' overdue' : '') },   // TASKS_FULL: red overdue count
+  { id: 'bundlereview', icon: '🧾', label: 'Bundle review', desc: 'One bundle at a time: Keep, Switch off, Split it up, Fix labour', roles: ['owner'], needsBR: true, go: () => brOpen(),
+    badge: () => (typeof brCfg !== 'undefined' && brCfg && brCfg.waiting ? brCfg.waiting + ' to decide' : '') },   // BUNDLE_REVIEW (Matt 14 Dec)
   { id: 'users', icon: '👥', label: 'Manage users', desc: 'Add, change or remove people', roles: ['owner'], needsManage: true, go: () => openUsers() },
   { id: 'preports', icon: '📝', label: 'Reports', desc: 'Plumbing reports: what we found, photos, PDF', roles: ['owner'], needsPR: true, go: () => prOpen() },
   { id: 'quotes', icon: '🗂', label: 'Quotes', desc: 'Find any quote, its versions and status', roles: ALL_ROLES, needsQuotes: true, go: () => qpOpen() },
@@ -6360,6 +6363,7 @@ function homeAllowed(a) {
   if (a.needsHub && !(typeof hubOn === 'function' && hubOn())) return false;
   if (typeof hubTileOk === 'function' && !hubTileOk(a.id)) return false;   // STAFF_HUB: only what their access ticks allow
   if (!a.roles.includes(homeRole() === 'admin' ? 'owner' : homeRole())) return false;
+  if (a.needsBR) return typeof brOn === 'function' && brOn();   // BUNDLE_REVIEW: owners on the switch
   if (a.needsPR) return !homeViewAs && typeof prOn === 'function' && prOn();   // REPORTS (owners)
   if (a.needsManage) return canManage() && !homeViewAs;
   if (a.needsTasks) return typeof tkOn === 'function' && tkOn();
@@ -6386,7 +6390,7 @@ function smRender() {
   document.body.classList.toggle('dt-mini', dt && dtMiniOn()); if (dt) dtMiniBtn();
   const list = document.getElementById('sm-list'); if (!list || !on) return;
   if (dt) { list.innerHTML = dtMenuHtml(); return; }
-  const tl = homeTiles(), items = HOME_ACTIONS.filter(homeAllowed).filter(a => !tl.includes(a.id) || a.id === 'preports');
+  const tl = homeTiles(), items = HOME_ACTIONS.filter(homeAllowed).filter(a => !tl.includes(a.id) || a.id === 'preports' || a.id === 'bundlereview');
   const row = a => '<button class="sm-item" data-sm="' + a.id + '"><span class="sm-item-icon">' + (a.img ? '<img src="' + a.img + '" alt="">' : a.icon) + '</span><span class="sm-item-text"><span>' + escHtml(a.label) + (a.badge && a.badge() ? ' <span class="home-tile-badge' + (a.red ? ' red' : '') + '">' + escHtml(a.badge()) + '</span>' : '') + '</span><span class="sm-item-desc">' + escHtml(a.desc) + '</span></span></button>';
   list.innerHTML = '<button class="sm-item" data-sm="home"><span class="sm-item-icon">🏠</span><span class="sm-item-text"><span>Home</span></span></button>' +
     items.map(row).join('') + (CURRENT_USER && CURRENT_USER.desktop && dtDevice() && dtOffHere() ? '<button class="sm-item" data-dtset="on"><span class="sm-item-icon">🖥</span><span class="sm-item-text"><span>Use the desktop layout</span><span class="sm-item-desc">Left menu, full-width screens</span></span></button>' : '') + (realRole() === 'owner' ? '<div class="sm-sec">Owners</div><button class="sm-item" data-sm="health"><span class="sm-item-icon">🩺</span><span class="sm-item-text"><span>Systems health</span><span class="sm-item-desc">Is everything working?</span></span></button>' : '');
@@ -6397,7 +6401,7 @@ function smClose() { const m = document.getElementById('side-menu'); if (!m) ret
 // Only on a computer: wide screen (1100px+), a mouse (hover + fine pointer), and never an iPhone, iPad or Android.
 // Phones and iPads never get the 'dt' class, so for them nothing here changes anything.
 let dtCur = 'home';
-const DT_GROUPS = [['Work', ['quote', 'quotes', 'preports', 'tasks', 'search', 'labour', 'stock', 'review']], ['Look up', ['ask', 'standards', 'kb', 'guide', 'suppliers', 'training']], ['Team', ['kiosk', 'social', 'whatsapp', 'problem']], ['Owner tools', ['bundlebuilder', 'reports', 'users']], ['', ['settings']]];
+const DT_GROUPS = [['Work', ['quote', 'quotes', 'preports', 'tasks', 'search', 'labour', 'stock', 'review']], ['Look up', ['ask', 'standards', 'kb', 'guide', 'suppliers', 'training']], ['Team', ['kiosk', 'social', 'whatsapp', 'problem']], ['Owner tools', ['bundlebuilder', 'bundlereview', 'reports', 'users']], ['', ['settings']]];
 function dtDevice() {
   const ua = navigator.userAgent || '';
   if (/iPad|iPhone|iPod|Android/i.test(ua) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1)) return false;   // iPad says "Macintosh": it has touch points
@@ -6787,6 +6791,7 @@ function homeTiles() {
   let base = hubOn() && hubHome && Array.isArray(hubHome.tiles) ? hubHome.tiles : HOME5;
   if (typeof qpOn === 'function' && qpOn() && !(hubHome && hubHome.custom) && !base.includes('quotes')) { const k = base.indexOf('quote'); base = k >= 0 ? [...base.slice(0, k + 1), 'quotes', ...base.slice(k + 1)] : ['quotes', ...base]; }   // QUOTES_PAGE: on Home under Build a quote
   if (typeof prOn === 'function' && prOn() && !base.includes('preports')) { const k = Math.max(base.indexOf('quotes'), base.indexOf('quote')); base = k >= 0 ? [...base.slice(0, k + 1), 'preports', ...base.slice(k + 1)] : [...base, 'preports']; }   // REPORTS: a tile on Home (and in the menu)
+  if (typeof brOn === 'function' && brOn() && brCfg.waiting > 0 && !base.includes('bundlereview')) base = [...base, 'bundlereview'];   // BUNDLE_REVIEW: on Home while bundles wait for a decision (always in the menu)
   return base.filter(id => HOME_ACTIONS.some(a => a.id === id && homeAllowed(a)));
 }
 // ── the sheet (a full-screen panel used by the profile and the Home editor) ──
@@ -8000,7 +8005,7 @@ document.addEventListener('input', e => {
 // ── REPORT A PROBLEM ─────────────────────────────────────────────────────────
 // Logged-in staff only. Their words plus what the app knows (screen, version, phone, recent errors and — if
 // ticked — the job number and quote lines). Saved on our server and emailed to Matt. Never to ServiceM8.
-const APP_VERSION = '2026-12-13d pilot';   // bump on every release: logged-in phones see the change and refresh (nvCheck)
+const APP_VERSION = '2026-12-14a pilot';   // bump on every release: logged-in phones see the change and refresh (nvCheck)
 const RP_ERRORS = [];
 window.addEventListener('error', e => { RP_ERRORS.push(new Date().toISOString().slice(11, 19) + ' ' + String(e.message || 'error').slice(0, 200) + (e.filename ? ' @' + String(e.filename).split('/').pop() + ':' + e.lineno : '')); if (RP_ERRORS.length > 20) RP_ERRORS.shift(); });
 window.addEventListener('unhandledrejection', e => { RP_ERRORS.push(new Date().toISOString().slice(11, 19) + ' ' + String((e.reason && e.reason.message) || e.reason || 'rejected').slice(0, 200)); if (RP_ERRORS.length > 20) RP_ERRORS.shift(); });
@@ -14347,5 +14352,85 @@ function prQeLine(body) {
 }
 </script>
 <div id="side-menu" aria-hidden="true"><div class="sm-back" onclick="smClose()"></div><nav class="sm-panel" aria-label="Menu"><div class="sm-hd"><span>Menu</span><button class="sm-close" onclick="smClose()" aria-label="Close menu">✕</button></div><div class="sm-list" id="sm-list"></div><div class="sm-ver" id="sm-ver"></div></nav></div>
+<script>
+// ── BUNDLE REVIEW (Matt 14 Dec) ── one bundle at a time, big buttons. Owners on the BUNDLE_REVIEW switch only.
+// Each tap only RECORDS the decision (server /bundle-review/decide). Nothing changes in ServiceM8 or in our bundles here.
+let brCfg = null, brData = null, brPos = 0, brShowDone = false;
+function brOn() { return !!(CURRENT_USER && brCfg && brCfg.on && (typeof homeViewAs === 'undefined' || !homeViewAs)); }
+async function brLoadCfg() {
+  brCfg = null;
+  if (CURRENT_USER && (CURRENT_USER.role === 'owner' || CURRENT_USER.role === 'admin')) { try { brCfg = await authFetch('/bundle-review/status'); } catch (e) { brCfg = null; } }
+  if (typeof renderHome === 'function' && document.getElementById('home-want')) renderHome();
+}
+const BR_ORDER = { 'Switch off': 0, 'Split into separate bundles': 1, 'Fix labour + uplift': 2, 'Fix labour': 3, 'Keep (uplift suggested)': 4, 'Keep': 5 };
+const BR_BTN = [['keep', '✅', 'Keep', '#15803d'], ['off', '⛔', 'Switch off', '#b91c1c'], ['split', '✂️', 'Split it up', '#7c3aed'], ['labour', '🔧', 'Fix labour', '#c2410c']];
+function brList() {
+  const live = (brData ? brData.items : []).filter(i => i.active !== false);
+  const L = live.filter(i => brShowDone ? !!i.decision : !i.decision);
+  return L.sort((a, b) => (BR_ORDER[a.recommended] ?? 9) - (BR_ORDER[b.recommended] ?? 9) || String(a.code).localeCompare(String(b.code)));
+}
+function brStyle() {
+  if (document.getElementById('br-style')) return;
+  const st = document.createElement('style'); st.id = 'br-style';
+  st.textContent = '#br-root{font-size:17px;max-width:640px;margin:0 auto;padding:0 2px 24px}#br-root *{box-sizing:border-box}'
+    + '.br-top{display:flex;justify-content:space-between;align-items:center;gap:8px;margin:6px 0 10px;font-size:16px;color:#374151}.br-top b{font-size:18px;color:#111827}'
+    + '.br-card{background:#fff;border-radius:16px;padding:16px;box-shadow:0 1px 4px rgba(0,0,0,.1)}.br-name{font-size:20px;font-weight:800;line-height:1.3;color:#111827;margin:0 0 6px;overflow-wrap:anywhere}'
+    + '.br-code{font-size:15px;color:#4b5563;margin:0 0 10px;overflow-wrap:anywhere}.br-nums{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:10px 0}'
+    + '.br-num{background:#f9fafb;border-radius:12px;padding:10px 6px;text-align:center}.br-num small{display:block;font-size:13px;color:#4b5563}.br-num b{font-size:21px}.br-good{color:#15803d}.br-bad{color:#b91c1c}'
+    + '.br-sug{background:#fff7ed;border:2px solid #fdba74;border-radius:12px;padding:10px 12px;font-size:17px;margin:10px 0 0}.br-line{font-size:15px;color:#374151;margin:6px 0 0;overflow-wrap:anywhere}'
+    + '.br-btns{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:14px 0 10px}.br-btns button{min-height:76px;border-radius:16px;border:3px solid;background:#fff;font:800 20px/1.2 inherit;font-family:inherit;cursor:pointer;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px}'
+    + '.br-btns button span{font-size:26px}.br-btns button.on{color:#fff!important}.br-nav{display:flex;gap:10px}.br-nav button{flex:1;min-height:56px;border-radius:14px;border:2px solid #d1d5db;background:#fff;font:700 17px inherit;font-family:inherit;color:#111827;cursor:pointer}'
+    + '.br-done{background:#ecfdf5;border:2px solid #6ee7b7;border-radius:12px;padding:10px 12px;margin:10px 0 0;font-size:17px}.br-tabs{display:flex;gap:8px;margin:0 0 10px}.br-tabs button{flex:1;min-height:48px;border-radius:12px;border:2px solid #d1d5db;background:#fff;font:700 16px inherit;font-family:inherit;color:#111827}.br-tabs button.on{background:#111827;color:#fff;border-color:#111827}'
+    + '.br-empty{background:#fff;border-radius:16px;padding:24px 16px;text-align:center;font-size:18px}';
+  document.head.appendChild(st);
+}
+async function brOpen() {
+  if (!brOn()) return; brStyle(); brPos = 0; brShowDone = false;
+  hubSheet('<div class="hub-sh-head"><button class="k-btn ghost" data-close>✕ Close</button><b>Bundle review</b></div><div id="br-root"><div class="br-empty">Loading the bundles…</div></div>');
+  const sh = document.getElementById('hub-sheet');
+  sh.onclick = e => { if (e.target.closest('[data-close]')) { hubSheetClose(); brLoadCfg(); return; } brClick(e); };
+  try { brData = await authFetch('/bundle-review'); } catch (e) { document.getElementById('br-root').innerHTML = '<div class="br-empty">Could not load the bundles: ' + escHtml(e.message) + '</div>'; return; }
+  brRender();
+}
+function brPct(v) { return v == null ? '–' : Math.round(v * 1000) / 10 + '%'; }
+function brMoney(v) { return v == null ? '–' : '$' + Number(v).toLocaleString('en-AU', { minimumFractionDigits: 0, maximumFractionDigits: 0 }); }
+function brRender() {
+  const root = document.getElementById('br-root'); if (!root || !brData) return;
+  const c = brData.counts || {}, L = brList(); if (brPos >= L.length) brPos = Math.max(0, L.length - 1);
+  const tabs = '<div class="br-tabs"><button data-brtab="wait" class="' + (brShowDone ? '' : 'on') + '">To decide (' + (c.waiting || 0) + ')</button><button data-brtab="done" class="' + (brShowDone ? 'on' : '') + '">Decided (' + (c.decided || 0) + ')</button></div>';
+  if (!L.length) { root.innerHTML = tabs + '<div class="br-empty">' + (brShowDone ? 'No decisions yet.' : '🎉 All bundles have a decision. Tell Claude "apply my bundle decisions" when you are ready (nothing changes until then).') + '</div>'; return; }
+  const i = L[brPos], tgt = i.target, gn = i.gpNow, ga = i.gpAfter, cls = v => (v == null || tgt == null ? '' : v >= tgt ? 'br-good' : 'br-bad');
+  const rec = String(i.recommended || '').replace('Split into separate bundles', 'Split it up');
+  root.innerHTML = tabs + '<div class="br-top"><span><b>' + (brPos + 1) + ' of ' + L.length + '</b> ' + (brShowDone ? 'decided' : 'to decide') + '</span><span>' + (c.decided || 0) + ' done · ' + (c.waiting || 0) + ' left</span></div>'
+    + '<div class="br-card"><div class="br-name">' + escHtml(String(i.name || '').split(' | ')[0]) + '</div>'
+    + '<div class="br-code">' + escHtml(i.code) + (i.category ? ' · ' + escHtml(i.category) : '') + (i.type === 'one client' ? ' · <b>built for one client</b>' : '') + '</div>'
+    + '<div class="br-nums"><div class="br-num"><small>GP now</small><b class="' + cls(gn) + '">' + brPct(gn) + '</b></div><div class="br-num"><small>After labour change</small><b class="' + cls(ga) + '">' + brPct(ga) + '</b></div><div class="br-num"><small>Target</small><b>' + brPct(tgt) + '</b></div></div>'
+    + '<div class="br-line">Price now ' + brMoney(i.priceNow) + (i.priceAfter != null && i.priceAfter !== i.priceNow ? ' → ' + brMoney(i.priceAfter) + ' after the labour change' : '') + ' (inc GST) · used ' + (i.timesUsed || 0) + ' time' + (i.timesUsed === 1 ? '' : 's') + '</div>'
+    + (i.labourNow ? '<div class="br-line">Labour now: ' + escHtml(i.labourNow) + '</div>' : '')
+    + (i.lines ? '<div class="br-line">Several jobs in one: ' + i.lines + ' lines</div>' : '')
+    + (i.materials ? '<div class="br-line">⚠️ ' + escHtml(i.materials) + '</div>' : '')
+    + (i.uplift ? '<div class="br-line">Suggested uplift: ' + escHtml(i.uplift) + '</div>' : '')
+    + '<div class="br-sug">We suggest: <b>' + escHtml(rec || 'Keep') + '</b></div>'
+    + (i.decision ? '<div class="br-done">Your decision: <b>' + escHtml(i.decisionLabel) + '</b>' + (i.decidedBy ? ' <small>(' + escHtml(i.decidedBy) + ')</small>' : '') + '</div>' : '')
+    + '</div>'
+    + '<div class="br-btns">' + BR_BTN.map(([k, ic, t, col]) => '<button data-brdec="' + k + '" class="' + (i.decision === k ? 'on' : '') + '" style="border-color:' + col + ';color:' + col + (i.decision === k ? ';background:' + col : '') + '"><span>' + ic + '</span>' + t + '</button>').join('') + '</div>'
+    + '<div class="br-nav"><button data-brnav="-1"' + (brPos ? '' : ' disabled') + '>◀ Back</button>' + (i.decision ? '<button data-brdec="undecided">↩ Undo</button>' : '') + '<button data-brnav="1">' + (brShowDone ? 'Next ▶' : 'Skip ▶') + '</button></div>'
+    + '<p class="br-line" style="margin-top:12px">Nothing changes in ServiceM8 or the app until you say "apply my bundle decisions". Switch off never deletes.</p>';
+}
+async function brClick(e) {
+  const t = e.target.closest('[data-brdec],[data-brnav],[data-brtab]'); if (!t || t.disabled) return;
+  if (t.dataset.brtab) { brShowDone = t.dataset.brtab === 'done'; brPos = 0; brRender(); return; }
+  if (t.dataset.brnav) { const L = brList(); brPos = Math.min(Math.max(0, brPos + Number(t.dataset.brnav)), Math.max(0, L.length - 1)); brRender(); document.getElementById('hub-sheet').scrollTop = 0; return; }
+  const L = brList(), i = L[brPos]; if (!i) return;
+  t.disabled = true;
+  try {
+    const r = await authFetch('/bundle-review/decide', { method: 'POST', body: JSON.stringify({ id: i.id, decision: t.dataset.brdec }) });
+    const k = brData.items.findIndex(x => x.id === i.id); if (k >= 0 && r.item) brData.items[k] = r.item; brData.counts = r.counts;
+    if (typeof showToast === 'function') showToast(t.dataset.brdec === 'undecided' ? 'Decision taken back' : 'Saved: ' + (r.item && r.item.decisionLabel));
+    if (brShowDone && t.dataset.brdec === 'undecided') { /* it leaves this list: stay at the same position */ } else if (!brShowDone) { /* decided: it leaves "To decide", the next one slides in */ }
+    brRender(); document.getElementById('hub-sheet').scrollTop = 0;
+  } catch (err) { t.disabled = false; alert('Not saved: ' + err.message); }
+}
+</script>
 </body>
 </html>
