@@ -8005,7 +8005,7 @@ document.addEventListener('input', e => {
 // ── REPORT A PROBLEM ─────────────────────────────────────────────────────────
 // Logged-in staff only. Their words plus what the app knows (screen, version, phone, recent errors and — if
 // ticked — the job number and quote lines). Saved on our server and emailed to Matt. Never to ServiceM8.
-const APP_VERSION = '2026-12-14a pilot';   // bump on every release: logged-in phones see the change and refresh (nvCheck)
+const APP_VERSION = '2026-12-15a pilot';   // bump on every release: logged-in phones see the change and refresh (nvCheck)
 const RP_ERRORS = [];
 window.addEventListener('error', e => { RP_ERRORS.push(new Date().toISOString().slice(11, 19) + ' ' + String(e.message || 'error').slice(0, 200) + (e.filename ? ' @' + String(e.filename).split('/').pop() + ':' + e.lineno : '')); if (RP_ERRORS.length > 20) RP_ERRORS.shift(); });
 window.addEventListener('unhandledrejection', e => { RP_ERRORS.push(new Date().toISOString().slice(11, 19) + ' ' + String((e.reason && e.reason.message) || e.reason || 'rejected').slice(0, 200)); if (RP_ERRORS.length > 20) RP_ERRORS.shift(); });
@@ -14389,48 +14389,239 @@ async function brOpen() {
   hubSheet('<div class="hub-sh-head"><button class="k-btn ghost" data-close>✕ Close</button><b>Bundle review</b></div><div id="br-root"><div class="br-empty">Loading the bundles…</div></div>');
   const sh = document.getElementById('hub-sheet');
   sh.onclick = e => { if (e.target.closest('[data-close]')) { hubSheetClose(); brLoadCfg(); return; } brClick(e); };
+  sh.oninput = brInput; sh.onkeydown = brKey; sh.onchange = brChange; brQ = ''; brMsg = ''; brEd = null;
   try { brData = await authFetch('/bundle-review'); } catch (e) { document.getElementById('br-root').innerHTML = '<div class="br-empty">Could not load the bundles: ' + escHtml(e.message) + '</div>'; return; }
   brRender();
 }
 function brPct(v) { return v == null ? '–' : Math.round(v * 1000) / 10 + '%'; }
 function brMoney(v) { return v == null ? '–' : '$' + Number(v).toLocaleString('en-AU', { minimumFractionDigits: 0, maximumFractionDigits: 0 }); }
+// 15 Dec (Matt): search across both lists, "See what's inside" (open), hot water major equipment set aside, Edit + Save
+// (BUNDLE_REVIEW_EDIT: 'on' = Save updates ServiceM8 through the Bundle builder's own update, backup first, read back,
+// Undo; 'draft' = Save keeps a builder draft only), Reopen a decided bundle. Removing a line only takes it out of this
+// bundle's list (the product stays in ServiceM8, nothing is deleted); a sell price change sets the bundle's price in the
+// app; product prices in ServiceM8 are never changed here.
+let brQ = '', brInside = {}, brEd = null, brMsg = '', brAddRes = [], brAddT = null;
+const BR_EQUIP = 550, BR_HW_TARGET = 0.55;
+const BR_LAB = /labou?r|\btech\b|tech ?min|technician|apprentice|service fee|call.?out|form ?4|qbcc|after.?hours/i;
+const BR_ALLOW = /allowance|\bmaterials?\b|sundr|consumable|uplift/i;
+function brIsHW(i) { return !!i && (i.category === 'Hot water' || /^bhw/i.test(String(i.code || '').trim())); }
+function brKind(l, hw) {
+  const t = (l.code || '') + ' ' + (l.name || '');
+  if (l.source === 'rule' || BR_LAB.test(t)) return 'labour';
+  if (BR_ALLOW.test(t) && !/^REC/i.test(l.code || '')) return 'allow';
+  if (hw && Number(l.cost) >= BR_EQUIP - 1e-9) return 'equip';
+  return 'parts';
+}
+function brR2(v) { return Math.round((Number(v) || 0) * 100) / 100; }
+function brCash(v) { return v == null || !isFinite(v) ? '–' : '$' + Number(v).toLocaleString('en-AU', { minimumFractionDigits: 2, maximumFractionDigits: 2 }); }
+function brGp(sellInc, cost) { const ex = sellInc / 1.1; return ex > 0 ? (ex - cost) / ex : null; }
+function brLines(i) {   // the lines shown: the edit draft when editing this bundle, else the bundle's parts from ServiceM8
+  if (brEd && brEd.id === i.id) return brEd.lines;
+  const x = brInside[i.id]; return x && x.parts ? x.parts : null;
+}
+async function brLoadInside(i, force) {
+  if (!i || (!force && brInside[i.id] && (brInside[i.id].parts || brInside[i.id].loading || brInside[i.id].err))) return;
+  brInside[i.id] = { loading: true };
+  try {
+    const r = await fetch(PROXY + '/bundle-costs?bundle=' + encodeURIComponent(i.id) + (force ? '&t=' + Date.now() : '')), j = await r.json();
+    if (!r.ok) throw new Error(j.error || ('HTTP ' + r.status));
+    brInside[i.id] = { parts: (j.parts || []).map((p, k) => ({ key: 'p' + k, code: String(p.code || '').trim(), name: String(p.name || '').trim(), qty: Number(p.qty) || 0, cost: Number(p.unit) || 0, sell: Number(p.sell) || 0, uuid: p.uuid || '', source: p.source || '' })) };
+  } catch (e) { brInside[i.id] = { err: e.message }; }
+  const c = brCur(); if (c && c.id === i.id && !(brEd && brEd.id === i.id)) brRender();
+}
+function brSums(lines, hw) {
+  const s = { all: { cost: 0, sell: 0 }, rest: { cost: 0, sell: 0 }, by: {} };
+  for (const l of lines) {
+    if (l.removed) continue; const k = brKind(l, hw), c = l.cost * l.qty, v = l.sell * l.qty;
+    s.all.cost += c; s.all.sell += v; if (k !== 'equip') { s.rest.cost += c; s.rest.sell += v; }
+    (s.by[k] = s.by[k] || { cost: 0, sell: 0 }); s.by[k].cost += c; s.by[k].sell += v;
+  }
+  return s;
+}
+const BR_SECT = [['parts', 'Parts'], ['equip', 'Major equipment ($550+ cost ex GST, set aside)'], ['labour', 'Labour'], ['allow', 'Materials allowance']];
+function brInsideHtml(i) {
+  const x = brInside[i.id], lines = brLines(i), hw = brIsHW(i), ed = !!(brEd && brEd.id === i.id);
+  let h = '<details class="br-in" open><summary>📦 See what\'s inside</summary>';
+  if (!lines) return h + '<div class="br-line">' + (x && x.err ? 'Could not load the lines: ' + escHtml(x.err) : 'Loading the lines…') + '</div></details>';
+  for (const [k, t] of BR_SECT) {
+    const L = lines.filter(l => brKind(l, hw) === k); if (!L.length) continue;
+    h += '<div class="br-sec"><div class="br-sech">' + t + '</div>';
+    for (const l of L) {
+      const g = brGp(l.sell * l.qty, l.cost * l.qty);
+      h += '<div class="br-row' + (l.removed ? ' br-gone' : '') + '" data-brline="' + l.key + '"><div class="br-rn">' + escHtml(l.name || '(no name)') + '</div><div class="br-rc">' + escHtml(l.code || 'no code') + (l.added ? ' · <b>added</b>' : '') + (l.removed ? ' · <b>removed</b>' : '') + '</div>';
+      if (ed && !l.removed) h += '<div class="br-edit"><label>Qty<input type="number" inputmode="decimal" min="0" step="any" data-bred="qty" value="' + l.qty + '"></label><label>Sell each (inc GST)<input type="number" inputmode="decimal" min="0" step="0.01" data-bred="sell" value="' + brR2(l.sell) + '"></label></div>';
+      h += '<div class="br-rv">' + (ed && !l.removed ? '' : 'Qty ' + l.qty + ' · ') + 'cost ' + brCash(l.cost) + (ed && !l.removed ? '' : ' · sell ' + brCash(l.sell)) + ' each · line <span data-brlt>' + brCash(l.sell * l.qty) + '</span> · GP <b data-brlg>' + brPct(g) + '</b></div>';
+      if (ed) h += '<button type="button" class="br-small" data-brrm="' + l.key + '">' + (l.removed ? '↩ Put it back' : '🗑 Remove from this bundle') + '</button>';
+      h += '</div>';
+    }
+    h += '<div class="br-sect" data-brst="' + k + '"></div></div>';
+  }
+  h += '<div class="br-tot" id="br-tot"></div>';
+  if (ed) h += '<div class="br-add"><input id="br-addq" type="search" placeholder="＋ Add a line: type a product name or code" autocomplete="off"><div class="br-addres" id="br-addres"></div></div>'
+    + '<button type="button" class="br-save" data-brsave="1">💾 Save this bundle</button><button type="button" class="br-small" data-brcancel="1">✕ Cancel my changes</button>';
+  else if (brCfg && brCfg.edit && brCfg.edit !== 'off') h += '<button type="button" class="br-editbtn" data-bredit="1">✏️ Edit this bundle' + (brHasDraft(i) ? ' (unsaved changes)' : '') + '</button>';
+  return h + '</details>';
+}
+function brHasDraft(i) { try { return !!localStorage.getItem('brEd:' + i.id); } catch (e) { return false; } }
+function brTotals(i) {   // section totals and bundle totals; called on every edit so GP updates at once
+  const lines = brLines(i), root = document.getElementById('br-root'); if (!lines || !root) return; const hw = brIsHW(i), s = brSums(lines, hw);
+  const line = (lbl, v, tgt) => { const g = brGp(v.sell, v.cost); return '<div class="br-tl"><span>' + lbl + '</span><span>cost ' + brCash(v.cost) + ' ex GST · sell ' + brCash(v.sell) + ' inc GST · GP <b class="' + (tgt == null || g == null ? '' : g >= tgt - 1e-9 ? 'br-good' : 'br-bad') + '">' + brPct(g) + '</b>' + (tgt != null ? ' (target ' + brPct(tgt) + ')' : '') + '</span></div>'; };
+  for (const el of root.querySelectorAll('[data-brst]')) { const v = s.by[el.dataset.brst]; el.innerHTML = v ? 'Total: cost ' + brCash(v.cost) + ' · sell ' + brCash(v.sell) + ' · GP ' + brPct(brGp(v.sell, v.cost)) : ''; }
+  const tgt = hw ? BR_HW_TARGET : i.target, hasEq = !!s.by.equip, t = document.getElementById('br-tot');
+  if (t) t.innerHTML = line('Whole bundle', s.all, hw && hasEq ? null : tgt) + (hw && hasEq ? line('The rest, unit set aside', s.rest, tgt) : '')
+    + (brEd && brEd.id === i.id ? '<div class="br-tl"><span>Bundle price after your changes</span><b>' + brCash(s.all.sell) + ' inc GST</b></div>' : '');
+  for (const row of root.querySelectorAll('[data-brline]')) {
+    const l = lines.find(x => x.key === row.dataset.brline); if (!l) continue; const a = row.querySelector('[data-brlt]'), b = row.querySelector('[data-brlg]');
+    if (a) a.textContent = brCash(l.sell * l.qty); if (b) b.textContent = brPct(brGp(l.sell * l.qty, l.cost * l.qty));
+  }
+}
+function brStyle2() {
+  if (document.getElementById('br-style2')) return;
+  const st = document.createElement('style'); st.id = 'br-style2';
+  st.textContent = '.br-search{margin:4px 0 10px}.br-search input,.br-add input{width:100%;min-height:52px;border-radius:14px;border:2px solid #9ca3af;padding:10px 14px;font:17px inherit;font-family:inherit}'
+    + '.br-res button,.br-addres button{display:block;width:100%;text-align:left;min-height:52px;margin:6px 0 0;border-radius:12px;border:2px solid #d1d5db;background:#fff;padding:8px 12px;font:16px/1.3 inherit;font-family:inherit;color:#111827;cursor:pointer;overflow-wrap:anywhere}.br-res small,.br-addres small{color:#4b5563}'
+    + '.br-in{margin:12px 0 0;border-top:2px solid #e5e7eb;padding-top:8px}.br-in summary{font-size:18px;font-weight:800;min-height:44px;display:flex;align-items:center;cursor:pointer}'
+    + '.br-sec{margin:8px 0 0}.br-sech{font-weight:800;font-size:16px;background:#f3f4f6;border-radius:8px;padding:6px 10px}.br-row{border-bottom:1px solid #e5e7eb;padding:8px 2px}.br-rn{font-weight:700;font-size:16px;overflow-wrap:anywhere}.br-rc{font-size:14px;color:#4b5563;overflow-wrap:anywhere}.br-rv{font-size:15px;color:#111827;margin-top:2px}'
+    + '.br-gone .br-rn,.br-gone .br-rv{text-decoration:line-through;color:#9ca3af}.br-sect{font-size:15px;font-weight:700;text-align:right;padding:6px 2px;color:#374151}'
+    + '.br-tot{margin:10px 0 0;background:#f9fafb;border-radius:12px;padding:8px 10px}.br-tl{display:flex;flex-wrap:wrap;justify-content:space-between;gap:4px 10px;padding:6px 0;font-size:16px;border-bottom:1px solid #e5e7eb}.br-tl:last-child{border-bottom:0}.br-tl>span:first-child{font-weight:800}'
+    + '.br-edit{display:flex;gap:8px;margin:6px 0}.br-edit label{flex:1;font-size:14px;color:#374151}.br-edit input{display:block;width:100%;min-height:48px;border-radius:10px;border:2px solid #9ca3af;padding:6px 10px;font:18px inherit;font-family:inherit}'
+    + '.br-small{min-height:44px;border-radius:10px;border:2px solid #d1d5db;background:#fff;font:700 15px inherit;font-family:inherit;padding:6px 12px;margin:6px 6px 0 0;cursor:pointer;color:#111827}'
+    + '.br-editbtn,.br-save{display:block;width:100%;min-height:64px;border-radius:16px;font:800 20px inherit;font-family:inherit;margin:12px 0 0;cursor:pointer}.br-editbtn{border:3px solid #1d4ed8;background:#fff;color:#1d4ed8}.br-save{border:3px solid #15803d;background:#15803d;color:#fff}'
+    + '.br-add{margin:12px 0 0}.br-msg{background:#eff6ff;border:2px solid #93c5fd;border-radius:12px;padding:10px 12px;margin:10px 0 0;font-size:16px;overflow-wrap:anywhere}.br-msg ul{margin:6px 0 0;padding-left:20px}'
+    + '.br-pick{width:100%;min-height:48px;border-radius:12px;border:2px solid #d1d5db;font:16px inherit;font-family:inherit;margin:0 0 10px;background:#fff}';
+  document.head.appendChild(st);
+}
+function brSearchHtml() { return '<div class="br-search"><input id="br-q" type="search" placeholder="🔍 Find a bundle: code or name" value="' + escHtml(brQ) + '" autocomplete="off"><div class="br-res" id="br-res"></div></div>'; }
+function brSearchResults() {
+  const box = document.getElementById('br-res'); if (!box) return; const q = brQ.trim().toLowerCase();
+  if (!q) { box.innerHTML = ''; return; }
+  const all = (brData ? brData.items : []).filter(i => i.active !== false), code = i => String(i.code).trim().toLowerCase();
+  const hit = all.filter(i => code(i).includes(q) || String(i.name || '').toLowerCase().includes(q)).sort((a, b) => (code(b) === q) - (code(a) === q) || code(a).localeCompare(code(b)));
+  box.innerHTML = hit.length ? hit.slice(0, 12).map(i => '<button type="button" data-brjump="' + escHtml(i.id) + '"><b>' + escHtml(String(i.code).trim()) + '</b> · ' + escHtml(String(i.name || '').split(' | ')[0].slice(0, 70)) + '<br><small>' + (i.decision ? 'Decided: ' + escHtml(i.decisionLabel || i.decision) : 'To decide') + '</small></button>').join('')
+    + (hit.length > 12 ? '<div class="br-line">' + (hit.length - 12) + ' more: type a bit more</div>' : '') : '<div class="br-line">No bundle matches "' + escHtml(brQ) + '".</div>';
+}
+function brJump(id) {
+  const i = (brData ? brData.items : []).find(x => x.id === id); if (!i) return;
+  if (brEd && brEd.id !== id) { brKeep(); brEd = null; }
+  brShowDone = !!i.decision; const L = brList(); brPos = Math.max(0, L.findIndex(x => x.id === id)); brQ = ''; brMsg = ''; brRender();
+  const sh = document.getElementById('hub-sheet'); if (sh) sh.scrollTop = 0;
+}
+function brCur() { return brList()[brPos] || null; }
 function brRender() {
-  const root = document.getElementById('br-root'); if (!root || !brData) return;
+  const root = document.getElementById('br-root'); if (!root || !brData) return; brStyle2();
   const c = brData.counts || {}, L = brList(); if (brPos >= L.length) brPos = Math.max(0, L.length - 1);
-  const tabs = '<div class="br-tabs"><button data-brtab="wait" class="' + (brShowDone ? '' : 'on') + '">To decide (' + (c.waiting || 0) + ')</button><button data-brtab="done" class="' + (brShowDone ? 'on' : '') + '">Decided (' + (c.decided || 0) + ')</button></div>';
-  if (!L.length) { root.innerHTML = tabs + '<div class="br-empty">' + (brShowDone ? 'No decisions yet.' : '🎉 All bundles have a decision. Tell Claude "apply my bundle decisions" when you are ready (nothing changes until then).') + '</div>'; return; }
+  const tabs = brSearchHtml() + '<div class="br-tabs"><button data-brtab="wait" class="' + (brShowDone ? '' : 'on') + '">To decide (' + (c.waiting || 0) + ')</button><button data-brtab="done" class="' + (brShowDone ? 'on' : '') + '">Decided (' + (c.decided || 0) + ')</button></div>';
+  if (!L.length) { root.innerHTML = tabs + '<div class="br-empty">' + (brShowDone ? 'No decisions yet.' : '🎉 All bundles have a decision. Tell Claude "apply my bundle decisions" when you are ready (nothing changes until then).') + '</div>'; brSearchResults(); return; }
   const i = L[brPos], tgt = i.target, gn = i.gpNow, ga = i.gpAfter, cls = v => (v == null || tgt == null ? '' : v >= tgt ? 'br-good' : 'br-bad');
   const rec = String(i.recommended || '').replace('Split into separate bundles', 'Split it up');
-  root.innerHTML = tabs + '<div class="br-top"><span><b>' + (brPos + 1) + ' of ' + L.length + '</b> ' + (brShowDone ? 'decided' : 'to decide') + '</span><span>' + (c.decided || 0) + ' done · ' + (c.waiting || 0) + ' left</span></div>'
+  const pick = brShowDone ? '<select class="br-pick" data-brpick="1"><option value="">Open a decided bundle…</option>' + L.map(x => '<option value="' + escHtml(x.id) + '"' + (x.id === i.id ? ' selected' : '') + '>' + escHtml(String(x.code).trim() + ' · ' + (x.decisionLabel || x.decision)) + '</option>').join('') + '</select>' : '';
+  root.innerHTML = tabs + pick + '<div class="br-top"><span><b>' + (brPos + 1) + ' of ' + L.length + '</b> ' + (brShowDone ? 'decided' : 'to decide') + '</span><span>' + (c.decided || 0) + ' done · ' + (c.waiting || 0) + ' left</span></div>'
     + '<div class="br-card"><div class="br-name">' + escHtml(String(i.name || '').split(' | ')[0]) + '</div>'
     + '<div class="br-code">' + escHtml(i.code) + (i.category ? ' · ' + escHtml(i.category) : '') + (i.type === 'one client' ? ' · <b>built for one client</b>' : '') + '</div>'
-    + '<div class="br-nums"><div class="br-num"><small>GP now</small><b class="' + cls(gn) + '">' + brPct(gn) + '</b></div><div class="br-num"><small>After labour change</small><b class="' + cls(ga) + '">' + brPct(ga) + '</b></div><div class="br-num"><small>Target</small><b>' + brPct(tgt) + '</b></div></div>'
+    + '<div class="br-nums"><div class="br-num"><small>GP now' + (brIsHW(i) ? ' (unit set aside)' : '') + '</small><b class="' + cls(gn) + '">' + brPct(gn) + '</b></div><div class="br-num"><small>After labour change</small><b class="' + cls(ga) + '">' + brPct(ga) + '</b></div><div class="br-num"><small>Target</small><b>' + brPct(tgt) + '</b></div></div>'
     + '<div class="br-line">Price now ' + brMoney(i.priceNow) + (i.priceAfter != null && i.priceAfter !== i.priceNow ? ' → ' + brMoney(i.priceAfter) + ' after the labour change' : '') + ' (inc GST) · used ' + (i.timesUsed || 0) + ' time' + (i.timesUsed === 1 ? '' : 's') + '</div>'
     + (i.labourNow ? '<div class="br-line">Labour now: ' + escHtml(i.labourNow) + '</div>' : '')
     + (i.lines ? '<div class="br-line">Several jobs in one: ' + i.lines + ' lines</div>' : '')
     + (i.materials ? '<div class="br-line">⚠️ ' + escHtml(i.materials) + '</div>' : '')
-    + (i.uplift ? '<div class="br-line">Suggested uplift: ' + escHtml(i.uplift) + '</div>' : '')
+    + (i.uplift ? '<div class="br-line">Suggested rise: ' + escHtml(i.uplift) + '</div>' : '')
     + '<div class="br-sug">We suggest: <b>' + escHtml(rec || 'Keep') + '</b></div>'
     + (i.decision ? '<div class="br-done">Your decision: <b>' + escHtml(i.decisionLabel) + '</b>' + (i.decidedBy ? ' <small>(' + escHtml(i.decidedBy) + ')</small>' : '') + '</div>' : '')
+    + brInsideHtml(i) + (brMsg ? '<div class="br-msg" id="br-msg">' + brMsg + '</div>' : '')
     + '</div>'
     + '<div class="br-btns">' + BR_BTN.map(([k, ic, t, col]) => '<button data-brdec="' + k + '" class="' + (i.decision === k ? 'on' : '') + '" style="border-color:' + col + ';color:' + col + (i.decision === k ? ';background:' + col : '') + '"><span>' + ic + '</span>' + t + '</button>').join('') + '</div>'
-    + '<div class="br-nav"><button data-brnav="-1"' + (brPos ? '' : ' disabled') + '>◀ Back</button>' + (i.decision ? '<button data-brdec="undecided">↩ Undo</button>' : '') + '<button data-brnav="1">' + (brShowDone ? 'Next ▶' : 'Skip ▶') + '</button></div>'
-    + '<p class="br-line" style="margin-top:12px">Nothing changes in ServiceM8 or the app until you say "apply my bundle decisions". Switch off never deletes.</p>';
+    + '<div class="br-nav"><button data-brnav="-1"' + (brPos ? '' : ' disabled') + '>◀ Back</button>' + (i.decision ? '<button data-brdec="undecided">↩ Reopen</button>' : '') + '<button data-brnav="1">' + (brShowDone ? 'Next ▶' : 'Skip ▶') + '</button></div>'
+    + '<p class="br-line" style="margin-top:12px">The four big buttons only record your decision. Only "💾 Save this bundle" changes a bundle, and only that one. Switch off never deletes.</p>';
+  brSearchResults(); brTotals(i); brLoadInside(i);
+}
+function brStartEdit(i) {
+  let saved = null; try { saved = JSON.parse(localStorage.getItem('brEd:' + i.id) || 'null'); } catch (e) { saved = null; }
+  const x = brInside[i.id]; if (!(saved && saved.id === i.id) && !(x && x.parts)) return;
+  brEd = saved && saved.id === i.id ? saved : { id: i.id, lines: x.parts.map(l => ({ ...l, orig: { qty: l.qty, sell: l.sell } })) }; brMsg = ''; brRender();
+}
+function brKeep() { if (brEd) try { localStorage.setItem('brEd:' + brEd.id, JSON.stringify(brEd)); } catch (e) {} }
+function brChanges() {   // what the edit changes, in words
+  const out = [];
+  for (const l of brEd.lines) {
+    if (l.added) { if (!l.removed && l.qty > 0) out.push('Add ' + l.qty + ' × ' + l.name + ' (' + l.code + ') at ' + brCash(l.sell) + ' each'); continue; }
+    if (l.removed || !(l.qty > 0)) { out.push('Take out ' + l.name + ' (' + l.code + ')'); continue; }
+    if (l.qty !== l.orig.qty) out.push(l.name + ': quantity ' + l.orig.qty + ' → ' + l.qty);
+    if (brR2(l.sell) !== brR2(l.orig.sell)) out.push(l.name + ': sell ' + brCash(l.orig.sell) + ' → ' + brCash(l.sell) + ' each (sets the bundle price in the app; the product\'s own ServiceM8 price is not changed)');
+  }
+  return out;
+}
+async function brSave(i, confirmed) {
+  const mode = brCfg && brCfg.edit, keep = brEd.lines.filter(l => !l.removed && l.qty > 0), ch = brChanges();
+  const show = (h, err) => { brMsg = (err ? '⚠️ ' : '') + h; brRender(); const m = document.getElementById('br-msg'); if (m && m.scrollIntoView) m.scrollIntoView({ block: 'center' }); };
+  if (!keep.length) return show('A bundle needs at least one line. To stop offering it, tap ⛔ Switch off instead (never deleted).', true);
+  if (!ch.length) return show('No changes to save.', true);
+  const priceInc = brR2(keep.reduce((t, l) => t + l.sell * l.qty, 0));
+  try {
+    if (!confirmed) {
+      const list = await authFetch('/bundle-builder/list'), b = (list.bundles || []).find(x => x.key === i.id || x.uuid === i.id);
+      if (!b) return show('This bundle is not in the Bundle builder list, so it cannot be saved here.', true);
+      const d = await authFetch('/bundle-builder/drafts', { method: 'POST', body: JSON.stringify({ id: brEd.draftId, editOf: b.key, name: b.name, code: String(b.code).trim(), description: b.description || '', category: b.category, parts: keep.map(l => ({ code: l.code, name: l.name, qty: l.qty, costEx: l.cost, sellInc: brR2(l.sell) })), labour: [], priceInc }) });
+      brEd.draftId = d.draft.draftId; brKeep();
+      if (mode !== 'on') return show('✓ Saved as a draft in the app (every version kept). ServiceM8 is not changed: saving to ServiceM8 is waiting for Matt\'s OK.');
+      const p = await authFetch('/bundle-builder/drafts/' + brEd.draftId + '/publish', { method: 'POST', body: '{}' }), w = p.would || {}, miss = (w.servicem8 && w.servicem8.missing) || [];
+      if (miss.length) return show('These lines are not ServiceM8 products yet, so it cannot be saved: <ul>' + miss.map(m => '<li>' + escHtml((m.code || '') + ' ' + (m.name || '')) + '</li>').join('') + '</ul>Remove them or add a product that ServiceM8 has.', true);
+      return show('<b>Check before saving to ServiceM8 (' + escHtml(String(i.code).trim()) + ' only):</b><ul>' + ch.map(x => '<li>' + escHtml(x) + '</li>').join('') + '</ul>Bundle price in the app: ' + brCash(i.priceNow) + ' → <b>' + brCash(priceInc) + '</b> inc GST.<br>A backup of the old bundle is kept first, and you can undo.<button type="button" class="br-save" data-brconfirm="1">✅ Yes, save to ServiceM8</button><button type="button" class="br-small" data-brmsgclose="1">Not now</button>');
+    }
+    const j = await authFetch('/bundle-builder/drafts/' + brEd.draftId + '/publish', { method: 'POST', body: JSON.stringify({ confirm: true }) });
+    try { localStorage.removeItem('brEd:' + i.id); } catch (e) {}
+    brEd = null; delete brInside[i.id]; i.priceNow = priceInc;
+    show(j.live ? '✓ Saved in ServiceM8 and checked. Backup kept. Only new quotes use it.<br><button type="button" class="br-small" data-brundo="' + escHtml(j.eventId) + '">↩ Undo this save</button>' : '✓ Saved to the test copy only (live bundle updates are off). ' + escHtml(j.note || ''));
+  } catch (e) { show('Not saved: ' + escHtml(e.message), true); }
 }
 async function brClick(e) {
-  const t = e.target.closest('[data-brdec],[data-brnav],[data-brtab]'); if (!t || t.disabled) return;
-  if (t.dataset.brtab) { brShowDone = t.dataset.brtab === 'done'; brPos = 0; brRender(); return; }
-  if (t.dataset.brnav) { const L = brList(); brPos = Math.min(Math.max(0, brPos + Number(t.dataset.brnav)), Math.max(0, L.length - 1)); brRender(); document.getElementById('hub-sheet').scrollTop = 0; return; }
-  const L = brList(), i = L[brPos]; if (!i) return;
+  const t = e.target.closest('[data-brdec],[data-brnav],[data-brtab],[data-brjump],[data-bredit],[data-brrm],[data-brsave],[data-brcancel],[data-brconfirm],[data-brmsgclose],[data-brundo],[data-bradd]'); if (!t || t.disabled) return;
+  if (t.dataset.brjump) return brJump(t.dataset.brjump);
+  if (t.dataset.brtab) { if (brEd) { brKeep(); brEd = null; } brShowDone = t.dataset.brtab === 'done'; brPos = 0; brMsg = ''; brRender(); return; }
+  if (t.dataset.brnav) { const L = brList(); brPos = Math.min(Math.max(0, brPos + Number(t.dataset.brnav)), Math.max(0, L.length - 1)); brMsg = ''; if (brEd) { brKeep(); brEd = null; } brRender(); document.getElementById('hub-sheet').scrollTop = 0; return; }
+  const i = brCur(); if (!i) return;
+  if (t.dataset.bredit) return brStartEdit(i);
+  if (t.dataset.brcancel) { try { localStorage.removeItem('brEd:' + i.id); } catch (x) {} brEd = null; brMsg = ''; return brRender(); }
+  if (t.dataset.brmsgclose) { brMsg = ''; return brRender(); }
+  if (t.dataset.brrm && brEd) { const l = brEd.lines.find(x => x.key === t.dataset.brrm); if (l) { if (l.added && !l.removed) brEd.lines = brEd.lines.filter(x => x !== l); else l.removed = !l.removed; } brKeep(); return brRender(); }
+  if (t.dataset.bradd && brEd) {
+    const r = brAddRes[+t.dataset.bradd]; if (!r) return; const ex = brEd.lines.find(l => !l.removed && l.code === String(r.code));
+    if (ex) ex.qty = brR2(ex.qty + 1); else brEd.lines.push({ key: 'a' + Date.now(), code: String(r.code), name: String(r.name), qty: 1, cost: parseFloat(r.cost) || 0, sell: parseFloat(r.retail) || 0, source: 'added', added: true, orig: { qty: 0, sell: parseFloat(r.retail) || 0 } });
+    brKeep(); return brRender();
+  }
+  if (t.dataset.brsave && brEd) { t.disabled = true; return brSave(i, false); }
+  if (t.dataset.brconfirm && brEd) { t.disabled = true; return brSave(i, true); }
+  if (t.dataset.brundo) { t.disabled = true; try { await authFetch('/bundle-builder/undo', { method: 'POST', body: JSON.stringify({ eventId: t.dataset.brundo }) }); brMsg = '✓ Undone: the bundle is back as it was in ServiceM8.'; delete brInside[i.id]; } catch (err) { brMsg = '⚠️ Undo failed: ' + escHtml(err.message); } return brRender(); }
+  if (!t.dataset.brdec) return;
   t.disabled = true;
   try {
     const r = await authFetch('/bundle-review/decide', { method: 'POST', body: JSON.stringify({ id: i.id, decision: t.dataset.brdec }) });
     const k = brData.items.findIndex(x => x.id === i.id); if (k >= 0 && r.item) brData.items[k] = r.item; brData.counts = r.counts;
-    if (typeof showToast === 'function') showToast(t.dataset.brdec === 'undecided' ? 'Decision taken back' : 'Saved: ' + (r.item && r.item.decisionLabel));
-    if (brShowDone && t.dataset.brdec === 'undecided') { /* it leaves this list: stay at the same position */ } else if (!brShowDone) { /* decided: it leaves "To decide", the next one slides in */ }
+    if (typeof showToast === 'function') showToast(t.dataset.brdec === 'undecided' ? 'Reopened: decide it again' : 'Saved: ' + (r.item && r.item.decisionLabel));
+    brMsg = ''; if (brEd) { brKeep(); brEd = null; }
+    if (t.dataset.brdec === 'undecided') return brJump(i.id);   // reopened: it shows again under "To decide"
     brRender(); document.getElementById('hub-sheet').scrollTop = 0;
   } catch (err) { t.disabled = false; alert('Not saved: ' + err.message); }
 }
+function brInput(e) {
+  const t = e.target;
+  if (t.id === 'br-q') { brQ = t.value; brSearchResults(); return; }
+  if (t.id === 'br-addq') {
+    clearTimeout(brAddT); const q = t.value.trim(), box = document.getElementById('br-addres'); if (q.length < 2) { if (box) box.innerHTML = ''; return; }
+    brAddT = setTimeout(async () => {
+      const b = () => document.getElementById('br-addres');
+      try {
+        const d = await (await fetch(PROXY + '/reece-search?q=' + encodeURIComponent(typeof normaliseTerm === 'function' ? normaliseTerm(q) : q))).json(); brAddRes = (d.products || []).slice(0, 10);
+        if (b()) b().innerHTML = brAddRes.length ? brAddRes.map((r, k) => '<button type="button" data-bradd="' + k + '"><b>＋ ' + escHtml(r.name) + '</b><br><small>' + escHtml(r.code) + ' · cost ' + brCash(parseFloat(r.cost)) + ' ex GST · sell ' + brCash(parseFloat(r.retail)) + ' inc GST</small></button>').join('') : '<div class="br-line">Nothing found.</div>';
+      } catch (err) { if (b()) b().textContent = 'Search failed: ' + err.message; }
+    }, 300);
+    return;
+  }
+  if (t.dataset.bred && brEd) {
+    const row = t.closest('[data-brline]'), l = row && brEd.lines.find(x => x.key === row.dataset.brline); if (!l) return;
+    const v = parseFloat(t.value); l[t.dataset.bred] = isFinite(v) && v >= 0 ? v : 0; brKeep(); const i = brCur(); if (i) brTotals(i);
+  }
+}
+function brKey(e) { if (e.key === 'Enter' && e.target.id === 'br-q') { const b = document.querySelector('#br-res [data-brjump]'); if (b) { e.preventDefault(); brJump(b.dataset.brjump); } } }
+function brChange(e) { if (e.target.dataset && e.target.dataset.brpick && e.target.value) brJump(e.target.value); }
 </script>
 </body>
 </html>
