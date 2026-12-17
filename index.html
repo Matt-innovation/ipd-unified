@@ -1377,6 +1377,22 @@ body.sm-on .top-logo-mark{width:26px;height:26px;font-size:14px}
 .cq-result.oq-wait{background:#fffbeb;border-color:#f59e0b;color:#78350f;font-weight:700}
 body.sm-simple #gq-more-price,body.sm-simple #gq-more-send,body.sm-simple label:has(#gq-editlines),body.sm-simple label:has(#gq-showbd),body.sm-simple label.st-sel,body.sm-simple #slb-gpt,body.sm-simple #slb-gpx,body.sm-simple #st-each,body.sm-simple .scp-ed label:has([data-scpr]),body.sm-simple [data-scpmat],body.sm-simple [data-scpbm],body.sm-simple label.ds-l:has(#ds-tgt),body.sm-simple .sm-x{display:none!important}
 .sm-me{min-height:44px;display:flex;align-items:center;gap:8px}
+
+/* KIOSK_LEAVE: Add time off, Time off card, away warnings */
+.k-btn.kl-add{width:100%;margin:0 0 10px;font-size:18px;min-height:56px}
+.kl-form{display:flex;flex-direction:column;gap:10px;padding:4px 2px 20px}
+.kl-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.kl-opt{font-family:var(--font);min-height:56px;font-size:17px;font-weight:700;border-radius:14px;border:2px solid #cbd5e1;background:#fff;color:#111827;padding:8px;cursor:pointer}
+.kl-opt.on{border-color:#f26b1d;background:#fff3eb;box-shadow:inset 0 0 0 1px #f26b1d}
+.kl-all{font-size:17px;font-weight:700;padding:12px;border-radius:14px;background:#fff3eb;border:2px solid #f26b1d;color:#111827}
+.kl-hint{font-size:14px;color:#475569}
+.kl-save{min-height:60px;font-size:19px}
+.kl-ev{display:flex;gap:8px;align-items:flex-start;font-size:15px;padding:5px 0;color:#111827}.kl-ev .k-dot{margin-top:5px;flex:none}
+.kl-warn{background:#fff4e5;border-radius:10px;padding:8px;color:#7c2d12;margin:0 0 6px}
+.kl-sub{font-size:13px;font-weight:700;color:#64748b;text-transform:uppercase;letter-spacing:.03em;margin:8px 0 2px}
+.kl-btns{display:flex;gap:8px;flex-wrap:wrap;margin-top:8px}.kl-btns .k-btn{flex:1 1 140px}
+.tj-main .kl-tjwarn{display:block;color:#b45309;font-weight:700;font-size:13px;white-space:normal}
+.kl-done{font-size:17px;line-height:1.5}
 </style>
 </head>
 <body>
@@ -7143,7 +7159,7 @@ async function kLoadCalendar() {
       cells += '<div class="k-day' + (ds === new Date(Date.now() + 10 * 3600e3).toISOString().slice(0, 10) ? ' today' : '') + '"><span>' + d + '</span><span class="k-dots">' + [...new Set(ev.map(e => e.kind))].map(k => '<i class="k-dot ' + k + '"></i>').join('') + '</span></div>';
     }
     document.getElementById('k-cal-grid').innerHTML = ['M', 'T', 'W', 'T', 'F', 'S', 'S'].map(x => '<div class="k-dow">' + x + '</div>').join('') + cells;
-    document.getElementById('k-cal-list').innerHTML = events.length ? events.map(e => '<div class="k-ev"><i class="k-dot ' + e.kind + '"></i><div><b>' + kRange(e.start, e.end) + '</b> · ' + escHtml(e.title) + (e.reason ? '<div class="k-line">Reason: ' + escHtml(e.reason) + '</div>' : '') + '</div></div>').join('') : '<div class="k-empty">Nothing on this month.</div>';
+    document.getElementById('k-cal-list').innerHTML = events.length ? events.map(e => '<div class="k-ev"><i class="k-dot ' + e.kind + '"></i><div><b>' + kRange(e.start, e.end) + '</b> · ' + escHtml(e.title) + (e.reason ? '<div class="k-line">Reason: ' + escHtml(e.reason) + '</div>' : '') + (typeof klEvExtra === 'function' ? klEvExtra(e) : '') + '</div></div>').join('') : '<div class="k-empty">Nothing on this month.</div>';
   } catch (e) { document.getElementById('k-cal-list').innerHTML = '<div class="k-empty">' + escHtml(e.message) + '</div>'; }
 }
 
@@ -8005,7 +8021,7 @@ document.addEventListener('input', e => {
 // ── REPORT A PROBLEM ─────────────────────────────────────────────────────────
 // Logged-in staff only. Their words plus what the app knows (screen, version, phone, recent errors and — if
 // ticked — the job number and quote lines). Saved on our server and emailed to Matt. Never to ServiceM8.
-const APP_VERSION = '2026-12-15a pilot';   // bump on every release: logged-in phones see the change and refresh (nvCheck)
+const APP_VERSION = '2026-12-18a pilot';   // bump on every release: logged-in phones see the change and refresh (nvCheck)
 const RP_ERRORS = [];
 window.addEventListener('error', e => { RP_ERRORS.push(new Date().toISOString().slice(11, 19) + ' ' + String(e.message || 'error').slice(0, 200) + (e.filename ? ' @' + String(e.filename).split('/').pop() + ':' + e.lineno : '')); if (RP_ERRORS.length > 20) RP_ERRORS.shift(); });
 window.addEventListener('unhandledrejection', e => { RP_ERRORS.push(new Date().toISOString().slice(11, 19) + ' ' + String((e.reason && e.reason.message) || e.reason || 'rejected').slice(0, 200)); if (RP_ERRORS.length > 20) RP_ERRORS.shift(); });
@@ -13227,7 +13243,7 @@ let tjData = null, tjErr = '', tjAt = 0, tjBusy = false;
 const tjTime = s => { const m = /(\d{4})-(\d{2})-(\d{2}) (\d{2}):(\d{2})/.exec(s || ''); if (!m) return ''; const h = +m[4], ap = h >= 12 ? 'pm' : 'am'; return ((h + 11) % 12 + 1) + ':' + m[5] + ap; };
 const tjDay = s => { const d = new Date((s || '').slice(0, 10) + 'T00:00:00'); return isNaN(d) ? '' : d.toLocaleDateString('en-AU', { weekday: 'short', day: 'numeric', month: 'short' }); };
 function tjRow(r) {
-  return '<button type="button" class="tj-row" data-tjjob="' + escHtml(r.jobNumber) + '"><span class="tj-time">' + escHtml(tjTime(r.start)) + '</span><span class="tj-main"><b>' + escHtml(r.client || 'Job ' + r.jobNumber) + '</b><span>' + escHtml(r.address || '') + '</span></span><span class="tj-no">#' + escHtml(r.jobNumber) + ' ›</span></button>';
+  return '<button type="button" class="tj-row" data-tjjob="' + escHtml(r.jobNumber) + '"><span class="tj-time">' + escHtml(tjTime(r.start)) + '</span><span class="tj-main"><b>' + escHtml(r.client || 'Job ' + r.jobNumber) + '</b><span>' + escHtml(r.address || '') + '</span>' + (typeof klAwayNote === 'function' ? klAwayNote((r.start || '').slice(0, 10)) : '') + '</span><span class="tj-no">#' + escHtml(r.jobNumber) + ' ›</span></button>';
 }
 function tjRender() {
   const home = document.getElementById('screen-home'), grid = home && (home.querySelector('.home-want') || home.querySelector('.home-grid')); if (!grid) return;
@@ -13311,6 +13327,7 @@ function dttRender() {
     if (D && D.problems && D.problems.length) a.push('<div class="dtt-row dtt-static"><span class="dtt-main"><b>📝 ' + D.problems.length + ' problem' + (D.problems.length === 1 ? '' : 's') + ' reported this week</b><span>Sent to you by email</span></span></div>');
     h += dttCard('al', '🔔 Alerts', a.length, !D ? load : a.length ? a.join('') : '<div class="dtt-note">Nothing needs you.</div>');
   }
+  if (typeof klOn === 'function' && klOn() && (klData === null || klShow())) h += dttCard('kl', '🏖️ Time off', klData && klData.clashes ? klData.clashes.length : 0, klCardHtml(), 'kl');
   box.innerHTML = '<div class="dtt-top"><b>Today</b><span>' + escHtml(new Date().toLocaleDateString('en-AU', { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'Australia/Brisbane' })) + '</span><button type="button" class="dtt-ref" data-dtt="ref" aria-label="Refresh" title="Refresh">↻</button></div><div class="dtt-grid"><div class="dtt-slot-tj"></div>' + h + '</div>';
   if (tj) box.querySelector('.dtt-slot-tj').appendChild(tj);
   if (tk) tk.classList.add('dtt-hide');
@@ -13323,7 +13340,7 @@ document.addEventListener('click', e => {
   const b = e.target.closest('[data-dtt]'); if (!b) return; const w = b.dataset.dtt;
   if (w === 'ref') { if (typeof tjLoad === 'function') tjLoad(true); if (typeof tkLoad === 'function') tkLoad(); if (typeof kioskRefreshSummary === 'function') kioskRefreshSummary(); return dttLoad(true); }
   if (w === 'fu') return dttQuotes('Needs a follow-up call'); if (w === 'acc') return dttQuotes('Accepted');
-  if (w === 'tk') return tkOpen('today'); if (w === 'leave') return openKiosk('owner');
+  if (w === 'tk') return tkOpen('today'); if (w === 'leave') return openKiosk('owner'); if (w === 'kl') return openKiosk('calendar');
 });
 if (typeof renderHome === 'function') { const dttRh = renderHome; renderHome = function () { const r = dttRh.apply(this, arguments); try { dttLoad(false); } catch (e) {} return r; }; }
 if (typeof tkHome === 'function') { const dttTk = tkHome; tkHome = function () { const r = dttTk.apply(this, arguments); try { if (dttOn()) dttRender(); } catch (e) {} return r; }; }
@@ -14622,6 +14639,137 @@ function brInput(e) {
 }
 function brKey(e) { if (e.key === 'Enter' && e.target.id === 'br-q') { const b = document.querySelector('#br-res [data-brjump]'); if (b) { e.preventDefault(); brJump(b.dataset.brjump); } } }
 function brChange(e) { if (e.target.dataset && e.target.dataset.brpick && e.target.value) brJump(e.target.value); }
+
+// ── KIOSK_LEAVE (Matt 18 Dec 2026): owners add time off for one person, a few or Everyone, public holidays and company
+// shut-downs; staff can ask for Sick leave too; a Time off card on Home and the Today board; a warning when someone is
+// booked on a job on a day they're away. People are told by an app alert + push (server). Server switch KIOSK_LEAVE
+// (kSummary.leave); off = everything as before.
+function klOn() { return !!(CURRENT_USER && kSummary && kSummary.leave); }
+const klToday = () => new Date(Date.now() + 10 * 3600e3).toISOString().slice(0, 10);
+const klAddDays = (d, n) => new Date(Date.parse(d + 'T00:00:00Z') + n * 864e5).toISOString().slice(0, 10);
+let klData = null, klAt = 0, klBusy = false, klForm = null, klPeople = null;
+K_STATUS.cancelled = 'Cancelled';
+function klOwner() { return klOn() && kSummary.isOwner; }
+// staff form: Annual leave, Sick leave, Personal leave, Other (as before when off)
+function klTypeSelect() {
+  const sel = document.getElementById('k-type'); if (!sel) return;
+  if (klOn() && sel.dataset.kl !== '1') { sel.dataset.old = sel.innerHTML; sel.dataset.kl = '1'; sel.innerHTML = Object.entries(kSummary.types || {}).map(([k, v]) => '<option value="' + escHtml(k) + '">' + escHtml(v) + '</option>').join(''); }
+  else if (!klOn() && sel.dataset.kl === '1') { sel.innerHTML = sel.dataset.old; sel.dataset.kl = ''; }
+}
+function klKiosk() {
+  klTypeSelect();
+  for (const id of ['k-calendar', 'k-owner']) {
+    const pn = document.getElementById(id); if (!pn) continue;
+    let b = pn.querySelector('.kl-add');
+    if (klOwner() && !b) { b = document.createElement('button'); b.type = 'button'; b.className = 'k-btn big kl-add'; b.dataset.kladd = '1'; b.textContent = '➕ Add time off'; pn.insertBefore(b, pn.firstChild); }
+    if (b) b.hidden = !klOwner();
+  }
+  const lg = document.querySelector('#k-calendar .k-legend'); if (lg) { const c = [...lg.querySelectorAll('span')].find(x => x.querySelector('.k-dot.closure')); if (c) c.lastChild.textContent = klOn() ? 'Shut-down' : 'Closed'; }
+}
+const klSetK = setKTab; setKTab = function (t) { const r = klSetK.apply(this, arguments); try { klKiosk(); } catch (e) {} return r; };
+function klEvExtra(e) {
+  if (!klOn()) return '';
+  let h = e.note ? '<div class="k-line">Note: ' + escHtml(e.note) + '</div>' : '';
+  if (klOwner() && e.id && e.kind === 'leave') h += '<button class="k-btn ghost" data-klcancel="' + escHtml(e.id) + '">Cancel this time off (kept in records)</button>';
+  if (klOwner() && e.id && (e.kind === 'closure' || e.kind === 'noleave' || (e.kind === 'holiday' && e.added))) h += '<button class="k-btn ghost" data-klcal="' + escHtml(e.id) + '">Cancel this (kept in records)</button>';
+  return h;
+}
+// ── Add time off (owners) ──
+async function klOpenAdd() {
+  if (!klPeople) { try { klPeople = (await authFetch('/kiosk/owner/notices')).people || []; } catch (e) { klPeople = []; } }
+  klForm = { type: 'holiday', who: [], start: '', end: '', note: '' }; klSheet();
+}
+function klKeep() { const v = id => (document.getElementById(id) || {}).value; if (!klForm || !document.getElementById('kl-start')) return; klForm.start = v('kl-start') || ''; klForm.end = v('kl-end') || ''; klForm.note = v('kl-note') || ''; }
+const klCompany = t => t === 'shutdown' || t === 'publicholiday';
+function klSheet() {
+  const f = klForm, co = klCompany(f.type);
+  const T = [['holiday', '🏖️ Annual leave'], ['sick', '🤒 Sick'], ['publicholiday', '🎉 Public holiday'], ['shutdown', '🔒 Company shut-down']];
+  const sh = hubSheet('<div class="hub-sh-head"><button class="k-btn ghost" data-close>✕ Close</button><b>Add time off</b></div><div class="kl-form">'
+    + '<div class="k-label">1. What kind?</div><div class="kl-grid">' + T.map(([k, l]) => '<button type="button" class="kl-opt' + (f.type === k ? ' on' : '') + '" data-kltype="' + k + '">' + l + '</button>').join('') + '</div>'
+    + '<div class="k-label">2. Who?</div>' + (co ? '<div class="kl-all">👥 Everyone (the whole business)</div>'
+      : '<div class="kl-grid"><button type="button" class="kl-opt' + (f.who === 'all' ? ' on' : '') + '" data-klwho="all">👥 Everyone</button>' + klPeople.map(p => '<button type="button" class="kl-opt' + (Array.isArray(f.who) && f.who.includes(p.id) ? ' on' : '') + '" data-klwho="' + escHtml(p.id) + '">' + escHtml(p.name) + '</button>').join('') + '</div><div class="kl-hint">Tap one person, or a few.</div>')
+    + '<div class="k-two"><label class="k-label">3. First day<input class="k-input" type="date" id="kl-start" value="' + escHtml(f.start) + '"></label><label class="k-label">Last day<input class="k-input" type="date" id="kl-end" value="' + escHtml(f.end) + '"></label></div>'
+    + '<label class="k-label">4. Note (optional)<input class="k-input" id="kl-note" maxlength="200" value="' + escHtml(f.note) + '" placeholder="' + (f.type === 'shutdown' ? 'e.g. Christmas shut-down' : f.type === 'publicholiday' ? 'e.g. Extra show holiday' : 'e.g. Family trip') + '"></label>'
+    + '<button type="button" class="k-btn big kl-save" data-klsave>💾 Save time off</button><div class="k-msg" id="kl-msg"></div>'
+    + '<div class="kl-hint">' + (co ? 'Everyone gets an app alert, and a phone notification if they turned them on. No emails.' : 'The person (and Matt) get an app alert, and a phone notification if they turned them on. No emails.') + ' Last day blank = one day.</div></div>');
+  sh.onclick = klSheetClick;
+}
+async function klSheetClick(e) {
+  const t = e.target;
+  if (t.closest('[data-close]')) return hubSheetClose();
+  const ty = t.closest('[data-kltype]'); if (ty) { klKeep(); klForm.type = ty.dataset.kltype; return klSheet(); }
+  const w = t.closest('[data-klwho]'); if (w) { klKeep(); const id = w.dataset.klwho; if (id === 'all') klForm.who = klForm.who === 'all' ? [] : 'all'; else { const a = Array.isArray(klForm.who) ? klForm.who : []; klForm.who = a.includes(id) ? a.filter(x => x !== id) : a.concat(id); } return klSheet(); }
+  if (t.closest('[data-klagain]')) return klOpenAdd();
+  if (t.closest('[data-klsave]')) return klSave();
+}
+async function klSave() {
+  klKeep(); const f = klForm, msg = document.getElementById('kl-msg'), co = klCompany(f.type);
+  if (!f.start) { msg.textContent = 'Choose the first day.'; return; }
+  if (f.end && f.end < f.start) { msg.textContent = 'The last day can\'t be before the first day.'; return; }
+  if (!co && f.who !== 'all' && !(f.who || []).length) { msg.textContent = 'Tap who is away.'; return; }
+  const btn = document.querySelector('[data-klsave]'); if (btn) btn.disabled = true; msg.textContent = 'Saving…';
+  try {
+    const j = await authFetch('/kiosk/timeoff', { method: 'POST', body: JSON.stringify({ type: f.type, who: co ? 'all' : f.who, start: f.start, end: f.end || f.start, note: f.note }) });
+    const t = j.told || {}, nm = (t.names || []).join(', ');
+    const sh = hubSheet('<div class="hub-sh-head"><button class="k-btn ghost" data-close>✕ Close</button><b>Add time off</b></div><div class="kl-form"><div class="kl-done">✅ <b>Saved.</b> ' + escHtml(kRange(f.start, f.end || f.start)) + ' is on the calendar.<br>'
+      + (t.app ? 'Told: ' + escHtml(nm) + ' (app alert' + (t.push ? '; ' + t.push + ' also by phone notification' : '') + ').' : 'Nobody else needed telling.') + '<br>No emails were sent.</div>'
+      + '<div class="kl-btns"><button type="button" class="k-btn big" data-klagain>➕ Add another</button><button type="button" class="k-btn big ghost" data-close>Done</button></div></div>');
+    sh.onclick = klSheetClick;
+    klData = null; kioskRefreshSummary(); klLoad(true);
+    if (kTab === 'calendar' && document.getElementById('screen-kiosk') && !document.getElementById('k-calendar').hidden) kLoadCalendar();
+    if (kTab === 'owner' && !document.getElementById('k-owner').hidden) kLoadOwner();
+  } catch (e) { msg.textContent = e.message; if (btn) btn.disabled = false; }
+}
+document.addEventListener('click', async e => {
+  if (!e.target.closest) return;
+  if (e.target.closest('[data-kladd]')) return klOpenAdd();
+  const c = e.target.closest('[data-klcancel]'), cc = e.target.closest('[data-klcal]');
+  if (c || cc) {
+    if (!confirm(c ? 'Cancel this time off? It stays in the records and the person is told.' : 'Cancel this calendar entry? It stays in the records; for a shut-down or public holiday everyone is told.')) return;
+    try { await authFetch(c ? '/kiosk/timeoff/' + c.dataset.klcancel + '/cancel' : '/kiosk/calendar/' + cc.dataset.klcal + '/cancel', { method: 'POST' }); showToast('Cancelled (kept in records)'); kLoadCalendar(); klLoad(true); } catch (err) { showToast(err.message); }
+    return;
+  }
+  if (e.target.closest('[data-klcalendar]')) return openKiosk('calendar');
+});
+// ── Time off card (Home on phone/iPad; the Today board on a computer) ──
+async function klLoad(fresh) {
+  if (!klOn()) return klRender();
+  if (klBusy || (!fresh && klData && Date.now() - klAt < 60e3)) return klRender();
+  klBusy = true; const from = klToday(), to = klAddDays(from, 14);
+  try {
+    const [c, x] = await Promise.all([authFetch('/kiosk/calendar?from=' + from + '&to=' + to), kSummary.isOwner ? authFetch('/kiosk/clashes').catch(() => null) : null]);
+    klData = { from, to, events: (c.events || []).filter(e => ['leave', 'closure', 'holiday'].includes(e.kind)), clashes: (x && x.clashes) || [] }; klAt = Date.now();
+  } catch (e) { klData = { err: true, events: [], clashes: [] }; }
+  klBusy = false; klRender(); if (typeof tjRender === 'function') try { tjRender(); } catch (e) {}
+  if (typeof dttRender === 'function' && typeof dttOn === 'function' && dttOn()) try { dttRender(); } catch (e) {}
+}
+function klShow() { return !!(klData && (klData.events.length || klData.clashes.length)); }
+function klCardHtml() {
+  const D = klData; if (!D) return '<div class="tj-note">Loading…</div>';
+  if (D.err) return '<div class="tj-note">Couldn\'t load time off just now.</div>';
+  const t = klToday(), now = D.events.filter(e => e.start <= t && e.end >= t), next = D.events.filter(e => e.start > t);
+  const line = e => '<div class="kl-ev"><i class="k-dot ' + e.kind + '"></i><span><b>' + escHtml(e.title) + '</b> · ' + escHtml(kRange(e.start, e.end)) + (e.reason ? ' · ' + escHtml(e.reason) : '') + '</span></div>';
+  const cl = D.clashes.slice(0, 6).map(c => '<div class="kl-ev kl-warn">⚠️<span><b>' + escHtml(c.name) + '</b> is booked on job #' + escHtml(c.jobNumber) + ' on ' + escHtml(kFmt(c.date)) + (c.time ? ' ' + escHtml(tjTime(c.date + ' ' + c.time)) : '') + ', but is away (' + escHtml(c.why) + ').</span></div>').join('');
+  return cl + (now.length ? '<div class="kl-sub">Today</div>' + now.map(line).join('') : '<div class="tj-note">No time off today.</div>')
+    + (next.length ? '<div class="kl-sub">Next 2 weeks</div>' + next.slice(0, 8).map(line).join('') : '')
+    + '<div class="kl-btns">' + (klOwner() ? '<button type="button" class="k-btn" data-kladd>➕ Add time off</button>' : '') + '<button type="button" class="k-btn ghost" data-klcalendar>📅 Calendar</button></div>';
+}
+function klRender() {
+  const home = document.getElementById('screen-home'), grid = home && (home.querySelector('.home-want') || home.querySelector('.home-grid'));
+  let c = document.getElementById('kl-card');
+  if (!grid || !klOn() || (typeof dttOn === 'function' && dttOn()) || !klShow()) { if (c) c.hidden = true; return; }
+  if (!c) { c = document.createElement('section'); c.id = 'kl-card'; c.className = 'tj-card'; }
+  if (c.nextSibling !== grid) grid.parentNode.insertBefore(c, grid);
+  c.hidden = false;
+  c.innerHTML = '<div class="tj-h"><b>🏖️ Time off' + (klData.clashes.length ? ' <span class="tk-red">' + klData.clashes.length + ' job clash' + (klData.clashes.length === 1 ? '' : 'es') + '</span>' : '') + '</b></div>' + klCardHtml();
+}
+// Your jobs today: a job on a day I'm away (my approved leave or a company shut-down)
+function klAwayNote(day) {
+  if (!klOn() || !klData || !day || !CURRENT_USER) return '';
+  const e = klData.events.find(x => day >= x.start && day <= x.end && ((x.kind === 'leave' && x.userId === CURRENT_USER.id) || x.kind === 'closure'));
+  return e ? '<span class="kl-tjwarn">⚠️ You\'re away this day (' + escHtml(e.kind === 'closure' ? 'Company shut-down' : (kSummary.types || {})[e.type] || 'time off') + ')</span>' : '';
+}
+if (typeof renderHome === 'function') { const klRh = renderHome; renderHome = function () { const r = klRh.apply(this, arguments); try { klLoad(false); } catch (e) {} return r; }; }
 </script>
 </body>
 </html>
