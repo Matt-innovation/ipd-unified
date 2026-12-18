@@ -8043,7 +8043,7 @@ document.addEventListener('input', e => {
 // ── REPORT A PROBLEM ─────────────────────────────────────────────────────────
 // Logged-in staff only. Their words plus what the app knows (screen, version, phone, recent errors and — if
 // ticked — the job number and quote lines). Saved on our server and emailed to Matt. Never to ServiceM8.
-const APP_VERSION = '2026-12-18b pilot';   // bump on every release: logged-in phones see the change and refresh (nvCheck)
+const APP_VERSION = '2026-12-18c pilot';   // bump on every release: logged-in phones see the change and refresh (nvCheck)
 const RP_ERRORS = [];
 window.addEventListener('error', e => { RP_ERRORS.push(new Date().toISOString().slice(11, 19) + ' ' + String(e.message || 'error').slice(0, 200) + (e.filename ? ' @' + String(e.filename).split('/').pop() + ':' + e.lineno : '')); if (RP_ERRORS.length > 20) RP_ERRORS.shift(); });
 window.addEventListener('unhandledrejection', e => { RP_ERRORS.push(new Date().toISOString().slice(11, 19) + ' ' + String((e.reason && e.reason.message) || e.reason || 'rejected').slice(0, 200)); if (RP_ERRORS.length > 20) RP_ERRORS.shift(); });
@@ -11360,7 +11360,7 @@ function tkRender() {
   if (!tkData) { back.innerHTML = '<div class="tk-top"><button type="button" class="tk-x" data-tk="close" aria-label="Close">✕</button><b>✅ Tasks</b></div><div class="tk-wait">Loading…</div>'; return; }
   const own = tkData.me.owner, L = tkData.lists.filter(l => !l.archived), A = tkData.lists.filter(l => l.archived), c = tkData.counts;
   const lr = (id, label, n, extra = '') => '<button type="button" class="tk-li' + (tkSel.list === id ? ' on' : '') + '" data-tklist="' + escHtml(id) + '"><span>' + label + '</span>' + (n ? '<b class="tk-badge">' + n + '</b>' : '') + extra + '</button>';
-  const vis = l => (l.visibility === 'private' ? '🔒' : l.visibility === 'owners' ? '👔' : '👥');
+  const vis = l => (l.visibility === 'private' ? '🔒' : l.visibility === 'owners' ? '👔' : l.visibility === 'personal' ? '🙋' : '👥');   // personal = TASKS_STAFF: a person's own list
   const lists = '<div class="tk-col tk-lists"><div class="tk-h">Lists</div>' + lr('mine', '🙋 My tasks', tkMine().length) + lr('today', '📅 Today & overdue', c.overdue + c.today)
     + L.map(l => lr(l.id, vis(l) + ' ' + escHtml(l.name), tkData.tasks.filter(t => t.listId === l.id && t.status !== 'done' && !t.archived).length)).join('')
     + (A.length || own ? lr('archived', '🗄 Archived', 0) : '') + (own ? '<button type="button" class="tk-add-l" data-tk="newlist">+ New list</button>' : '') + (own && tkPlus() && !(typeof cqFeat !== 'undefined' && cqFeat && cqFeat.asanaImport === false) ? '<button type="button" class="tk-add-l" data-tk="asana">⬆ Import from Asana</button>' : '') + '</div>';
@@ -11389,7 +11389,7 @@ function tkFilterHtml() {
   const o = (v, l, c) => '<option value="' + escHtml(v) + '"' + (v === c ? ' selected' : '') + '>' + escHtml(l) + '</option>';
   return '<div class="tk-filt">' + (tkBoardOk() ? '<span class="tk-seg"><button type="button" data-tkview="list" class="' + (tkView === 'list' ? 'on' : '') + '">☰ List</button><button type="button" data-tkview="board" class="' + (tkView === 'board' ? 'on' : '') + '">▦ Board</button></span>' : '')
     + (tkBoardOk() && tkView === 'board' ? '<select data-tkfilt="by" aria-label="Columns">' + o('section', 'Columns: sections', tkBoardBy) + o('status', 'Columns: status', tkBoardBy) + '</select>' : '')
-    + '<select data-tkfilt="person" aria-label="Person">' + o('', 'Everyone', tkFilt.person) + tkData.people.map(p => o(p.id, p.name, tkFilt.person)).join('') + '</select>'
+    + (tkData.me.owner ? '<select data-tkfilt="person" aria-label="Person">' + o('', 'Everyone', tkFilt.person) + tkData.people.map(p => o(p.id, p.name, tkFilt.person)).join('') + '</select>' : '')
     + '<select data-tkfilt="pri" aria-label="Priority">' + o('', 'Any priority', tkFilt.pri) + o('high', 'High', tkFilt.pri) + o('low', 'Low', tkFilt.pri) + '</select></div>';
 }
 function tkBoardHtml(T) {
@@ -11703,7 +11703,7 @@ document.addEventListener('keydown', async e => {
   if (e.key !== 'Enter' || e.shiftKey || t.tagName === 'TEXTAREA') return;
   if (t.id === 'tk-quick') {
     e.preventDefault(); const name = t.value.trim(); if (!name) return;
-    const list = tkData.lists.find(l => l.id === tkSel.list) || tkData.lists.find(l => !l.archived && l.visibility !== 'private' && (tkData.me.owner || (l.members || []).includes(tkData.me.id))) || tkData.lists.find(l => !l.archived);
+    const list = tkData.lists.find(l => l.id === tkSel.list) || (!tkData.me.owner && tkData.lists.find(l => !l.archived && l.visibility === 'personal' && l.createdBy === tkData.me.id)) || tkData.lists.find(l => !l.archived && l.visibility !== 'private' && (tkData.me.owner || (l.members || []).includes(tkData.me.id))) || tkData.lists.find(l => !l.archived);
     if (!list) return showToast('Make a list first');
     try { const j = await authFetch('/tasks/new', { method: 'POST', body: JSON.stringify({ listId: list.id, name, assignee: tkData.me.id, due: tkSel.list === 'today' ? tkToday() : '' }) }); t.value = ''; await tkLoad(); tkRender(); const q = document.getElementById('tk-quick'); if (q) q.focus(); } catch (err) { showToast(err.message); }
     return;
@@ -14705,7 +14705,7 @@ function klKeep() { const v = id => (document.getElementById(id) || {}).value; i
 const klCompany = t => t === 'shutdown' || t === 'publicholiday';
 function klSheet() {
   const f = klForm, co = klCompany(f.type);
-  const T = [['holiday', '🏖️ Annual leave'], ['sick', '🤒 Sick'], ['publicholiday', '🎉 Public holiday'], ['shutdown', '🔒 Company shut-down']];
+  const T = [['holiday', '🏖️ Annual leave'], ['sick', '🤒 Sick']].concat(kSummary && kSummary.ownerPersonal ? [['personal', '🙋 Personal leave']] : []).concat([['publicholiday', '🎉 Public holiday'], ['shutdown', '🔒 Company shut-down']]);   // KIOSK_PERSONAL (Matt 18 Dec)
   const sh = hubSheet('<div class="hub-sh-head"><button class="k-btn ghost" data-close>✕ Close</button><b>Add time off</b></div><div class="kl-form">'
     + '<div class="k-label">1. What kind?</div><div class="kl-grid">' + T.map(([k, l]) => '<button type="button" class="kl-opt' + (f.type === k ? ' on' : '') + '" data-kltype="' + k + '">' + l + '</button>').join('') + '</div>'
     + '<div class="k-label">2. Who?</div>' + (co ? '<div class="kl-all">👥 Everyone (the whole business)</div>'
