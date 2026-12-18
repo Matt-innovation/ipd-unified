@@ -1393,6 +1393,28 @@ body.sm-simple #gq-more-price,body.sm-simple #gq-more-send,body.sm-simple label:
 .kl-btns{display:flex;gap:8px;flex-wrap:wrap;margin-top:8px}.kl-btns .k-btn{flex:1 1 140px}
 .tj-main .kl-tjwarn{display:block;color:#b45309;font-weight:700;font-size:13px;white-space:normal}
 .kl-done{font-size:17px;line-height:1.5}
+
+/* KIOSK_REPORT: Time off report + My time off */
+.k-btn.kr-open{width:100%;margin:0 0 10px;font-size:18px;min-height:56px}
+.kr-pick{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:8px}
+.kr-pick select{font-family:var(--font);font-size:17px;min-height:52px;border-radius:12px;border:2px solid #cbd5e1;padding:6px 10px;background:#fff;color:#111827}
+.kr-wrap{overflow-x:auto;-webkit-overflow-scrolling:touch;background:#fff;border-radius:14px;border:1px solid #e2e8f0}
+.kr-t{border-collapse:collapse;width:100%;font-size:15px;color:#111827}
+.kr-t th,.kr-t td{padding:8px 6px;text-align:center;border-bottom:1px solid #e2e8f0;white-space:nowrap}
+.kr-t th{font-size:12px;color:#475569;font-weight:700;white-space:normal;min-width:62px;vertical-align:bottom}
+.kr-t th:first-child,.kr-t td:first-child{text-align:left;position:sticky;left:0;background:#fff;min-width:110px}
+.kr-t td.kr-tot,.kr-t th.kr-tot{background:#fff3eb;font-weight:800}.kr-t th.kr-co,.kr-t td.kr-co{background:#f1f5f9}
+.kr-t tr.kr-sum td{font-weight:800;border-top:2px solid #111827;background:#f8fafc}
+.kr-name{font-family:var(--font);font-size:16px;font-weight:700;color:#c2410c;background:none;border:none;padding:6px 0;text-decoration:underline;cursor:pointer;text-align:left;min-height:40px}
+.kr-btns{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:8px}.kr-btns .k-btn{min-height:54px;font-size:17px}
+.kr-how{font-size:14px;color:#475569;background:#fff;border-radius:12px;padding:8px 10px}
+.kr-tiles{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.kr-tile{background:#fff;border:1px solid #e2e8f0;border-radius:14px;padding:10px;text-align:center;color:#111827}.kr-tile b{display:block;font-size:28px}.kr-tile span{font-size:14px;color:#475569}
+.kr-ent{background:#fff;border:1px solid #e2e8f0;border-radius:14px;padding:10px;display:flex;flex-direction:column;gap:3px;color:#111827}
+.kr-ent.kr-not{opacity:.75;border-style:dashed}.kr-ent .kr-l{font-size:14px;color:#475569}
+.kr-sub{font-size:13px;color:#475569}
+@media (max-width:600px){.kr-t{font-size:14px}.kr-t th{font-size:10.5px;min-width:0;padding:6px 2px}.kr-t td{padding:8px 2px}.kr-t th:first-child,.kr-t td:first-child{min-width:0;max-width:84px;padding-left:6px}.kr-name{font-size:14px;word-break:break-word}}
+@media print{body.kr-print>*:not(#hub-sheet){display:none!important}body.kr-print #hub-sheet{position:static!important;overflow:visible!important;background:#fff!important;padding:0!important}body.kr-print .kr-noprint{display:none!important}body.kr-print .kr-wrap{overflow:visible!important;border:none}body.kr-print .kr-t th:first-child,body.kr-print .kr-t td:first-child{position:static}}
 </style>
 </head>
 <body>
@@ -8021,7 +8043,7 @@ document.addEventListener('input', e => {
 // ── REPORT A PROBLEM ─────────────────────────────────────────────────────────
 // Logged-in staff only. Their words plus what the app knows (screen, version, phone, recent errors and — if
 // ticked — the job number and quote lines). Saved on our server and emailed to Matt. Never to ServiceM8.
-const APP_VERSION = '2026-12-18a pilot';   // bump on every release: logged-in phones see the change and refresh (nvCheck)
+const APP_VERSION = '2026-12-18b pilot';   // bump on every release: logged-in phones see the change and refresh (nvCheck)
 const RP_ERRORS = [];
 window.addEventListener('error', e => { RP_ERRORS.push(new Date().toISOString().slice(11, 19) + ' ' + String(e.message || 'error').slice(0, 200) + (e.filename ? ' @' + String(e.filename).split('/').pop() + ':' + e.lineno : '')); if (RP_ERRORS.length > 20) RP_ERRORS.shift(); });
 window.addEventListener('unhandledrejection', e => { RP_ERRORS.push(new Date().toISOString().slice(11, 19) + ' ' + String((e.reason && e.reason.message) || e.reason || 'rejected').slice(0, 200)); if (RP_ERRORS.length > 20) RP_ERRORS.shift(); });
@@ -14770,6 +14792,116 @@ function klAwayNote(day) {
   return e ? '<span class="kl-tjwarn">⚠️ You\'re away this day (' + escHtml(e.kind === 'closure' ? 'Company shut-down' : (kSummary.types || {})[e.type] || 'time off') + ')</span>' : '';
 }
 if (typeof renderHome === 'function') { const klRh = renderHome; renderHome = function () { const r = klRh.apply(this, arguments); try { klLoad(false); } catch (e) {} return r; }; }
+
+// ── KIOSK_REPORT (Matt 18 Dec 2026): Time off report for owners (Staff Kiosk → Owner → 📊 Time off report): calendar or
+// financial year, Everyone or one person, people × categories with totals, tap a name for every entry (cancelled and
+// declined listed, never counted), spreadsheet download, print / save as PDF. Staff: "My time off" (own totals only) on
+// the Time off tab. Server switch KIOSK_REPORT (kSummary.report); off = as before.
+function krOn() { return !!(CURRENT_USER && kSummary && kSummary.report); }
+let krState = { period: '', user: 'all', data: null, person: null };
+const krYearNow = () => +new Date(Date.now() + 10 * 3600e3).toISOString().slice(0, 4);
+const krFyNow = () => { const t = new Date(Date.now() + 10 * 3600e3).toISOString(); return t.slice(5, 10) >= '07-01' ? +t.slice(0, 4) : +t.slice(0, 4) - 1; };
+function krPeriods() { const y = krYearNow(), f = krFyNow(), o = []; for (let i = 0; i < 3; i++) o.push(['cal:' + (y - i), 'Calendar year ' + (y - i)]); for (let i = 0; i < 3; i++) o.push(['fy:' + (f - i), 'Financial year ' + (f - i) + '–' + String(f - i + 1).slice(2) + ' (1 Jul – 30 Jun)']); return o; }
+const krQ = () => { const [k, y] = (krState.period || 'cal:' + krYearNow()).split(':'); return 'year=' + y + '&kind=' + k; };
+function krKiosk() {
+  const pn = document.getElementById('k-owner'); if (!pn) return;
+  let b = pn.querySelector('.kr-open');
+  const show = krOn() && kSummary.isOwner;
+  if (show && !b) { b = document.createElement('button'); b.type = 'button'; b.className = 'k-btn big kr-open'; b.dataset.kropen = '1'; b.textContent = '📊 Time off report'; const after = pn.querySelector('.kl-add'); pn.insertBefore(b, after ? after.nextSibling : pn.firstChild); }
+  if (b) b.hidden = !show;
+}
+const krSetK = setKTab; setKTab = function () { const r = krSetK.apply(this, arguments); try { krKiosk(); } catch (e) {} return r; };
+// ── staff: My time off (replaces "Days taken" when on) ──
+const krLoadMe0 = kLoadMe; kLoadMe = async function () { const r = await krLoadMe0.apply(this, arguments); try { await krMine(); } catch (e) {} return r; };
+let krMineYear = 0;
+async function krMine() {
+  const el = document.getElementById('k-used'); if (!el || !krOn()) return;
+  const y = krMineYear || krYearNow();
+  try {
+    const j = await authFetch('/kiosk/my-timeoff?year=' + y + '&kind=cal'), t = j.totals;
+    el.innerHTML = '<div class="k-row"><b>My time off</b><select class="k-input" data-krmyyear style="max-width:120px">' + [0, 1, 2].map(i => '<option value="' + (krYearNow() - i) + '"' + (krYearNow() - i === y ? ' selected' : '') + '>' + (krYearNow() - i) + '</option>').join('') + '</select></div>'
+      + '<div class="kr-tiles">' + [['holiday', 'Annual leave'], ['sick', 'Sick leave'], ['personal', 'Personal leave'], ['other', 'Other']].map(([k, l]) => '<div class="kr-tile"><b>' + t[k] + '</b><span>' + l + '</span></div>').join('') + '</div>'
+      + '<div class="kr-sub">Approved working days in ' + y + ', including days booked later in the year. Public holidays: ' + t.pubhol + ' · Company shut-down: ' + t.shutdown + ' (not counted as your leave). Only you and the owners see this.</div>';
+  } catch (e) {}
+}
+document.addEventListener('change', e => { const s = e.target.closest && e.target.closest('[data-krmyyear]'); if (s) { krMineYear = +s.value; krMine(); } });
+// ── owners: the report ──
+async function krOpen() { krState = { period: krState.period || 'cal:' + krYearNow(), user: 'all', data: null, person: null }; krDraw('<div class="tj-note">Loading…</div>'); await krLoad(); }
+function krDraw(inner) {
+  const sh = hubSheet('<div class="hub-sh-head kr-noprint"><button class="k-btn ghost" data-close>✕ Close</button><b>Time off report</b></div><div id="kr-root">' + inner + '</div>');
+  sh.classList.add('qp-wide'); sh.onclick = krClick; sh.onchange = krChange; return sh;
+}
+async function krLoad() {
+  try { krState.data = await authFetch('/kiosk/report?' + krQ() + '&user=' + encodeURIComponent(krState.user)); krState.person = null; krRender(); }
+  catch (e) { krDraw('<div class="k-empty">' + escHtml(e.message) + '</div>'); }
+}
+function krPickers() {
+  const D = krState.data, people = (D && D.people) || [];
+  return '<div class="kr-pick kr-noprint"><label class="k-label">Year<select data-krperiod>' + krPeriods().map(([v, l]) => '<option value="' + v + '"' + (v === krState.period ? ' selected' : '') + '>' + escHtml(l) + '</option>').join('') + '</select></label>'
+    + '<label class="k-label">Person<select data-kruser><option value="all">Everyone</option>' + people.map(p => '<option value="' + escHtml(p.id) + '"' + (p.id === krState.user ? ' selected' : '') + '>' + escHtml(p.name) + '</option>').join('') + '</select></label></div>';
+}
+function krRender() {
+  const D = krState.data, cols = D.columns, cls = k => (k === 'leaveTotal' ? ' class="kr-tot"' : k === 'pubhol' || k === 'shutdown' ? ' class="kr-co"' : '');
+  const table = '<div class="kr-wrap"><table class="kr-t"><thead><tr><th>Person</th>' + cols.map(c => '<th' + cls(c.key) + '>' + escHtml(c.label) + '</th>').join('') + '</tr></thead><tbody>'
+    + D.rows.map(r => '<tr><td><button type="button" class="kr-name" data-krperson="' + escHtml(r.id) + '">' + escHtml(r.name) + '</button>' + (r.active ? '' : ' <span class="kr-sub">(left)</span>') + '</td>' + cols.map(c => '<td' + cls(c.key) + '>' + r.totals[c.key] + '</td>').join('') + '</tr>').join('')
+    + (D.rows.length > 1 ? '<tr class="kr-sum"><td>Total</td>' + cols.map(c => '<td' + cls(c.key) + '>' + D.totalRow[c.key] + '</td>').join('') + '</tr>' : '') + '</tbody></table></div>';
+  krDraw(krPickers() + '<div class="k-h">' + escHtml(D.period.label) + ' · working days (Mon–Fri)</div>' + table
+    + '<div class="kr-sub">Tap a name to see every entry. "Leave total" = Annual + Sick + Personal + Other. Public holidays and shut-down days are the same for everyone and are never counted as leave.</div>'
+    + '<div class="kr-btns kr-noprint"><button type="button" class="k-btn big" data-krcsv>⬇️ Download as spreadsheet</button><button type="button" class="k-btn big ghost" data-krprint>🖨️ Print or save as PDF</button></div>'
+    + '<details class="kr-how"><summary><b>How days are counted</b></summary>' + escHtml(D.how) + '</details>');
+}
+const krDate = s => s ? new Date(s).toLocaleDateString('en-AU', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'Australia/Brisbane' }) : '';
+function krWho(e) {
+  if (e.status === 'cancelled') return 'Cancelled by ' + (e.cancelledBy || '?') + ' on ' + krDate(e.cancelledAt) + (e.decidedBy ? ' (had been approved by ' + e.decidedBy + ')' : '');
+  if (e.status === 'approved') return (e.enteredBy ? 'Added and approved by ' + e.enteredBy : 'Approved by ' + (e.decidedBy || '?')) + ' on ' + krDate(e.decidedAt);
+  if (e.status === 'declined') return 'Declined by ' + (e.decidedBy || '?') + ' on ' + krDate(e.decidedAt) + (e.decisionNote ? ' · ' + e.decisionNote : '');
+  if (e.status === 'withdrawn') return 'Withdrawn by the person on ' + krDate(e.withdrawnAt);
+  return 'Waiting for a decision (asked ' + krDate(e.askedAt) + ')';
+}
+async function krPerson(id) {
+  krDraw('<div class="tj-note">Loading…</div>');
+  try { krState.person = await authFetch('/kiosk/report/person/' + encodeURIComponent(id) + '?' + krQ()); } catch (e) { return krDraw('<div class="k-empty">' + escHtml(e.message) + '</div>'); }
+  const P = krState.person, t = P.totals;
+  krDraw('<button type="button" class="k-btn big ghost kr-noprint" data-krback>◀ Back to the report</button><div class="k-h">' + escHtml(P.person.name) + ' · ' + escHtml(P.period.label) + '</div>'
+    + '<div class="kr-tiles">' + [['holiday', 'Annual leave'], ['sick', 'Sick leave'], ['personal', 'Personal leave'], ['other', 'Other'], ['pubhol', 'Public holidays'], ['shutdown', 'Company shut-down']].map(([k, l]) => '<div class="kr-tile"><b>' + t[k] + '</b><span>' + l + '</span></div>').join('') + '</div>'
+    + '<div class="k-h">Every entry (' + P.entries.length + ')</div>'
+    + (P.entries.length ? P.entries.map(e => '<div class="kr-ent' + (e.status === 'approved' ? '' : ' kr-not') + '"><div class="k-row"><b>' + escHtml(kRange(e.start, e.end)) + ' · ' + escHtml(e.typeName) + '</b><span class="k-pill ' + e.status + '">' + escHtml(K_STATUS[e.status] || e.status) + '</span></div>'
+      + '<div class="kr-l">' + (e.status === 'approved' ? e.counted + ' working day' + (e.counted === 1 ? '' : 's') + ' counted' : 'Not counted (' + e.days + ' working day' + (e.days === 1 ? '' : 's') + ')') + '</div>'
+      + (e.note ? '<div class="kr-l">Note: ' + escHtml(e.note) + '</div>' : '') + '<div class="kr-l">' + escHtml(krWho(e)) + '</div></div>').join('') : '<div class="k-empty">No entries in this year.</div>')
+    + '<details class="kr-how"><summary><b>Public holidays and shut-down days (' + P.company.length + ')</b></summary>' + P.company.map(c => escHtml(kFmt(c.date) + ' · ' + c.name)).join('<br>') + '</details>'
+    + '<div class="kr-btns kr-noprint"><button type="button" class="k-btn big" data-krcsv>⬇️ Download as spreadsheet</button><button type="button" class="k-btn big ghost" data-krprint>🖨️ Print or save as PDF</button></div>');
+}
+const krCell = v => { const x = String(v == null ? '' : v); return /[",\n]/.test(x) ? '"' + x.replace(/"/g, '""') + '"' : x; };
+function krCsv() {
+  let rows, name;
+  if (krState.person) {
+    const P = krState.person; name = 'Time off ' + P.person.name + ' ' + P.period.label;
+    rows = [[P.person.name + ' · ' + P.period.label + ' (working days)'], [], ['First day', 'Last day', 'Category', 'Status', 'Days counted', 'Working days', 'Note', 'Approved / declined / cancelled']]
+      .concat(P.entries.map(e => [e.start, e.end, e.typeName, K_STATUS[e.status] || e.status, e.counted, e.days, e.note, krWho(e)]))
+      .concat([[], ['Totals'], ...['holiday:Annual leave', 'sick:Sick leave', 'personal:Personal leave', 'other:Other', 'leaveTotal:Leave total', 'pubhol:Public holidays', 'shutdown:Company shut-down'].map(x => { const [k, l] = x.split(':'); return [l, P.totals[k]]; })]);
+  } else {
+    const D = krState.data; name = 'Time off report ' + D.period.label;
+    rows = [['Time off report · ' + D.period.label + ' (working days, Mon-Fri)'], [], ['Person'].concat(D.columns.map(c => c.label))]
+      .concat(D.rows.map(r => [r.name].concat(D.columns.map(c => r.totals[c.key])))).concat(D.rows.length > 1 ? [['Total'].concat(D.columns.map(c => D.totalRow[c.key]))] : []).concat([[], ['How days are counted: ' + D.how]]);
+  }
+  const blob = new Blob(['﻿' + rows.map(r => r.map(krCell).join(',')).join('\r\n')], { type: 'text/csv;charset=utf-8' });
+  const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name.replace(/[^\w .–-]+/g, '') + '.csv'; document.body.appendChild(a); a.click();
+  setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 4000); showToast('Spreadsheet downloaded (opens in Excel)');
+}
+function krPrint() { document.body.classList.add('kr-print'); const done = () => document.body.classList.remove('kr-print'); window.addEventListener('afterprint', done, { once: true }); setTimeout(done, 60000); window.print(); }
+function krClick(e) {
+  const t = e.target;
+  if (t.closest('[data-close]')) { document.body.classList.remove('kr-print'); return hubSheetClose(); }
+  const pp = t.closest('[data-krperson]'); if (pp) return krPerson(pp.dataset.krperson);
+  if (t.closest('[data-krback]')) { krState.person = null; return krRender(); }
+  if (t.closest('[data-krcsv]')) return krCsv();
+  if (t.closest('[data-krprint]')) return krPrint();
+}
+function krChange(e) {
+  const a = e.target.closest('[data-krperiod]'), b = e.target.closest('[data-kruser]');
+  if (a) { krState.period = a.value; krLoad(); } if (b) { krState.user = b.value; krLoad(); }
+}
+document.addEventListener('click', e => { if (e.target.closest && e.target.closest('[data-kropen]')) krOpen(); });
 </script>
 </body>
 </html>
