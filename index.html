@@ -8043,7 +8043,7 @@ document.addEventListener('input', e => {
 // ── REPORT A PROBLEM ─────────────────────────────────────────────────────────
 // Logged-in staff only. Their words plus what the app knows (screen, version, phone, recent errors and — if
 // ticked — the job number and quote lines). Saved on our server and emailed to Matt. Never to ServiceM8.
-const APP_VERSION = '2026-12-18c pilot';   // bump on every release: logged-in phones see the change and refresh (nvCheck)
+const APP_VERSION = '2026-12-19a pilot';   // bump on every release: logged-in phones see the change and refresh (nvCheck)
 const RP_ERRORS = [];
 window.addEventListener('error', e => { RP_ERRORS.push(new Date().toISOString().slice(11, 19) + ' ' + String(e.message || 'error').slice(0, 200) + (e.filename ? ' @' + String(e.filename).split('/').pop() + ':' + e.lineno : '')); if (RP_ERRORS.length > 20) RP_ERRORS.shift(); });
 window.addEventListener('unhandledrejection', e => { RP_ERRORS.push(new Date().toISOString().slice(11, 19) + ' ' + String((e.reason && e.reason.message) || e.reason || 'rejected').slice(0, 200)); if (RP_ERRORS.length > 20) RP_ERRORS.shift(); });
@@ -11533,11 +11533,11 @@ function tkPrefsFull() {
   tkSheet('Notifications', '<div id="tk-devs"><div class="tk-how">Checking this device…</div></div>'
     + '<div class="tk-sec">Daily summary</div>' + ck('summaryOn', 'Each morning: what is overdue, due today and due tomorrow') + tm('summaryTime', 'At')
     + '<div class="tk-sec">Reminders</div>' + ck('remindOn', 'On the due date (at the task\'s time, or at this time if it has none)') + tm('remindTime', 'Reminder time') + ck('overdueOn', 'Overdue tasks: remind me again every day at that time until done or snoozed')
-    + '<div class="tk-sec">How</div>' + ck('push', 'Notifications on my phone, iPad and computer') + ck('email', 'Email too (the daily summary; and a due reminder when no device is on)')
+    + '<div class="tk-sec">How</div>' + ck('push', 'Notifications on my phone, iPad and computer') + (tkData.noMail ? '' : ck('email', 'Email too (the daily summary; and a due reminder when no device is on)'))
     + '<div class="tk-sec">Also tell me when…</div>' + cats.map(([k, l]) => '<label class="qs-same"><input type="checkbox" data-tkc="' + k + '"' + (p.cats[k] !== false ? ' checked' : '') + '> ' + l + '</label>').join('')
     + '<div class="tk-how"><b>If nothing arrives</b><br>iPhone / iPad: use the IPD icon on the Home Screen (not Safari); Settings > Notifications > IPD: Allow, Lock Screen, Banners; Focus / Do Not Disturb off.<br>Windows: Settings > System > Notifications: on for Chrome (or Edge), and Do not disturb off. Chrome must be running (it can be in the background).<br>Mac: System Settings > Notifications > Google Chrome: Allow, style Alerts or Banners.</div>', async box => {
       const b = { cats: Object.fromEntries(cats.map(([k]) => [k, box.querySelector('[data-tkc="' + k + '"]').checked])) };
-      for (const k of ['summaryOn', 'remindOn', 'overdueOn', 'push', 'email']) b[k] = box.querySelector('[data-tkp="' + k + '"]').checked;
+      for (const k of ['summaryOn', 'remindOn', 'overdueOn', 'push', 'email']) { const el = box.querySelector('[data-tkp="' + k + '"]'); if (el) b[k] = el.checked; }
       for (const k of ['summaryTime', 'remindTime']) { const v = box.querySelector('[data-tkt="' + k + '"]').value; if (!/^\d{2}:\d{2}$/.test(v)) { showToast('Pick a time'); return false; } b[k] = v; }
       await authFetch('/tasks/prefs', { method: 'POST', body: JSON.stringify(b) }); await tkLoad(); showToast('Saved');
     });
@@ -11609,9 +11609,9 @@ async function tkPushOn() {
 }
 function tkPrefs() {
   const p = tkData.prefs, cats = [['assigned', 'A task is given to me'], ['due', 'The day before and on the due date'], ['overdue', 'One daily summary of overdue tasks'], ['done', 'Someone ticks done a task I gave them'], ['announce', 'Announcements from the owners']];
-  tkSheet('Notifications', '<label class="qs-same"><input type="checkbox" data-tkp="push"' + (p.push !== false ? ' checked' : '') + '> On this phone / computer (push)</label><label class="qs-same"><input type="checkbox" data-tkp="email"' + (p.email !== false ? ' checked' : '') + '> By email (the backup)</label><div class="tk-sec">Tell me when…</div>'
+  tkSheet('Notifications', '<label class="qs-same"><input type="checkbox" data-tkp="push"' + (p.push !== false ? ' checked' : '') + '> On this phone / computer (push)</label>' + (tkData.noMail ? '' : '<label class="qs-same"><input type="checkbox" data-tkp="email"' + (p.email !== false ? ' checked' : '') + '> By email (the backup)</label>') + '<div class="tk-sec">Tell me when…</div>'
     + cats.map(([k, l]) => '<label class="qs-same"><input type="checkbox" data-tkc="' + k + '"' + (p.cats[k] !== false ? ' checked' : '') + '> ' + l + '</label>').join(''), async box => {
-      const b = { push: box.querySelector('[data-tkp="push"]').checked, email: box.querySelector('[data-tkp="email"]').checked, cats: Object.fromEntries(cats.map(([k]) => [k, box.querySelector('[data-tkc="' + k + '"]').checked])) };
+      const b = { push: box.querySelector('[data-tkp="push"]').checked, ...(box.querySelector('[data-tkp="email"]') ? { email: box.querySelector('[data-tkp="email"]').checked } : {}), cats: Object.fromEntries(cats.map(([k]) => [k, box.querySelector('[data-tkc="' + k + '"]').checked])) };
       await authFetch('/tasks/prefs', { method: 'POST', body: JSON.stringify(b) }); await tkLoad(); showToast('Saved');
     });
 }
