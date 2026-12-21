@@ -255,7 +255,7 @@ function render() {
   if (!CHOICE) CHOICE = new Set(q.signed && Array.isArray(q.signed.options) ? q.signed.options : q.lines.map((l, i) => (l.optional && l.defaultOn ? i : -1)).filter(i => i >= 0));
   const hasOpt = q.lines.some(l => l.optional), lockOpt = !!(q.signed || q.expired);
   ALL = orderImages(q);
-  let ln = 0; LINKS = []; q.lines.forEach((l, i) => (l.links || []).forEach((k, j) => LINKS.push({ ...k, n: ++ln, line: i, idx: j })));
+  let ln = 0; LINKS = []; q.lines.forEach((l, i) => (l.links || []).forEach((k, j) => LINKS.push({ ...k, n: ++ln, line: i, idx: k.i != null ? k.i : j })));
   const linkList = i => { const ks = LINKS.filter(k => k.line === i); return ks.length ? `<div class="plinks"><div class="plh">Product information</div>${ks.map(k => `<a href="${esc(k.url)}" target="_blank" rel="noopener noreferrer" data-link="${i}:${k.idx}">[${k.n}] ${esc(k.title)} <span>· ${esc(k.type || 'Information')} · ${esc(k.site || '')}</span></a>`).join('')}</div>` : ''; };
   const whole = ALL.filter(x => x.line === null || x.line === undefined);
   const lineImgs = i => ALL.filter(x => x.line === i);

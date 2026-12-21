@@ -720,6 +720,7 @@ body.pilot .net-pill{display:inline-flex}
 .pl-opt{display:flex;gap:8px;align-items:flex-start;padding:8px;border:1px solid var(--border2);border-radius:var(--radius-sm);font-size:14px}
 .pl-opt input{width:22px;height:22px;flex:none;margin:0}
 .pl-opt small{display:block;color:var(--text-mid);font-size:12px;overflow-wrap:anywhere}
+.pl-show{min-height:52px;align-items:center;font-size:16px;margin-bottom:10px;background:#f3f7ff}.pl-show input{width:28px;height:28px}
 .pl-on{display:flex;gap:8px;align-items:center;padding:6px 8px;border-radius:var(--radius-sm);background:rgba(59,130,246,.08);font-size:13px}
 .pl-on span{flex:1;min-width:0;overflow-wrap:anywhere}
 .pl-on button{min-width:40px;min-height:36px;border:1px solid var(--border2);border-radius:var(--radius-sm);background:var(--surface);cursor:pointer}
@@ -7940,13 +7941,13 @@ function plRenderSheet() {
   const opt = l => '<label class="pl-opt"><input type="checkbox" data-pltick="' + escHtml(l.id) + '"' + (mine.some(k => k.id === l.id) ? ' checked' : '') + '><span>' + escHtml(l.title) + '<small>' + escHtml(l.type) + ' · ' + escHtml(l.site) + (l.category ? ' · ' + escHtml(l.category) : '') + '</small></span></label>';
   const ex = m.exact.map(byId).filter(Boolean), po = m.possible.map(byId).filter(Boolean);
 
-  document.getElementById('pl-body').innerHTML = (rlOn() && rlCodeOf(it) ? '<div id="rl-box"></div>' : '') +
+  document.getElementById('pl-body').innerHTML = (slOn() ? '<label class="pl-opt pl-show"><input type="checkbox" id="pl-show"' + (it.showLink ? ' checked' : '') + '><span><b>Show product link</b><small>Ticked: the links below go to the client. Not ticked: the client sees no link for this line. Reece pages and pages with prices never go to clients.</small></span></label>' : '') + (rlOn() && rlCodeOf(it) ? '<div id="rl-box"></div>' : '') +
     '<div class="pl-sec">On this line (' + mine.length + ' of ' + PL_LINE + ')</div>' + (mine.length ? mine.map((k, x) => '<div class="pl-on"><span>' + escHtml(k.title) + ' <small>· ' + escHtml(k.type || '') + ' · ' + escHtml(k.site || '') + (k.source === 'manual' ? ' · added by hand' : '') + '</small></span><button type="button" data-plrm="' + x + '" aria-label="Remove">✕</button></div>').join('') : '<div class="rp-small">None yet — tick below.</div>')
     + (ex.length ? '<div class="pl-sec">Exact match (same Reece code)</div>' + ex.map(opt).join('') : '')
     + (po.length ? '<div class="pl-sec">Possible match</div>' + po.map(opt).join('') : '')
     + (!ex.length && !po.length ? '<div class="rp-small">No Knowledge Centre match for this line — search below or add a link by hand.</div>' : '')
     + '<div class="pl-sec">Search the Knowledge Centre</div><input type="search" id="pl-search" placeholder="e.g. Thermann, toilet, Bristol" value="' + escHtml(q) + '" autocomplete="off"><div id="pl-found"></div>'
-    + '<div class="pl-sec">Add a link by hand</div><div class="rp-small">Approved sites only: ' + escHtml(plData.approvedSites.slice(0, 8).join(', ')) + ' and other main brands. The server checks the page opens.</div>'
+    + '<div class="pl-sec">Add a link by hand</div><div class="rp-small">Approved sites only: ' + escHtml(plData.approvedSites.filter(x => !(slOn() && /reece/i.test(x))).slice(0, 8).join(', ')) + ' and other main brands. The server checks the page opens.</div>'
     + '<input type="text" id="pl-mt" placeholder="What the client sees, e.g. Rheem 250L spec sheet" maxlength="120"><input type="url" id="pl-mu" placeholder="https://…" autocapitalize="off" inputmode="url">'
     + '<select id="pl-my"><option>Spec sheet</option><option>Product page</option><option>Installation guide</option><option>Warranty</option><option>Product information</option></select>'
     + '<div class="rp-row"><button type="button" id="pl-madd">Add this link</button></div><div class="cq-warn" id="pl-msg"></div>';
@@ -7986,6 +7987,7 @@ document.addEventListener('click', e => {
   }
 });
 document.addEventListener('change', e => {
+  if (e.target.id === 'pl-show') { const bk = document.getElementById('pl-back'), it2 = bk && quote.find(i => String(i.id) === bk.dataset.item); if (it2) { if (e.target.checked) it2.showLink = true; else delete it2.showLink; if (typeof qdSave === 'function') qdSave(); } return; }
   const tk = e.target.closest && e.target.closest('[data-pltick]'); if (!tk) return;
   const back = document.getElementById('pl-back'), it = back && quote.find(i => String(i.id) === back.dataset.item); if (!it) return;
   const l = plData.links.find(x => x.id === tk.dataset.pltick); if (!l) return;
@@ -8132,7 +8134,7 @@ document.addEventListener('input', e => {
 // ── REPORT A PROBLEM ─────────────────────────────────────────────────────────
 // Logged-in staff only. Their words plus what the app knows (screen, version, phone, recent errors and — if
 // ticked — the job number and quote lines). Saved on our server and emailed to Matt. Never to ServiceM8.
-const APP_VERSION = '2026-12-21a pilot';   // bump on every release: logged-in phones see the change and refresh (nvCheck)
+const APP_VERSION = '2026-12-21b pilot';   // bump on every release: logged-in phones see the change and refresh (nvCheck)
 const RP_ERRORS = [];
 window.addEventListener('error', e => { RP_ERRORS.push(new Date().toISOString().slice(11, 19) + ' ' + String(e.message || 'error').slice(0, 200) + (e.filename ? ' @' + String(e.filename).split('/').pop() + ':' + e.lineno : '')); if (RP_ERRORS.length > 20) RP_ERRORS.shift(); });
 window.addEventListener('unhandledrejection', e => { RP_ERRORS.push(new Date().toISOString().slice(11, 19) + ' ' + String((e.reason && e.reason.message) || e.reason || 'rejected').slice(0, 200)); if (RP_ERRORS.length > 20) RP_ERRORS.shift(); });
@@ -8820,7 +8822,7 @@ async function cqBody0() {
   const ladder = typeof ldForSend === 'function' ? ldForSend() : null;
   const summary = typeof ssForSend === 'function' ? ssForSend() : '';
   return { job, client, body: { jobNumber: job, invoiceDescription, images, ...(summary ? { summary } : {}), ...(ladder ? { ladder } : {}), ...(client ? { client } : {}), ...(stages ? { stages } : {}), ...(swOn() ? { swms: swSummary() } : {}), ...(bdOn() ? { view: bdFull() ? 'full' : 'summary' } : {}),
-      lines: clientViewRows().map(r => !r.item ? { name: r.name, ...(bpProducts(r.items).length ? { products: bpProducts(r.items) } : {}), ...(r.summary ? { summary: true } : {}), ...(r.desc ? { desc: r.desc } : {}), qty: 1, priceInc: r.priceInc, ...(cqFeat.options && r.optional ? { optional: true, defaultOn: !!r.defaultOn } : {}), ...(r.breakdown ? { breakdown: r.breakdown } : {}) } : (i => ({ name: (cqFeat.bundleLinks && i.type === 'bundle' && bundleCosts && bundleCosts[bUid(i)] && bundleCosts[bUid(i)].desc) || i.name, qty: Number(i.qty), priceInc: r.priceInc, ...(cqFeat.bundleOptions && i.id === 'discount' && quoteDiscountPct > 0 ? { discountPct: quoteDiscountPct } : {}), ...(cqFeat.options && i.optional ? { optional: true, defaultOn: !!i.defaultOn } : {}), ...(bpProducts([i]).length ? { products: bpProducts([i]) } : {}), ...(cqFeat.productLinks && (i.links || []).filter(k => !(k.auto && bpProducts([i]).length)).length ? { links: i.links.filter(k => !(k.auto && bpProducts([i]).length)).map(k => k.source === 'kc' ? { id: k.id } : { url: k.url, title: k.title, type: k.type }) } : {}) }))(r.item)) } };
+      lines: clientViewRows().map(r => !r.item ? { name: r.name, ...(bpProducts(r.items).length ? { products: bpProducts(r.items) } : {}), ...(r.summary ? { summary: true } : {}), ...(r.desc ? { desc: r.desc } : {}), qty: 1, priceInc: r.priceInc, ...(cqFeat.options && r.optional ? { optional: true, defaultOn: !!r.defaultOn } : {}), ...(r.breakdown ? { breakdown: r.breakdown } : {}) } : (i => ({ name: (cqFeat.bundleLinks && i.type === 'bundle' && bundleCosts && bundleCosts[bUid(i)] && bundleCosts[bUid(i)].desc) || i.name, qty: Number(i.qty), priceInc: r.priceInc, ...(cqFeat.bundleOptions && i.id === 'discount' && quoteDiscountPct > 0 ? { discountPct: quoteDiscountPct } : {}), ...(cqFeat.options && i.optional ? { optional: true, defaultOn: !!i.defaultOn } : {}), ...(bpProducts([i]).length ? { products: bpProducts([i]) } : {}), ...(slOn() && i.showLink ? { showLink: true } : {}), ...(cqFeat.productLinks && (i.links || []).filter(k => !(k.auto && bpProducts([i]).length)).length ? { links: i.links.filter(k => !(k.auto && bpProducts([i]).length)).map(k => k.source === 'kc' ? { id: k.id } : { url: k.url, title: k.title, type: k.type }) } : {}) }))(r.item)) } };
 }
 // ── EMAIL THE QUOTE (QUOTE_EMAIL, logged in) ────────────────────────────────────────────────────────────────
 // After the client's link is made: an email ready to go. To: the job's main contact from ServiceM8 (ticked), any other
@@ -10592,7 +10594,10 @@ document.addEventListener('click', async e => {   // tap a photo to mark it up
 // A bundle is one quote line, but the hot water unit, toilet or tapware inside it is what the client wants to see.
 // The server lists each bundle's showpiece parts (the same rule as single products); their Reece product pages are
 // added to the bundle line once, automatically. They can be removed again in 📄 Product info. Links only.
-function blOn() { return !!(PILOT_UI && CURRENT_USER && typeof cqFeat !== 'undefined' && cqFeat && cqFeat.bundleLinks && cqFeat.productLinks); }
+function blOn() { return !!(PILOT_UI && CURRENT_USER && typeof cqFeat !== 'undefined' && cqFeat && cqFeat.bundleLinks && cqFeat.productLinks && !cqFeat.supplierSafe); }
+// SUPPLIER_LINKS_SAFE (Matt 21 Dec): no automatic supplier (Reece) links; a line's Product info links go to the client only
+// when "Show product link" is ticked on that line (off by default); the server also blocks supplier pages and priced pages.
+function slOn() { return !!(typeof cqFeat !== 'undefined' && cqFeat && cqFeat.supplierSafe); }
 // BUNDLE_PICS (logged in, behind its switch): a bundle folded into a scope still shows the client what they are getting:
 // its showpiece products (tapware, toilets, hot water …; the same list as the bundle's product links) go with the line
 // that carries the bundle, and the client page shows each one's picture, name and Reece link (no prices).
