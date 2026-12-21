@@ -1174,6 +1174,29 @@ body.dt .gq-kbd{display:inline-block;margin-left:8px;font-size:11px;opacity:.75;
 .dtt-side{display:flex;flex-direction:column;align-items:flex-end;font-size:12.5px;color:#6b7280;flex-shrink:0}.dtt-side b{color:#111827;font-size:14px}
 .dtt-bad .dtt-main b{color:#b91c1c}
 .dtt-note{font-size:13.5px;color:#6b7280;padding:6px 2px}
+/* TODAY_ARRANGE: masonry Today page, Arrange mode */
+.dtt-grid.ta{grid-template-columns:repeat(auto-fill,minmax(300px,1fr));grid-auto-rows:6px;grid-auto-flow:row dense;row-gap:0;column-gap:14px;align-items:start}
+.dtt-grid.ta>*{margin:0 0 14px;min-width:0}.dtt-grid.ta>[hidden]{display:none!important}
+.dtt-grid.ta>[data-size=s]{max-height:260px;overflow:auto}
+.dtt-grid.ta>.dtt-slot-tj .tj-card{margin:0}
+@media (max-width:700px){.dtt-grid.ta{grid-template-columns:1fr}}
+.ta-arrb{min-height:36px;padding:0 14px;border:0;border-radius:10px;background:rgba(255,255,255,.9);font:inherit;font-size:15px;font-weight:700;cursor:pointer;margin-left:auto}
+.ta-arrb+.dtt-ref{margin-left:8px}
+.ta-banner{display:flex;flex-wrap:wrap;align-items:center;gap:6px 14px;background:#fff7ed;border:2px dashed var(--orange);border-radius:14px;padding:10px 14px;margin:0 0 12px;color:#111827}
+.ta-banner b{font-size:17px}.ta-banner span{font-size:14px;color:#6b7280;flex:1}
+.ta-done{min-height:48px;padding:0 26px;border:0;border-radius:12px;background:#16a34a;color:#fff;font:inherit;font-size:17px;font-weight:700;cursor:pointer}
+.ta-arr .ta-card{outline:2px dashed #cbd5e1;outline-offset:2px;border-radius:18px}
+.ta-arr .ta-card.ta-hid{opacity:.45}
+.ta-bar{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:0 0 8px;padding:6px;background:#f1f5f9;border-radius:12px}
+.ta-bar button{min-height:40px;padding:0 12px;border:1px solid #cbd5e1;border-radius:10px;background:#fff;font:inherit;font-size:14px;cursor:pointer;color:#111827}
+.ta-bar .ta-h{cursor:grab;touch-action:none;font-weight:700;background:#111827;color:#fff;border-color:#111827;user-select:none;-webkit-user-select:none}
+.ta-sz{display:inline-flex;gap:4px}.ta-sz button.on{background:var(--orange);border-color:var(--orange);color:#fff;font-weight:700}
+.ta-bar .ta-hide{margin-left:auto}
+.ta-dragging{position:relative;z-index:50;box-shadow:0 12px 30px rgba(0,0,0,.3);opacity:.92;cursor:grabbing}
+.ta-drop-b{box-shadow:0 -6px 0 0 var(--orange)!important}.ta-drop-a{box-shadow:0 6px 0 0 var(--orange)!important}
+.ta-foot{display:flex;flex-wrap:wrap;gap:10px;align-items:center;background:#fff;border-radius:14px;padding:12px;margin:4px 0 0;color:#111827}
+.ta-hidlist{flex:1;display:flex;flex-wrap:wrap;gap:8px;align-items:center}.ta-hidlist span{color:#6b7280;font-size:14px}
+.ta-show,.ta-reset{min-height:44px;padding:0 14px;border:1px solid #cbd5e1;border-radius:12px;background:#fff;font:inherit;font-size:15px;cursor:pointer}
 .dtk{display:grid;grid-template-columns:1fr 1fr;gap:8px 20px;max-width:560px}.dtk div{display:flex;gap:12px;align-items:center}.dtk kbd{min-width:84px;padding:4px 8px;border:1px solid #cbd5e1;border-bottom-width:2px;border-radius:6px;background:#fff;font:600 13px ui-monospace,monospace;text-align:center}
 /* DESKTOP (Matt 10 Dec): the scrolling part of each screen is full width, so its scroll bar is at the window's right edge; content uses the full width */
 body.dt .screen,body.dt #screen-home{padding-left:0!important;padding-right:0!important}body.dt .screen>*{padding-left:28px!important;padding-right:28px!important}body.dt .screen>.k-wrap,body.dt .screen>.quote-wrap:has(>#qs-steps){padding-left:0!important;padding-right:0!important}body.dt .screen>.quote-wrap:has(>#qs-steps)>*,body.dt .k-wrap>*:not(.k-panels),body.dt .k-wrap .k-panel{padding-left:28px!important;padding-right:28px!important}
@@ -8134,7 +8157,7 @@ document.addEventListener('input', e => {
 // ── REPORT A PROBLEM ─────────────────────────────────────────────────────────
 // Logged-in staff only. Their words plus what the app knows (screen, version, phone, recent errors and — if
 // ticked — the job number and quote lines). Saved on our server and emailed to Matt. Never to ServiceM8.
-const APP_VERSION = '2026-12-21b pilot';   // bump on every release: logged-in phones see the change and refresh (nvCheck)
+const APP_VERSION = '2026-12-21c pilot';   // bump on every release: logged-in phones see the change and refresh (nvCheck)
 const RP_ERRORS = [];
 window.addEventListener('error', e => { RP_ERRORS.push(new Date().toISOString().slice(11, 19) + ' ' + String(e.message || 'error').slice(0, 200) + (e.filename ? ' @' + String(e.filename).split('/').pop() + ':' + e.lineno : '')); if (RP_ERRORS.length > 20) RP_ERRORS.shift(); });
 window.addEventListener('unhandledrejection', e => { RP_ERRORS.push(new Date().toISOString().slice(11, 19) + ' ' + String((e.reason && e.reason.message) || e.reason || 'rejected').slice(0, 200)); if (RP_ERRORS.length > 20) RP_ERRORS.shift(); });
@@ -13448,6 +13471,109 @@ function dttRender() {
   if (tj) box.querySelector('.dtt-slot-tj').appendChild(tj);
   if (tk) tk.classList.add('dtt-hide');
 }
+// ── TODAY PAGE: ARRANGE (TODAY_ARRANGE=on, Matt 21 Dec) ─────────────────────────────────────────────────────────
+// Each person arranges their own Today boxes: drag to move (mouse or finger), Small / Medium / Wide, Hide this box
+// (Hidden list at the bottom of Arrange brings it back), Reset to standard layout. Saved on the server for their login,
+// so it follows them across devices. Tight "masonry" layout: boxes flow up into free space and use the full width.
+// Only the boxes a person can already see are ever drawn (the server also drops any they can't see). Also on iPad
+// (same people as the desktop Today page). Off = /today/layout answers 404 and the page is exactly as before.
+let taLayout, taFor = '', taArr = false, taDrag = null, taPend = false, taResetArm = 0;
+const TA_NAMES = { tj: '🧰 Your jobs today', fu: '📞 Follow-up calls', acc: '🎉 Recently accepted', tk: '✅ My tasks due', al: '🔔 Alerts', kl: '🏖️ Time off' };
+function taOn() { return !!(taLayout && taLayout.on && CURRENT_USER && taFor === CURRENT_USER.id); }
+function taTablet() { return taOn() && !!CURRENT_USER.desktop && (/iPad/.test(navigator.userAgent || '') || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1)) && window.innerWidth >= 700; }
+async function taFetch() {
+  if (!CURRENT_USER) return; if (taFor === CURRENT_USER.id && taLayout !== undefined) return;
+  taFor = CURRENT_USER.id; taLayout = null;
+  try { taLayout = await authFetch('/today/layout'); } catch (e) { taLayout = null; }
+}
+async function taSave(cards, reset) {
+  try { taLayout = await authFetch('/today/layout', { method: 'POST', body: JSON.stringify(reset ? { reset: true } : { cards }) }); }
+  catch (e) { showToast('Couldn\'t save the layout just now: ' + e.message); }
+  dttRender();
+}
+function taEl(grid, id) { return id === 'tj' ? grid.querySelector('.dtt-slot-tj') : grid.querySelector('#dtt-' + id); }
+function taApply(box) {
+  const grid = box.querySelector('.dtt-grid'); if (!grid) return;
+  grid.classList.toggle('ta', taOn()); box.classList.toggle('ta-arr', taOn() && taArr);
+  if (!taOn()) return;
+  const slot = grid.querySelector('.dtt-slot-tj'); if (slot && !slot.children.length) slot.hidden = true;
+  const prev = typeof homeRole === 'function' && typeof realRole === 'function' && homeRole() !== realRole() && taLayout.byRole && taLayout.byRole[homeRole()];   // owner's View as Office / Tech: that role's standard, no Arrange
+  if (prev) taArr = false;
+  const shown = [], list = prev || taLayout.cards;
+  if (prev) for (const e of grid.children) if (!e.classList.contains('dtt-slot-tj') || e.querySelector('.tj-card')) { const id = e.classList.contains('dtt-slot-tj') ? 'tj' : String(e.id || '').replace(/^dtt-/, ''); if (!prev.some(c => c.id === id)) e.hidden = true; }
+  for (const c of list) {
+    const e = taEl(grid, c.id); if (!e || (c.id === 'tj' && !e.querySelector('.tj-card'))) continue;
+    e.dataset.ta = c.id; e.dataset.size = c.size; e.classList.add('ta-card'); e.classList.toggle('ta-hid', c.hidden);
+    e.hidden = c.hidden && !taArr; grid.appendChild(e); shown.push(c);
+    const old = e.querySelector(':scope > .ta-bar'); if (old) old.remove();
+    if (taArr) e.insertAdjacentHTML('afterbegin', '<div class="ta-bar"><button type="button" class="ta-h" data-tah aria-label="Drag ' + escHtml(TA_NAMES[c.id] || '') + '">⠿ Drag</button><span class="ta-sz">'
+      + [['s', 'Small'], ['m', 'Medium'], ['w', 'Wide']].map(([k, l]) => '<button type="button" data-tasize="' + k + '"' + (c.size === k ? ' class="on"' : '') + '>' + l + '</button>').join('') + '</span>'
+      + (c.hidden ? '<button type="button" class="ta-hide" data-tashow="' + c.id + '">👁 Show</button>' : '<button type="button" class="ta-hide" data-tahide>🙈 Hide this box</button>') + '</div>');
+  }
+  const top = box.querySelector('.dtt-top');
+  if (top && !prev && !top.querySelector('[data-taarr]')) top.querySelector('.dtt-ref').insertAdjacentHTML('beforebegin', '<button type="button" class="ta-arrb" data-taarr>' + (taArr ? '✓ Done' : '⠿ Arrange') + '</button>');
+  box.querySelectorAll('.ta-banner,.ta-foot').forEach(x => x.remove());
+  if (taArr) {
+    top.insertAdjacentHTML('afterend', '<div class="ta-banner"><b>Drag the boxes to where you want them</b><span>Use ⠿ Drag to move a box. Small, Medium or Wide changes its size.</span><button type="button" class="ta-done" data-tadone>✓ Done</button></div>');
+    const hid = shown.filter(c => c.hidden);
+    grid.insertAdjacentHTML('afterend', '<div class="ta-foot"><div class="ta-hidlist"><b>Hidden boxes</b>' + (hid.length ? hid.map(c => '<button type="button" class="ta-show" data-tashow="' + c.id + '">👁 Show ' + escHtml(TA_NAMES[c.id] || c.id) + '</button>').join('') : '<span>None. Every box is showing.</span>') + '</div>'
+      + '<button type="button" class="ta-reset" data-tareset>' + (taResetArm > Date.now() ? 'Tap again to reset' : '↺ Reset to standard layout') + '</button><button type="button" class="ta-done" data-tadone>✓ Done</button></div>');
+  }
+  taMasonry(grid);
+}
+const TA_ROW = 6, TA_GAP = 14;
+function taMasonry(grid) {
+  const one = getComputedStyle(grid).gridTemplateColumns.split(' ').length <= 1;
+  for (const e of grid.children) { if (e.hidden) continue; e.style.gridRowEnd = 'span ' + Math.max(1, Math.ceil((e.getBoundingClientRect().height + TA_GAP) / TA_ROW)); e.style.gridColumn = e.dataset.size === 'w' && !one ? 'span 2' : ''; }
+  if (!grid._taRo && window.ResizeObserver) { grid._taRo = new ResizeObserver(() => { clearTimeout(grid._taT); grid._taT = setTimeout(() => taMasonry(grid), 30); }); }
+  if (grid._taRo) for (const e of grid.children) grid._taRo.observe(e);
+}
+function taCards() {   // the layout as now shown on the page (boxes not on the page keep their place)
+  const grid = document.querySelector('#dt-today .dtt-grid'), onPage = grid ? [...grid.children].filter(e => e.dataset.ta).map(e => e.dataset.ta) : [];
+  const byId = Object.fromEntries(taLayout.cards.map(c => [c.id, { ...c }])), q = onPage.slice();
+  return taLayout.cards.map(c => byId[onPage.includes(c.id) ? q.shift() : c.id]);
+}
+function taSet(id, patch) { const cards = taCards().map(c => c.id === id ? { ...c, ...patch } : c); taLayout.cards = cards; taSave(cards); }
+document.addEventListener('click', e => {
+  const box = e.target.closest && e.target.closest('#dt-today'); if (!box || !taOn()) return;
+  const t = e.target.closest('[data-taarr],[data-tadone],[data-tasize],[data-tahide],[data-tashow],[data-tareset]');
+  if (!t) { if (taArr && e.target.closest('.ta-card')) { e.stopPropagation(); e.preventDefault(); } return; }   // Arrange: the boxes don't open
+  e.stopPropagation(); e.preventDefault();
+  if (t.dataset.taarr !== undefined) { taArr = !taArr; return dttRender(); }
+  if (t.dataset.tadone !== undefined) { taArr = false; return dttRender(); }
+  if (t.dataset.tashow) return taSet(t.dataset.tashow, { hidden: false });
+  const card = t.closest('.ta-card');
+  if (t.dataset.tasize && card) return taSet(card.dataset.ta, { size: t.dataset.tasize });
+  if (t.dataset.tahide !== undefined && card) return taSet(card.dataset.ta, { hidden: true });
+  if (t.dataset.tareset !== undefined) { if (taResetArm > Date.now()) { taResetArm = 0; return taSave(null, true); } taResetArm = Date.now() + 4000; return dttRender(); }
+}, true);
+// drag: pointer events (mouse, finger, pen); a thick orange bar shows where the box will land
+document.addEventListener('pointerdown', e => {
+  const h = e.target.closest && e.target.closest('#dt-today [data-tah]'); if (!h || !taArr) return;
+  const card = h.closest('.ta-card'), r = card.getBoundingClientRect(); e.preventDefault();
+  taDrag = { card, id: card.dataset.ta, x0: e.clientX, y0: e.clientY, target: null, after: false, pid: e.pointerId };
+  card.classList.add('ta-dragging'); try { h.setPointerCapture(e.pointerId); } catch (er) {}
+  card.style.width = r.width + 'px';
+});
+document.addEventListener('pointermove', e => {
+  if (!taDrag || e.pointerId !== taDrag.pid) return; e.preventDefault();
+  const d = taDrag; d.card.style.transform = 'translate(' + (e.clientX - d.x0) + 'px,' + (e.clientY - d.y0) + 'px)';
+  d.card.style.pointerEvents = 'none'; const under = document.elementFromPoint(e.clientX, e.clientY); d.card.style.pointerEvents = '';
+  const tgt = under && under.closest && under.closest('#dt-today .ta-card');
+  document.querySelectorAll('.ta-drop-b,.ta-drop-a').forEach(x => x.classList.remove('ta-drop-b', 'ta-drop-a'));
+  if (tgt && tgt !== d.card) { const tr = tgt.getBoundingClientRect(); d.after = e.clientY > tr.top + tr.height / 2; d.target = tgt; tgt.classList.add(d.after ? 'ta-drop-a' : 'ta-drop-b'); } else d.target = null;
+}, { passive: false });
+function taDrop(e) {
+  if (!taDrag || (e && e.pointerId !== taDrag.pid)) return; const d = taDrag; taDrag = null;
+  document.querySelectorAll('.ta-drop-b,.ta-drop-a').forEach(x => x.classList.remove('ta-drop-b', 'ta-drop-a'));
+  d.card.classList.remove('ta-dragging'); d.card.style.transform = ''; d.card.style.width = '';
+  if (d.target && d.target.parentNode) { d.target.parentNode.insertBefore(d.card, d.after ? d.target.nextSibling : d.target); const cards = taCards(); taLayout.cards = cards; taSave(cards); }
+  else if (taPend) { taPend = false; dttRender(); }
+}
+document.addEventListener('pointerup', taDrop); document.addEventListener('pointercancel', taDrop);
+{ const taBase = dttRender; dttRender = function () { if (taDrag) { taPend = true; return; } const r = taBase.apply(this, arguments); try { const box = document.getElementById('dt-today'); if (box && !box.hidden) taApply(box); } catch (e) { console.log('Arrange:', e.message); } return r; }; }
+{ const taOnBase = dttOn; dttOn = function () { return taOnBase() || taTablet(); }; }
+if (typeof renderHome === 'function') { const taRh = renderHome; renderHome = function () { const r = taRh.apply(this, arguments); taFetch().then(() => { if (taOn()) dttLoad(false); }).catch(() => {}); return r; }; }
 function dttQuotes(status, q) { if (typeof qpState === 'undefined') return; qpState.q = q || ''; qpState.status = status || ''; qpState.sort = status === 'Needs a follow-up call' ? 'old' : 'new'; qpOpen(); }
 document.addEventListener('click', e => {
   const box = e.target.closest && e.target.closest('#dt-today'); if (!box) return;
