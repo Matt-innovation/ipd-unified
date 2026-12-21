@@ -8132,7 +8132,7 @@ document.addEventListener('input', e => {
 // ── REPORT A PROBLEM ─────────────────────────────────────────────────────────
 // Logged-in staff only. Their words plus what the app knows (screen, version, phone, recent errors and — if
 // ticked — the job number and quote lines). Saved on our server and emailed to Matt. Never to ServiceM8.
-const APP_VERSION = '2026-12-19b pilot';   // bump on every release: logged-in phones see the change and refresh (nvCheck)
+const APP_VERSION = '2026-12-21a pilot';   // bump on every release: logged-in phones see the change and refresh (nvCheck)
 const RP_ERRORS = [];
 window.addEventListener('error', e => { RP_ERRORS.push(new Date().toISOString().slice(11, 19) + ' ' + String(e.message || 'error').slice(0, 200) + (e.filename ? ' @' + String(e.filename).split('/').pop() + ':' + e.lineno : '')); if (RP_ERRORS.length > 20) RP_ERRORS.shift(); });
 window.addEventListener('unhandledrejection', e => { RP_ERRORS.push(new Date().toISOString().slice(11, 19) + ' ' + String((e.reason && e.reason.message) || e.reason || 'rejected').slice(0, 200)); if (RP_ERRORS.length > 20) RP_ERRORS.shift(); });
@@ -14687,7 +14687,7 @@ async function brSave(i, confirmed) {
     if (!confirmed) {
       const list = await authFetch('/bundle-builder/list'), b = (list.bundles || []).find(x => x.key === i.id || x.uuid === i.id);
       if (!b) return show('This bundle is not in the Bundle builder list, so it cannot be saved here.', true);
-      const d = await authFetch('/bundle-builder/drafts', { method: 'POST', body: JSON.stringify({ id: brEd.draftId, editOf: b.key, name: b.name, code: String(b.code).trim(), description: b.description || '', category: b.category, parts: keep.map(l => ({ code: l.code, name: l.name, qty: l.qty, costEx: l.cost, sellInc: brR2(l.sell) })), labour: [], priceInc }) });
+      const d = await authFetch('/bundle-builder/drafts', { method: 'POST', body: JSON.stringify({ id: brEd.draftId, editOf: b.key, ...brTextBody(b), code: String(b.code).trim(), category: b.category, parts: keep.map(l => ({ code: l.code, name: l.name, qty: l.qty, costEx: l.cost, sellInc: brR2(l.sell) })), labour: [], priceInc }) });
       brEd.draftId = d.draft.draftId; brKeep();
       if (mode !== 'on') return show('✓ Saved as a draft in the app (every version kept). ServiceM8 is not changed: saving to ServiceM8 is waiting for Matt\'s OK.');
       const p = await authFetch('/bundle-builder/drafts/' + brEd.draftId + '/publish', { method: 'POST', body: '{}' }), w = p.would || {}, miss = (w.servicem8 && w.servicem8.missing) || [];
@@ -14750,6 +14750,309 @@ function brInput(e) {
 }
 function brKey(e) { if (e.key === 'Enter' && e.target.id === 'br-q') { const b = document.querySelector('#br-res [data-brjump]'); if (b) { e.preventDefault(); brJump(b.dataset.brjump); } } }
 function brChange(e) { if (e.target.dataset && e.target.dataset.brpick && e.target.value) brJump(e.target.value); }
+
+// ── BUNDLE_COPY (Matt 21 Dec 2026; owners only; server switch BUNDLE_COPY → cqFeat.bundleCopy; off = everything as before) ──
+// In ServiceM8 a bundle's own text is what the client sees: its first line is the bundle NAME and the lines under it are
+// its DESCRIPTION. Before this, Bundle review's Edit had no name or description box, and the Bundle builder's Description
+// box only went to the app's own notes (never to ServiceM8). Now:
+// 1. Bundle builder (Edit) and Bundle review (✏️ Edit): big Name and Description boxes; a changed name or description is
+//    saved as the ServiceM8 text (first line + the lines under it), with the usual check, backup, read back and Undo.
+// 2. "📄 Copy this bundle" (builder list and the review card): a NEW draft with every line, quantity and sell price copied,
+//    named "Copy of …", with an empty code box. The original is never changed. In the copy: rename, description, code
+//    (prefix rule + "already used" warning), Qty / Sell each / 🗑 Remove / 🔁 Swap a product / ＋ Add a line, GP live
+//    (hot water 55% with major equipment $550+ cost set aside; construction 45%; maintenance 55%), a labour check (Tech
+//    min $250 for the first hour, $229/hr after, apprentice $100/hr; nothing is changed for you), Save as draft, then a
+//    big "Create this bundle" → check screen → green Yes. ServiceM8 is written only when the server allows it
+//    (BUNDLE_COPY_SM8, Matt's OK); until then: "Ready; waiting for Matt's OK".
+function bcyOn() { return !!(typeof CURRENT_USER !== 'undefined' && CURRENT_USER && typeof cqFeat !== 'undefined' && cqFeat && cqFeat.bundleCopy && (CURRENT_USER.role === 'owner' || CURRENT_USER.canManageUsers)); }
+function bcySplit(text) { const L = String(text || '').split(/\r?\n| \| /).map(x => x.replace(/\s+/g, ' ').trim()).filter(Boolean); return { name: L[0] || '', desc: L.slice(1).join('\n') }; }
+const BCY_CATS = ['Hot water', 'Toilets', 'Taps and mixers', 'Leaks and repairs', 'Drainage', 'Gas', 'Kitchen', 'Bathroom', 'Removals and cap-off', 'Other'];
+const BCY_CONSTRUCTION = ['Bathroom', 'Kitchen', 'Removals and cap-off'];
+let bcyEd = null, bcyMsg = '', bcySwapKey = null, bcyRes = [], bcyT = null, bcyCodeT = null, bcyCheck = null, bcyView = 'edit';
+function bcyIsHW(e) { return !!e && (e.category === 'Hot water' || /^bhw/i.test(String(e.code || e.origCode || '').trim())); }
+function bcyTarget(e) { return bcyIsHW(e) ? 0.55 : BCY_CONSTRUCTION.includes(e.category) ? 0.45 : 0.55; }
+function bcyStyle() {
+  if (document.getElementById('bcy-style')) return;
+  const st = document.createElement('style'); st.id = 'bcy-style';
+  st.textContent = '#bcy-back{position:fixed;inset:0;z-index:9200;background:#f3f3f1;color:#111827;overflow-y:auto;-webkit-overflow-scrolling:touch;padding:max(10px,env(safe-area-inset-top)) 10px max(28px,env(safe-area-inset-bottom));font-size:17px}'
+    + '#bcy-back *{box-sizing:border-box}#bcy-in{max-width:680px;margin:0 auto}.bcy-head{display:flex;align-items:center;gap:10px;margin:0 0 10px}.bcy-head b{font-size:20px;flex:1}'
+    + '.bcy-x{min-height:48px;min-width:48px;border-radius:12px;border:1px solid #d1d5db;background:#fff;font-size:18px}'
+    + '.bcy-card{background:#fff;border-radius:16px;padding:14px;box-shadow:0 1px 4px rgba(0,0,0,.1);margin:0 0 12px}'
+    + '.bcy-f{display:block;font-weight:700;margin:0 0 12px;font-size:16px}.bcy-f input,.bcy-f textarea,.bcy-f select{display:block;width:100%;margin-top:6px;font-size:18px;padding:12px;border:2px solid #d1d5db;border-radius:12px;background:#fff;color:#111827;font-family:inherit;font-weight:400}'
+    + '.bcy-f input{min-height:52px}.bcy-f textarea{min-height:150px;line-height:1.4}.bcy-hint{font-size:15px;margin:-6px 0 12px;color:#374151}.bcy-hint.bad{color:#b91c1c;font-weight:700}.bcy-hint.good{color:#15803d;font-weight:700}'
+    + '.bcy-sec{font-weight:800;margin:14px 0 6px;font-size:16px;color:#374151}.bcy-row{border:1px solid #e5e7eb;border-radius:12px;padding:10px;margin:0 0 8px;background:#fff}.bcy-row.gone{opacity:.55;text-decoration:line-through}'
+    + '.bcy-rn{font-weight:700;overflow-wrap:anywhere}.bcy-rc{font-size:14px;color:#4b5563;margin:2px 0 6px;overflow-wrap:anywhere}.bcy-ed{display:grid;grid-template-columns:1fr 1fr;gap:8px}.bcy-ed label{font-size:14px;font-weight:700}'
+    + '.bcy-ed input{display:block;width:100%;font-size:18px;min-height:48px;padding:8px;border:2px solid #d1d5db;border-radius:10px;margin-top:4px}.bcy-rv{font-size:14px;color:#374151;margin:6px 0}'
+    + '.bcy-btns{display:flex;flex-wrap:wrap;gap:8px}.bcy-small{min-height:46px;padding:8px 12px;border-radius:12px;border:1px solid #d1d5db;background:#fff;font-size:16px;color:#111827}'
+    + '.bcy-big{display:block;width:100%;min-height:58px;margin:10px 0 0;border:0;border-radius:14px;font-size:19px;font-weight:800;color:#fff;background:#1d4ed8}.bcy-big.go{background:#15803d}.bcy-big.ghost{background:#fff;color:#111827;border:2px solid #d1d5db}'
+    + '.bcy-tl{display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;padding:6px 0;border-top:1px solid #eee;font-size:15px}.bcy-good{color:#15803d}.bcy-bad{color:#b91c1c}'
+    + '.bcy-warn{background:#fff7ed;border:1px solid #fdba74;border-radius:12px;padding:10px;margin:8px 0;font-size:15px}.bcy-ok{background:#f0fdf4;border:1px solid #86efac;border-radius:12px;padding:10px;margin:8px 0;font-size:15px}'
+    + '.bcy-res button{display:block;width:100%;text-align:left;min-height:52px;padding:8px 10px;margin:0 0 6px;border:1px solid #d1d5db;border-radius:12px;background:#fff;font-size:16px;color:#111827}'
+    + '.bcy-swap{background:#eff6ff;border:2px solid #93c5fd;border-radius:12px;padding:10px;margin:8px 0}'
+    + '.bcy-copybtn{background:#fff!important;color:#1d4ed8!important;border:2px solid #1d4ed8!important}'
+    + '.bb-f.bcy-bigf input,.bb-f.bcy-bigf textarea,.br-text input,.br-text textarea{font-size:18px!important;min-height:52px;padding:12px!important;border-radius:12px}.bb-f.bcy-bigf textarea,.br-text textarea{min-height:140px!important}'
+    + '.br-text{display:block;font-weight:700;margin:0 0 10px}.br-text input,.br-text textarea{display:block;width:100%;margin-top:6px;border:2px solid #d1d5db;font-family:inherit;font-weight:400}';
+  document.head.appendChild(st);
+}
+function bcyKeep() { if (bcyEd) try { localStorage.setItem('bcyEd', JSON.stringify(bcyEd)); } catch (e) {} }
+function bcyNew(src) {   // src: {key, name (ServiceM8 text), code, category, lines}
+  const t = bcySplit(src.name);
+  bcyEd = { draftId: null, copyOf: src.key, origName: t.name, origCode: String(src.code || '').trim(), name: 'Copy of ' + t.name, desc: t.desc, code: '', category: BCY_CATS.includes(src.category) ? src.category : 'Other',
+    lines: (src.lines || []).map((l, k) => ({ key: 'c' + k, code: String(l.code || '').trim(), name: String(l.name || '').trim(), qty: Number(l.qty) || 0, cost: Number(l.cost) || 0, sell: Number(l.sell) || 0, uuid: l.uuid || '', source: l.source || '' })) };
+  bcyMsg = ''; bcySwapKey = null; bcyCheck = null; bcyView = 'edit'; bcyKeep(); bcyOpen();
+}
+async function bcyFromBuilder(key) {
+  const b = bbData && bbData.bundles ? bbData.bundles.find(x => x.key === key) : null; if (!b) return;
+  let lines = null;
+  if (b.uuid) { try { const c = await (await fetch(PROXY + '/bundle-costs?bundle=' + encodeURIComponent(b.uuid))).json(); if (Array.isArray(c.parts)) lines = c.parts.map(p => ({ code: p.code, name: p.name, qty: p.qty, cost: p.unit, sell: p.sell, uuid: p.uuid, source: p.source })); } catch (e) {} }
+  if (!lines) lines = (b.parts || []).filter(p => p.code).map(p => ({ code: p.code, name: p.name, qty: p.qty, cost: 0, sell: 0, uuid: p.uuid }));
+  bcyNew({ key: b.key, name: b.sm8Name || b.name, code: b.code, category: b.category, lines });
+}
+function bcyFromReview(i) { const lines = brLines(i); if (!lines) return; bcyNew({ key: i.id, name: String(i.name || ''), code: i.code, category: i.category || (brIsHW(i) ? 'Hot water' : 'Other'), lines: lines.filter(l => !l.removed) }); }
+function bcyFromDraft(d) {
+  const lines = (d.parts || []).map((p, k) => ({ key: 'd' + k, code: p.code, name: p.name, qty: p.qty, cost: p.costEx, sell: p.sellInc, uuid: p.uuid || '' }));
+  bcyEd = { draftId: d.draftId, copyOf: d.copyOf, origName: d.copyOfName || '', origCode: '', name: d.name, desc: d.description || '', code: d.code || '', category: d.category || 'Other', lines };
+  bcyMsg = ''; bcySwapKey = null; bcyCheck = null; bcyView = 'edit'; bcyKeep(); bcyOpen();
+}
+function bcyOpen() {
+  bcyStyle(); let back = document.getElementById('bcy-back');
+  if (!back) { back = document.createElement('div'); back.id = 'bcy-back'; document.body.appendChild(back); back.addEventListener('click', bcyClick); back.addEventListener('input', bcyInput); back.addEventListener('change', bcyInput); }
+  back.hidden = false; bcyRender(); bcyCodeSoon();
+}
+function bcyClose() { const b = document.getElementById('bcy-back'); if (b) b.hidden = true; }
+function bcyLabourCheck(lines) {
+  const L = lines.filter(l => !l.removed && l.qty > 0), t = l => (l.code || '') + ' ' + (l.name || ''), out = [];
+  const min = L.filter(l => /tech\s*min/i.test(t(l))), hr = L.filter(l => !/tech\s*min/i.test(t(l)) && (/^tech\s*[12]\b/i.test(l.code || '') || /technician labou?r/i.test(l.name || ''))), ap = L.filter(l => /apprentice/i.test(t(l)));
+  for (const l of min) if (brR2(l.sell) !== 250) out.push('Tech min labour charge is ' + brCash(l.sell) + ' here. The rule is $250 (covers the first hour onsite).');
+  for (const l of hr) if (brR2(l.sell) !== 229) out.push('Extra tech time is ' + brCash(l.sell) + ' an hour here. The rule is $229 an hour.');
+  for (const l of ap) if (brR2(l.sell) !== 100) out.push('Apprentice time is ' + brCash(l.sell) + ' an hour here. The rule is $100 an hour.');
+  if (hr.length && !min.length) out.push('There is tech time but no Tech min labour charge ($250, covers the first hour onsite).');
+  if (!min.length && !hr.length && !ap.length) out.push('No labour line in this bundle.');
+  return out;
+}
+function bcySums() { return brSums(bcyEd.lines, bcyIsHW(bcyEd)); }
+function bcyTotalsHtml() {
+  const hw = bcyIsHW(bcyEd), s = bcySums(), tgt = bcyTarget(bcyEd), hasEq = !!s.by.equip;
+  const line = (lbl, v, t) => { const g = brGp(v.sell, v.cost); return '<div class="bcy-tl"><span>' + lbl + '</span><span>cost ' + brCash(v.cost) + ' ex · sell ' + brCash(v.sell) + ' inc · GP <b class="' + (t == null || g == null ? '' : g >= t - 1e-9 ? 'bcy-good' : 'bcy-bad') + '">' + brPct(g) + '</b>' + (t != null ? ' (target ' + brPct(t) + ')' : '') + '</span></div>'; };
+  return line('Whole bundle', s.all, hw && hasEq ? null : tgt) + (hw && hasEq ? line('Judged with the unit ($550+ cost) set aside', s.rest, tgt) : '')
+    + (s.by.allow ? '<div class="bcy-tl"><span>Materials allowance</span><span>included in the GP ✓</span></div>' : '')
+    + '<div class="bcy-tl"><span><b>Bundle price</b></span><b>' + brCash(s.all.sell) + ' inc GST</b></div>';
+}
+function bcyLinesHtml() {
+  const hw = bcyIsHW(bcyEd); let h = '';
+  for (const [k, title] of BR_SECT) {
+    const L = bcyEd.lines.filter(l => brKind(l, hw) === k); if (!L.length) continue;
+    h += '<div class="bcy-sec">' + title + '</div>';
+    for (const l of L) {
+      h += '<div class="bcy-row' + (l.removed ? ' gone' : '') + '" data-bcyline="' + l.key + '"><div class="bcy-rn">' + escHtml(l.name || '(no name)') + '</div><div class="bcy-rc">' + escHtml(l.code || 'no code') + (l.swappedFrom ? ' · <b>swapped</b> (was ' + escHtml(l.swappedFrom) + ')' : '') + (l.added ? ' · <b>added</b>' : '') + (l.removed ? ' · <b>removed</b>' : '') + '</div>';
+      if (!l.removed) h += '<div class="bcy-ed"><label>Qty<input type="number" inputmode="decimal" min="0" step="any" data-bcyf="qty" value="' + l.qty + '"></label><label>Sell each (inc GST)<input type="number" inputmode="decimal" min="0" step="0.01" data-bcyf="sell" value="' + brR2(l.sell) + '"></label></div>';
+      h += '<div class="bcy-rv">cost ' + brCash(l.cost) + ' each · line <span data-bcylt>' + brCash(l.sell * l.qty) + '</span> · GP <b data-bcylg>' + brPct(brGp(l.sell * l.qty, l.cost * l.qty)) + '</b></div>';
+      h += '<div class="bcy-btns">' + (l.removed ? '' : '<button type="button" class="bcy-small" data-bcyswap="' + l.key + '">🔁 Swap a product</button>') + '<button type="button" class="bcy-small" data-bcyrm="' + l.key + '">' + (l.removed ? '↩ Put it back' : '🗑 Remove') + '</button></div>';
+      if (bcySwapKey === l.key) h += '<div class="bcy-swap"><b>🔁 Swap “' + escHtml(l.name) + '” for:</b><input type="search" id="bcy-swapq" class="bcy-q" placeholder="Type the new product: name or code" autocomplete="off" style="display:block;width:100%;font-size:18px;min-height:52px;padding:10px;border:2px solid #93c5fd;border-radius:12px;margin:8px 0"><div class="bcy-res" id="bcy-res"></div><button type="button" class="bcy-small" data-bcyswapx="1">✕ Cancel swap</button><div class="bcy-hint">The quantity stays ' + l.qty + '. Everything else in the bundle stays the same.</div></div>';
+      h += '</div>';
+    }
+  }
+  return h || '<div class="bcy-hint">No lines yet.</div>';
+}
+function bcyCodeHint() {
+  const c = bcyCheck; if (!bcyEd.code) return '<div class="bcy-hint" id="bcy-codehint">Give it its own new code' + (bcyEd.origCode ? ' (the original is ' + escHtml(bcyEd.origCode) + '; start with the same prefix, e.g. ' + escHtml((typeof BUNDLE_PREFIXES !== 'undefined' ? (BUNDLE_PREFIXES.map(p => p[0]).filter(p => bcyEd.origCode.toUpperCase().startsWith(p)).sort((a, b) => b.length - a.length)[0] || 'B') : 'B')) + '…)' : '') + '.</div>';
+  if (!c || c.code !== bcyEd.code.toUpperCase().replace(/[^A-Z0-9-]/g, '')) return '<div class="bcy-hint" id="bcy-codehint">Checking the code…</div>';
+  if (!c.valid) return '<div class="bcy-hint bad" id="bcy-codehint">⚠️ Letters, numbers and - only (2 to 30), e.g. BHWDUX315.</div>';
+  if (c.taken) return '<div class="bcy-hint bad" id="bcy-codehint">⚠️ ' + escHtml(c.code) + ' is already used in ' + escHtml(c.where) + (c.takenBy ? ' (“' + escHtml(c.takenBy) + '”)' : '') + '. Pick another code.</div>';
+  if (!c.prefixOk) return '<div class="bcy-hint bad" id="bcy-codehint">⚠️ ' + escHtml(c.code) + ' doesn’t start with one of our bundle prefixes (e.g. BHW, BTAP, BWC). <button type="button" class="bcy-small" data-bcypre="1">See the prefixes</button></div>';
+  return '<div class="bcy-hint good" id="bcy-codehint">✓ ' + escHtml(c.code) + ' is free · prefix ' + escHtml(c.prefix) + '</div>';
+}
+function bcyRender() {
+  const back = document.getElementById('bcy-back'); if (!back || back.hidden || !bcyEd) return;
+  const keepY = back.scrollTop;
+  let h = '<div id="bcy-in"><div class="bcy-head"><button type="button" class="bcy-x" data-bcyclose="1" aria-label="Close">✕</button><b>📄 New bundle (a copy)</b></div>';
+  if (bcyView === 'check') h += bcyCheckHtml();
+  else {
+    h += '<div class="bcy-ok">Copied from <b>' + escHtml(bcyEd.origName || 'a bundle') + '</b>' + (bcyEd.origCode ? ' (' + escHtml(bcyEd.origCode) + ')' : '') + '. The original is not changed.</div>'
+      + '<div class="bcy-card"><label class="bcy-f">Bundle name (first line the client sees)<input id="bcy-name" maxlength="200" value="' + escHtml(bcyEd.name) + '"></label>'
+      + '<label class="bcy-f">Description (the lines under the name)<textarea id="bcy-desc" rows="6" maxlength="2000">' + escHtml(bcyEd.desc) + '</textarea></label>'
+      + '<label class="bcy-f">Code (new)<input id="bcy-code" maxlength="30" autocapitalize="characters" autocomplete="off" value="' + escHtml(bcyEd.code) + '" placeholder="e.g. BHWDUX315"></label>' + bcyCodeHint()
+      + '<label class="bcy-f">Category (sets the GP target)<select id="bcy-cat">' + BCY_CATS.map(c => '<option' + (c === bcyEd.category ? ' selected' : '') + '>' + escHtml(c) + '</option>').join('') + '</select></label></div>'
+      + '<div class="bcy-card"><b>Lines</b>' + bcyLinesHtml()
+      + '<div class="bcy-sec">＋ Add a line</div><input type="search" id="bcy-addq" placeholder="Type a product name or code" autocomplete="off" style="display:block;width:100%;font-size:18px;min-height:52px;padding:10px;border:2px solid #d1d5db;border-radius:12px"><div class="bcy-res" id="bcy-addres"></div></div>'
+      + '<div class="bcy-card"><b>Price and GP</b><div id="bcy-tot">' + bcyTotalsHtml() + '</div><div id="bcy-lab">' + bcyLabHtml() + '</div></div>'
+      + (bcyMsg ? '<div class="bcy-card" id="bcy-msg">' + bcyMsg + '</div>' : '')
+      + '<button type="button" class="bcy-big ghost" data-bcysave="1">💾 Save as draft</button><button type="button" class="bcy-big" data-bcycreate="1">✅ Create this bundle…</button>'
+      + '<div class="bcy-hint" style="margin-top:10px">Save as draft keeps it in the app only (every version kept). Nothing goes to ServiceM8 until you tap Create this bundle and then the green Yes.</div>';
+  }
+  back.innerHTML = h + '</div>'; back.scrollTop = keepY;
+  const sq = document.getElementById('bcy-swapq'); if (sq && bcySwapKey) sq.focus();
+}
+function bcyLabHtml() { const w = bcyLabourCheck(bcyEd.lines); return w.length ? '<div class="bcy-warn"><b>Labour check</b> (nothing is changed for you)<ul>' + w.map(x => '<li>' + escHtml(x) + '</li>').join('') + '</ul></div>' : '<div class="bcy-ok">✓ Labour follows the rule (Tech min $250 for the first hour, $229/hr after, apprentice $100/hr).</div>'; }
+function bcyLive() {   // update numbers without redrawing the box being typed in
+  const back = document.getElementById('bcy-back'); if (!back) return;
+  for (const row of back.querySelectorAll('[data-bcyline]')) { const l = bcyEd.lines.find(x => x.key === row.dataset.bcyline); if (!l) continue; const a = row.querySelector('[data-bcylt]'), b = row.querySelector('[data-bcylg]'); if (a) a.textContent = brCash(l.sell * l.qty); if (b) b.textContent = brPct(brGp(l.sell * l.qty, l.cost * l.qty)); }
+  const t = document.getElementById('bcy-tot'); if (t) t.innerHTML = bcyTotalsHtml();
+  const lb = document.getElementById('bcy-lab'); if (lb) lb.innerHTML = bcyLabHtml();
+}
+function bcyBody() {
+  const keep = bcyEd.lines.filter(l => !l.removed && l.qty > 0);
+  return { id: bcyEd.draftId || undefined, copyOf: bcyEd.copyOf, textMode: 'sm8', name: bcyEd.name.trim(), description: bcyEd.desc, code: bcyEd.code.trim().toUpperCase(), category: bcyEd.category,
+    parts: keep.map(l => ({ code: l.code, name: l.name, qty: l.qty, costEx: l.cost, sellInc: brR2(l.sell), ...(l.cost >= 550 && bcyIsHW(bcyEd) ? { equip: true } : {}) })), labour: [], priceInc: brR2(keep.reduce((t, l) => t + l.sell * l.qty, 0)) };
+}
+async function bcySave(quiet) {
+  if (!bcyEd.name.trim()) { bcyMsg = '⚠️ Give the bundle a name.'; bcyRender(); return false; }
+  if (!bcyEd.lines.some(l => !l.removed && l.qty > 0)) { bcyMsg = '⚠️ A bundle needs at least one line.'; bcyRender(); return false; }
+  try { const j = await authFetch('/bundle-builder/drafts', { method: 'POST', body: JSON.stringify(bcyBody()) }); bcyEd.draftId = j.draft.draftId; bcyKeep(); if (!quiet) { bcyMsg = '✓ Saved as a draft in the app (every version kept). ServiceM8 is not changed.'; bcyRender(); } if (typeof bbLoad === 'function' && document.getElementById('bb-back') && !document.getElementById('bb-back').hidden) bbLoad(); return true; }
+  catch (e) { bcyMsg = '⚠️ Not saved: ' + escHtml(e.message); bcyRender(); return false; }
+}
+let bcyPrev = null;
+function bcyCheckHtml() {
+  const keep = bcyEd.lines.filter(l => !l.removed && l.qty > 0), s = bcySums(), hw = bcyIsHW(bcyEd), tgt = bcyTarget(bcyEd), g = brGp(hw && s.by.equip ? s.rest.sell : s.all.sell, hw && s.by.equip ? s.rest.cost : s.all.cost);
+  const miss = bcyPrev && bcyPrev.would && bcyPrev.would.servicem8 ? bcyPrev.would.servicem8.missing || [] : [], lab = bcyLabourCheck(bcyEd.lines);
+  return '<div class="bcy-card"><b style="font-size:19px">Check before creating it in ServiceM8</b>'
+    + '<div class="bcy-tl"><span>Name</span><b>' + escHtml(bcyEd.name) + '</b></div>'
+    + '<div class="bcy-tl"><span>Description</span><span style="white-space:pre-wrap;text-align:right">' + escHtml(bcyEd.desc || '(none)') + '</span></div>'
+    + '<div class="bcy-tl"><span>Code</span><b>' + escHtml(bcyEd.code.toUpperCase()) + '</b></div><div class="bcy-tl"><span>Category</span><span>' + escHtml(bcyEd.category) + '</span></div>'
+    + '<div class="bcy-sec">Lines</div><ul>' + keep.map(l => '<li>' + l.qty + ' × ' + escHtml(l.name) + ' (' + escHtml(l.code) + ') at ' + brCash(l.sell) + ' each</li>').join('') + '</ul>'
+    + '<div class="bcy-tl"><span>Bundle price</span><b>' + brCash(s.all.sell) + ' inc GST</b></div><div class="bcy-tl"><span>GP' + (hw && s.by.equip ? ' (unit set aside)' : '') + '</span><b class="' + (g != null && g >= tgt - 1e-9 ? 'bcy-good' : 'bcy-bad') + '">' + brPct(g) + '</b> (target ' + brPct(tgt) + ')</div>'
+    + (lab.length ? '<div class="bcy-warn"><b>Labour check</b><ul>' + lab.map(x => '<li>' + escHtml(x) + '</li>').join('') + '</ul></div>' : '')
+    + (miss.length ? '<div class="bcy-warn"><b>Not ServiceM8 products yet</b> (swap or remove them first):<ul>' + miss.map(m => '<li>' + escHtml((m.code || '') + ' ' + (m.name || '')) + '</li>').join('') + '</ul></div>' : '')
+    + '<div class="bcy-ok">The original <b>' + escHtml(bcyEd.origName || '') + '</b> is not changed. A backup of the bundle list is kept first, the new bundle is read back from ServiceM8, and Undo switches it off (never deleted). Only new quotes use it.</div>'
+    + (bcyMsg ? '<div id="bcy-msg">' + bcyMsg + '</div>' : '')
+    + (miss.length ? '' : '<button type="button" class="bcy-big go" data-bcyyes="1">✅ Yes, create it in ServiceM8</button>')
+    + '<button type="button" class="bcy-big ghost" data-bcyback="1">◀ Back to editing</button></div>';
+}
+async function bcyCreate() {
+  const code = bcyEd.code.trim().toUpperCase();
+  if (!code) { bcyMsg = '⚠️ Give the new bundle its own code first.'; return bcyRender(); }
+  if (bcyCheck && bcyCheck.code === code && (bcyCheck.taken || !bcyCheck.valid)) { bcyMsg = '⚠️ Pick a code that is free first.'; return bcyRender(); }
+  if (!(await bcySave(true))) return;
+  try { bcyPrev = await authFetch('/bundle-builder/drafts/' + bcyEd.draftId + '/publish', { method: 'POST', body: '{}' }); } catch (e) { bcyMsg = '⚠️ ' + escHtml(e.message); return bcyRender(); }
+  bcyMsg = ''; bcyView = 'check'; bcyRender(); const b = document.getElementById('bcy-back'); if (b) b.scrollTop = 0;
+}
+async function bcyYes(btn) {
+  btn.disabled = true;
+  try {
+    const j = await authFetch('/bundle-builder/drafts/' + bcyEd.draftId + '/publish', { method: 'POST', body: JSON.stringify({ confirm: true }) });
+    if (j.waiting) bcyMsg = '<div class="bcy-warn">⏳ <b>Ready; waiting for Matt’s OK to create in ServiceM8.</b> Nothing was written. The draft is saved in the app.</div>';
+    else if (j.live) { bcyMsg = '<div class="bcy-ok">✓ Created in ServiceM8 as ' + escHtml(bcyEd.code.toUpperCase()) + ' and checked. Backup kept. Only new quotes use it.<button type="button" class="bcy-small" data-bcyundo="' + escHtml(j.eventId) + '">↩ Undo (switch it off)</button></div>'; try { localStorage.removeItem('bcyEd'); } catch (e) {} }
+    else bcyMsg = '<div class="bcy-ok">✓ Saved to the test copy only (live bundle updates are off). ' + escHtml(j.note || '') + '</div>';
+  } catch (e) { bcyMsg = '<div class="bcy-warn">⚠️ Not created: ' + escHtml(e.message) + '</div>'; }
+  bcyRender();
+}
+function bcyCodeSoon() {
+  clearTimeout(bcyCodeT); if (!bcyEd || !bcyEd.code.trim()) return;
+  bcyCodeT = setTimeout(async () => { try { bcyCheck = await authFetch('/bundle-builder/code-check?code=' + encodeURIComponent(bcyEd.code.trim()) + '&draft=' + encodeURIComponent(bcyEd.draftId || '')); } catch (e) { bcyCheck = null; } const el = document.getElementById('bcy-codehint'); if (el) el.outerHTML = bcyCodeHint(); }, 400);
+}
+function bcySearch(q, boxId, swap) {
+  clearTimeout(bcyT); const box = () => document.getElementById(boxId); if (q.trim().length < 2) { if (box()) box().innerHTML = ''; return; }
+  bcyT = setTimeout(async () => {
+    try { const d = await (await fetch(PROXY + '/reece-search?q=' + encodeURIComponent(typeof normaliseTerm === 'function' ? normaliseTerm(q) : q))).json(); bcyRes = (d.products || []).slice(0, 10);
+      if (box()) box().innerHTML = bcyRes.length ? bcyRes.map((r, k) => '<button type="button" data-' + (swap ? 'bcyswapto' : 'bcyadd') + '="' + k + '"><b>' + (swap ? '🔁 ' : '＋ ') + escHtml(r.name) + '</b><br><small>' + escHtml(r.code) + ' · cost ' + brCash(parseFloat(r.cost)) + ' ex GST · sell ' + brCash(parseFloat(r.retail)) + ' inc GST</small></button>').join('') : '<div class="bcy-hint">Nothing found.</div>';
+    } catch (e) { if (box()) box().textContent = 'Search failed: ' + e.message; }
+  }, 300);
+}
+function bcyClick(e) {
+  const t = e.target.closest('button'); if (!t || t.disabled || !bcyEd) return; const d = t.dataset;
+  if (d.bcyclose) { bcyKeep(); return bcyClose(); }
+  if (d.bcypre) return typeof showBundlePrefixes === 'function' ? showBundlePrefixes() : null;
+  if (d.bcyrm) { const l = bcyEd.lines.find(x => x.key === d.bcyrm); if (l) { if (l.added && !l.removed) bcyEd.lines = bcyEd.lines.filter(x => x !== l); else l.removed = !l.removed; } bcyKeep(); return bcyRender(); }
+  if (d.bcyswap) { bcySwapKey = d.bcyswap; return bcyRender(); }
+  if (d.bcyswapx) { bcySwapKey = null; return bcyRender(); }
+  if (d.bcyswapto) { const r = bcyRes[+d.bcyswapto], l = bcyEd.lines.find(x => x.key === bcySwapKey); if (r && l) { l.swappedFrom = l.swappedFrom || l.name; l.code = String(r.code); l.name = String(r.name); l.cost = parseFloat(r.cost) || 0; l.sell = parseFloat(r.retail) || 0; l.uuid = ''; l.source = 'swapped'; } bcySwapKey = null; bcyKeep(); return bcyRender(); }
+  if (d.bcyadd) { const r = bcyRes[+d.bcyadd]; if (!r) return; const ex = bcyEd.lines.find(l => !l.removed && l.code === String(r.code)); if (ex) ex.qty = brR2(ex.qty + 1); else bcyEd.lines.push({ key: 'a' + Date.now(), code: String(r.code), name: String(r.name), qty: 1, cost: parseFloat(r.cost) || 0, sell: parseFloat(r.retail) || 0, source: 'added', added: true }); bcyKeep(); return bcyRender(); }
+  if (d.bcysave) return bcySave(false);
+  if (d.bcycreate) return bcyCreate();
+  if (d.bcyback) { bcyView = 'edit'; bcyMsg = ''; return bcyRender(); }
+  if (d.bcyyes) return bcyYes(t);
+  if (d.bcyundo) { t.disabled = true; return authFetch('/bundle-builder/undo', { method: 'POST', body: JSON.stringify({ eventId: d.bcyundo }) }).then(() => { bcyMsg = '<div class="bcy-ok">✓ Undone: the new bundle is switched off in ServiceM8 (kept, never deleted).</div>'; bcyRender(); }, err => { bcyMsg = '<div class="bcy-warn">⚠️ Undo failed: ' + escHtml(err.message) + '</div>'; bcyRender(); }); }
+}
+function bcyInput(e) {
+  const t = e.target; if (!bcyEd) return;
+  if (t.id === 'bcy-name') { bcyEd.name = t.value; return bcyKeep(); }
+  if (t.id === 'bcy-desc') { bcyEd.desc = t.value; return bcyKeep(); }
+  if (t.id === 'bcy-code') { bcyEd.code = t.value.toUpperCase().replace(/[^A-Z0-9-]/g, ''); if (t.value !== bcyEd.code) t.value = bcyEd.code; bcyKeep(); const el = document.getElementById('bcy-codehint'); if (el) el.outerHTML = bcyCodeHint(); return bcyCodeSoon(); }
+  if (t.id === 'bcy-cat') { bcyEd.category = t.value; bcyKeep(); return bcyLive(); }
+  if (t.id === 'bcy-addq' && e.type === 'input') return bcySearch(t.value, 'bcy-addres', false);
+  if (t.id === 'bcy-swapq' && e.type === 'input') return bcySearch(t.value, 'bcy-res', true);
+  if (t.dataset.bcyf) { const row = t.closest('[data-bcyline]'), l = row && bcyEd.lines.find(x => x.key === row.dataset.bcyline); if (!l) return; const v = parseFloat(t.value); l[t.dataset.bcyf] = isFinite(v) && v >= 0 ? v : 0; bcyKeep(); bcyLive(); }
+}
+// Bundle builder: 📄 Copy on each bundle; a copy draft opens in the copy screen; big Name + Description boxes on Edit
+document.addEventListener('click', e => {
+  const t = e.target; if (!t.closest || !t.closest('#bb-back') || !bcyOn()) return;
+  const c = t.closest('[data-bbcopy]'); if (c) { e.stopPropagation(); e.preventDefault(); bcyFromBuilder(c.dataset.bbcopy); return; }
+  const dr = t.closest('[data-bbdraft]'); if (dr && bbData && bbData.drafts) { const d = bbData.drafts.find(x => x.draftId === dr.dataset.bbdraft); if (d && d.copyOf) { e.stopPropagation(); e.preventDefault(); bcyFromDraft(d); } }
+}, true);
+const bcyRows0 = bbRowsHtml;
+bbRowsHtml = function (rows) {
+  const h = bcyRows0(rows); if (!bcyOn()) return h;
+  return h.replace(/(<button type="button" class="bb-b" data-bbedit="([^"]*)">Edit<\/button>)/g, '$1<button type="button" class="bb-b2 bcy-copybtn" data-bbcopy="$2">📄 Copy this bundle</button>');
+};
+const bcyBuild0 = bbBuildHtml;
+bbBuildHtml = function () {
+  let h = bcyBuild0(); if (!bcyOn()) return h; bcyStyle();
+  return h.replace('<label class="bb-f">Bundle name<input id="bb-name" maxlength="120"', '<label class="bb-f bcy-bigf">Bundle name (first line the client sees)<input id="bb-name" maxlength="200"')
+    .replace('<label class="bb-f">Description (what the client sees)<textarea id="bb-desc" rows="4"', '<label class="bb-f bcy-bigf">Description (the lines under the name on the quote)<textarea id="bb-desc" rows="6"');
+};
+const bcyEdit0 = bbEditBundle;
+bbEditBundle = function (key) {
+  const p = bcyEdit0(key);
+  if (bcyOn() && bbForm && !bbForm.id && bbForm.editOf === key) {   // a fresh edit: the ServiceM8 text split into name + description
+    const b = bbData.bundles.find(x => x.key === key) || {}, s = bcySplit(b.sm8Name || b.name);
+    bbForm.name = s.name; bbForm.description = s.desc || bbForm.description || ''; bbForm.bcyOrig = { name: bbForm.name, description: bbForm.description };
+    const n = document.getElementById('bb-name'), dd = document.getElementById('bb-desc'); if (n) n.value = bbForm.name; if (dd) dd.value = bbForm.description;
+  }
+  return p;
+};
+const bcyBody0 = bbDraftBody;
+bbDraftBody = function (f) {
+  const b = bcyBody0(f);
+  if (bcyOn() && f && (!f.editOf || (f.bcyOrig && (String(f.name || '').trim() !== f.bcyOrig.name.trim() || String(f.description || '').trim() !== String(f.bcyOrig.description || '').trim())))) b.textMode = 'sm8';
+  return b;
+};
+// Bundle review: 📄 Copy this bundle on the card; Name + Description boxes and 🔁 Swap a product in ✏️ Edit
+let brSwapKey = null;
+const bcyIn0 = brInsideHtml;
+brInsideHtml = function (i) {
+  let h = bcyIn0(i); if (!bcyOn()) return h; bcyStyle();
+  const ed = !!(brEd && brEd.id === i.id);
+  if (ed) {
+    if (!brEd.t) { const s = bcySplit(i.name); brEd.t = { name: s.name, desc: s.desc, orig: { name: s.name, desc: s.desc } }; }
+    h = h.replace('<summary>📦 See what\'s inside</summary>', '<summary>📦 See what\'s inside</summary><label class="br-text">Bundle name (first line the client sees)<input data-bret="name" maxlength="200" value="' + escHtml(brEd.t.name) + '"></label><label class="br-text">Description (the lines under the name)<textarea data-bret="desc" rows="6" maxlength="2000">' + escHtml(brEd.t.desc) + '</textarea></label>');
+    h = h.replace(/(<button type="button" class="br-small" data-brrm="([^"]+)">🗑 Remove from this bundle<\/button>)/g, '<button type="button" class="br-small" data-brswap="$2">🔁 Swap a product</button>$1');
+    if (brSwapKey) { const l = brEd.lines.find(x => x.key === brSwapKey); if (l) h = h.replace('<div class="br-add"><input id="br-addq" type="search" placeholder="＋ Add a line: type a product name or code"', '<div class="br-add"><div class="bcy-swap"><b>🔁 Swap “' + escHtml(l.name) + '” for the product you pick below</b> (quantity ' + l.qty + ' stays). <button type="button" class="br-small" data-brswapx="1">✕ Cancel swap</button></div><input id="br-addq" type="search" placeholder="🔁 Type the new product: name or code"'); }
+  } else if (brLines(i)) h = h.replace(/<\/details>$/, '<button type="button" class="br-editbtn bcy-copybtn" data-brcopy="1">📄 Copy this bundle</button></details>');
+  return h;
+};
+const bcyBrClick0 = brClick;
+brClick = async function (e) {
+  if (bcyOn()) {
+    const t = e.target.closest('[data-brcopy],[data-brswap],[data-brswapx],[data-bradd]'), i = brCur();
+    if (t && i) {
+      if (t.dataset.brcopy) return bcyFromReview(i);
+      if (t.dataset.brswap) { brSwapKey = t.dataset.brswap; brRender(); const q = document.getElementById('br-addq'); if (q) { q.scrollIntoView({ block: 'center' }); q.focus(); } return; }
+      if (t.dataset.brswapx) { brSwapKey = null; return brRender(); }
+      if (t.dataset.bradd && brSwapKey && brEd) { const r = brAddRes[+t.dataset.bradd], l = brEd.lines.find(x => x.key === brSwapKey); brSwapKey = null; if (r && l) { l.swappedFrom = l.swappedFrom || l.name; l.code = String(r.code); l.name = String(r.name); l.cost = parseFloat(r.cost) || 0; l.sell = parseFloat(r.retail) || 0; l.uuid = ''; } brKeep(); return brRender(); }
+    }
+  }
+  const tt = e.target.closest('[data-brnav],[data-brtab],[data-brcancel]'); if (tt) brSwapKey = null;
+  return bcyBrClick0(e);
+};
+const bcyBrInput0 = brInput;
+brInput = function (e) {
+  const t = e.target;
+  if (bcyOn() && t.dataset && t.dataset.bret && brEd && brEd.t) { brEd.t[t.dataset.bret] = t.value; brKeep(); return; }
+  return bcyBrInput0(e);
+};
+const bcyBrChanges0 = brChanges;
+brChanges = function () {
+  const out = bcyBrChanges0();
+  if (bcyOn() && brEd) {
+    for (const l of brEd.lines) if (l.swappedFrom && !l.removed) out.unshift('Swap ' + l.swappedFrom + ' → ' + l.name + ' (' + l.code + ')');
+    if (brEd.t) { if (brEd.t.name.trim() !== brEd.t.orig.name.trim()) out.unshift('Name: “' + brEd.t.orig.name + '” → “' + brEd.t.name.trim() + '”'); if (brEd.t.desc.trim() !== brEd.t.orig.desc.trim()) out.unshift('Description: “' + brEd.t.desc.trim().replace(/\n/g, ' / ') + '”'); }
+  }
+  return out;
+};
+function brTextBody(b) {
+  if (bcyOn() && brEd && brEd.t && (brEd.t.name.trim() !== brEd.t.orig.name.trim() || brEd.t.desc.trim() !== brEd.t.orig.desc.trim())) return { name: brEd.t.name.trim(), description: brEd.t.desc, textMode: 'sm8' };
+  return { name: b.name, description: b.description || '' };
+}
 
 // ── KIOSK_LEAVE (Matt 18 Dec 2026): owners add time off for one person, a few or Everyone, public holidays and company
 // shut-downs; staff can ask for Sick leave too; a Time off card on Home and the Today board; a warning when someone is
