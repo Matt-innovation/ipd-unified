@@ -668,6 +668,7 @@ html.acc-nosm8 button[onclick="sendQuoteToSM8()"],html.acc-nocq #cq-send,html.ac
 .hub-table tbody tr{cursor:pointer}.hub-table tr.on{background:rgba(232,121,43,.12)}.hub-q{border-top:1px solid var(--border2);padding:8px 0}.hub-q summary{cursor:pointer;list-style:none;display:flex;flex-direction:column;gap:2px}.hub-mini{padding:2px 8px;min-height:28px;font-size:12px}
 .login-box-join{display:flex;flex-direction:column;gap:12px}
 .qe-box{margin-top:12px;padding:12px;border:1px solid var(--border2);border-radius:14px;background:var(--surface);display:flex;flex-direction:column;gap:6px;text-align:left}
+.qe-sms{font:600 14px/1.4 var(--font);color:var(--text2);padding:4px 2px}.qp-sms{color:#0f766e}
 .qe-h{font:800 16px var(--font)}.qe-lab{font:700 13px var(--font);color:var(--text2);margin-top:4px}
 .qe-to{display:flex;align-items:center;gap:8px;min-height:40px;font:600 15px var(--font)}.qe-to input{width:22px;height:22px}.qe-to small{font-weight:400;color:var(--text2);overflow-wrap:anywhere}
 .qe-box input[type=email],.qe-box input[type=text],.qe-box textarea{width:100%;box-sizing:border-box;font:16px/1.4 var(--font);padding:8px 10px;border:1px solid var(--border2);border-radius:10px;background:var(--surface);color:var(--text)}
@@ -8209,7 +8210,7 @@ document.addEventListener('input', e => {
 // ── REPORT A PROBLEM ─────────────────────────────────────────────────────────
 // Logged-in staff only. Their words plus what the app knows (screen, version, phone, recent errors and — if
 // ticked — the job number and quote lines). Saved on our server and emailed to Matt. Never to ServiceM8.
-const APP_VERSION = '2026-12-22b pilot';   // bump on every release: logged-in phones see the change and refresh (nvCheck)
+const APP_VERSION = '2026-12-22c pilot';   // bump on every release: logged-in phones see the change and refresh (nvCheck)
 const RP_ERRORS = [];
 window.addEventListener('error', e => { RP_ERRORS.push(new Date().toISOString().slice(11, 19) + ' ' + String(e.message || 'error').slice(0, 200) + (e.filename ? ' @' + String(e.filename).split('/').pop() + ':' + e.lineno : '')); if (RP_ERRORS.length > 20) RP_ERRORS.shift(); });
 window.addEventListener('unhandledrejection', e => { RP_ERRORS.push(new Date().toISOString().slice(11, 19) + ' ' + String((e.reason && e.reason.message) || e.reason || 'rejected').slice(0, 200)); if (RP_ERRORS.length > 20) RP_ERRORS.shift(); });
@@ -8969,6 +8970,24 @@ function qeDraft(job, link, client) {
   if (typeof prAttach !== 'undefined' && prAttach && prAttach.job === String(job) && typeof prOn === 'function' && prOn()) return { cts, subject, body: prQeLine(body) };   // REPORTS: Attach a report
   return { cts, subject, body };
 }
+// QUOTE_SMS (Matt 22 Dec): the client is texted automatically when the quote (or report) is emailed: shown here
+function qsmsOn() { return !!(CURRENT_USER && typeof cqFeat !== 'undefined' && cqFeat && cqFeat.quoteSms); }
+function qsmsTime(t) { return new Date(t).toLocaleString('en-AU', { timeZone: 'Australia/Brisbane', weekday: 'short', hour: 'numeric', minute: '2-digit' }); }
+function qsmsLine(s) {
+  if (!s) return '';
+  if (s.outside) return '📱 Texted ' + qsmsTime(s.at) + ' (outside the app)';
+  const to = s.to ? ' (' + s.to + ')' : '';
+  return s.status === 'sent' ? '📱 Texted the client' + to + ' ' + qsmsTime(s.sentAt || s.at) + (s.test ? ' · TEST copy to Matt' : '')
+    : s.status === 'held' ? '📱 Text to the client' + to + ' will go at ' + qsmsTime(s.sendAfter) + ' (client texts go 7am-8pm)'
+    : s.status === 'skipped' ? '📱 No text: no mobile for this client in ServiceM8 (Matt has been told)'
+    : s.status === 'blocked' ? '📱 Client texts are waiting for Matt\'s OK, so no text went'
+    : s.status === 'failed' || s.status === 'unknown' ? '⚠️ Text to the client not sent: ' + (s.error || s.status) + ' (Matt has been told)'
+    : s.status === 'cancelled' || s.status === 'replaced' ? '' : '📱 Texting the client…';
+}
+async function qsmsFollow(qid, el) {   // the text is still going: read it again a few times
+  for (const ms of [4000, 8000, 15000]) { await new Promise(r => setTimeout(r, ms)); if (!document.body.contains(el)) return;
+    try { const j = await authFetch('/quote-sms/' + encodeURIComponent(qid)); const s = (j.texts || []).filter(x => !x.outside).pop(); if (s) { el.textContent = qsmsLine(s); if (!['queued', 'working', 'sending'].includes(s.status)) return; } } catch (e) { return; } }
+}
 function qeHtml(job, link, client, qid) {
   const d = qeDraft(job, link, client);
   return '<div class="qe-box" id="qe-box" data-qid="' + escHtml(qid || '') + '"><div class="qe-h">✉️ Email it to the client</div>'
@@ -8978,6 +8997,7 @@ function qeHtml(job, link, client, qid) {
     + '<div class="qe-lab">Message</div><textarea id="qe-body" rows="10">' + escHtml(d.body) + '</textarea>'
     + '<div class="qe-warn" id="qe-warn" role="status"></div>'
     + (qeInfo() ? '<button type="button" class="q-btn primary qe-open" id="qe-open">✉️ Send the email</button>'
+    + (qsmsOn() ? '<div class="qe-sms" id="qe-sms" role="status">📱 The client also gets a text with the link (7am-8pm; later ones go at 7am).</div>' : '')
     + '<div class="eq-small">' + (qeVia() === 'google' ? 'Sent by the app as <b>Innovation Plumbing + Design</b> (never your own email). When the client replies, it goes to info@innovationplumbing.com.au, and info@ gets a copy of what was sent. The company sign-off (phone, email, QBCC) and the IPD logo are added at the bottom automatically. ServiceM8 is not changed.' : 'Sent from info@innovationplumbing.com.au, so the client sees the company (never your own email) and replies go to info@. A copy is in info@ Sent Items. ServiceM8 is not changed.') + '</div></div>'
       : '<button type="button" class="q-btn primary qe-open" id="qe-open">✉️ Open in Mail, ready to send</button>'
     + '<div class="eq-small">Opens your Mail app with the client\'s email, the subject and the message filled in: check it and tap Send. If info@innovationplumbing.com.au is on this phone, tap the From line and choose it. (Once info@ sending is set up for the app, this button sends it from info@ for you.) ServiceM8 is not changed.</div></div>');
@@ -9003,6 +9023,7 @@ function qeBind() {
     try {
       const j = await authFetch('/hub/quote-email', { method: 'POST', body: JSON.stringify({ quoteId: box.dataset.qid, to: ok, subject: document.getElementById('qe-subj').value, body: document.getElementById('qe-body').value }) });
       btn.dataset.sent = '1'; btn.textContent = j.practice ? '✓ Practice only, nothing was sent' : '✓ Sent to ' + ok.join(', ');
+      const se = document.getElementById('qe-sms'); if (se && qsmsOn()) { se.textContent = j.sms ? qsmsLine(j.sms) : j.practice ? '' : '📱 No text (not switched on for this quote)'; if (j.sms && ['queued', 'working', 'sending'].includes(j.sms.status)) qsmsFollow(box.dataset.qid, se); }
       if (typeof sgLearn === 'function') sgLearn('email');
     } catch (e) { btn.disabled = false; btn.textContent = '✉️ Send the email'; document.getElementById('qe-warn').textContent = 'Not sent: ' + e.message + ' (Copy or Share the link instead.)'; }
   });
@@ -13069,11 +13090,13 @@ function qpRow(r, cur) {
     + (r.supersededBy ? '<div class="qp-line small">Replaced by a newer version' + (r.supersededHow === 'discard' ? ' (discarded' + (r.archived ? '' : ', restored') + ')' : ' (kept)') + '. The client\'s old link points to the latest one.</div>' : '')
     + (r.status === 'Link made, not emailed' ? '<div class="qp-ne">✉️ Not emailed from the app yet, so the client may not have it. Use ✉️ Send the email on the quote (info@ gets a copy), or if you sent the link yourself:<br><button type="button" class="k-btn" data-qpmark="' + r.id + '">Mark as sent (I sent it myself)</button></div>' : '')
     + (r.sentHow === 'marked' ? '<div class="qp-line small">Marked as sent by ' + escHtml(r.sentByName || '?') + ' on ' + escHtml(qpDate(r.sentAt)) + ' (sent outside the app)</div>' : '')
+    + (r.texted && typeof qsmsLine === 'function' && qsmsLine(r.texted) ? '<div class="qp-line small qp-sms">' + escHtml(qsmsLine(r.texted)) + '</div>' : '')
     + sm8
     + (cur && r.followup ? fuBlock(r) : '')
     + (r.kind === 'draft' && r.archived && qpOwner() ? '<div class="qp-btns"><button type="button" class="k-btn" data-qprestore="' + r.id + '">Restore</button></div>' : '')
     + (r.kind === 'link' ? '<div class="qp-btns"><a class="k-btn ghost" target="_blank" rel="noopener" href="quote.html?staff=1#' + r.id + '">Open</a>'
       + (cur && !r.supersededBy ? '<button type="button" class="k-btn ghost" data-qpcopy="' + r.id + '">Copy link</button>' : '')
+      + (cur && !r.supersededBy && r.sentHow && typeof qsmsOn === 'function' && qsmsOn() && (qpOwner() || r.by === CURRENT_USER.id) ? '<button type="button" class="k-btn ghost" data-qpsms="' + r.id + '">📱 Text again</button>' : '')
       + (r.archived && qpOwner() ? '<button type="button" class="k-btn" data-qprestore="' + r.id + '">Restore</button>' : '') + '</div>' : '')
     + '</div>';
 }
@@ -13087,6 +13110,16 @@ async function qpClick(e, root) {
   const mk = t.closest('[data-qpmark]');
   if (mk) { if (!confirm('Mark this quote as sent? Only do this if you sent the link to the client yourself (text, your own email or ServiceM8). info@ gets no copy of that.')) return; mk.disabled = true;
     try { await authFetch('/quotes/' + mk.dataset.qpmark + '/mark-sent', { method: 'POST', body: '{}' }); showToast('Marked as sent'); qpLoad(root); } catch (x) { mk.disabled = false; showToast(x.message); } return; }
+  const sm = t.closest('[data-qpsms]');
+  if (sm) { sm.disabled = true;   // QUOTE_SMS: "Text again" shows the exact text and the (masked) mobile first
+    try { const j = await authFetch('/quote-sms/' + sm.dataset.qpsms);
+      if (!j.hasMobile) { showToast('No valid mobile for this client in ServiceM8.'); sm.disabled = false; return; }
+      const who = j.test ? 'TEST mode: a TEST copy goes to Matt (' + (j.testTo || 'no mobile') + '), not the client.' : 'To ' + (j.contact || 'the client') + ' (' + j.mobile + ').';
+      const night = j.quiet ? '\n\nIt is outside 7am-8pm, so it will go at 7am.' : '';
+      if (!confirm((j.already ? 'The client was already texted about this quote. Send another text?\n\n' : 'Text the client?\n\n') + who + '\n\n"' + j.text + '"' + night)) { sm.disabled = false; return; }
+      const x = await authFetch('/quote-sms/' + sm.dataset.qpsms + '/send', { method: 'POST', body: JSON.stringify({ again: true }) });
+      showToast(x.message || (x.ok ? 'Texted' : 'Not sent')); qpLoad(root);
+    } catch (x) { sm.disabled = false; showToast(x.message); } return; }
   const rt = t.closest('[data-qpretry]');
   if (rt) { rt.disabled = true; rt.textContent = 'Trying…'; try { const j = await authFetch('/quotes/' + rt.dataset.qpretry + '/retry-sm8', { method: 'POST', body: '{}' }); showToast(j.ok ? '✅ Now in ServiceM8' : '⚠ Still not finished: ' + ((j.run && j.run.error) || '')); qpLoad(root); } catch (x) { rt.disabled = false; rt.textContent = 'Retry'; showToast(x.message); } }
 }
@@ -14595,7 +14628,7 @@ async function prEmailSheet() {
     if (!to.length) { m.className = 'pr-msg bad'; m.textContent = 'Type the client\'s email.'; return; }
     m.className = 'pr-msg'; m.textContent = 'Sending…';
     try { const r = await authFetch('/reports/' + encodeURIComponent(c.report.id) + '/email', { method: 'POST', body: JSON.stringify({ to, subject: back.querySelector('#pr-em-s').value, body: back.querySelector('#pr-em-b').value, pdfId: p.pdfId }) });
-      back.remove(); prMsg('✓ Emailed to ' + r.to.join(', ') + '.'); showToast('Report emailed'); }
+      back.remove(); prMsg('✓ Emailed to ' + r.to.join(', ') + '.' + (r.sms && typeof qsmsLine === 'function' ? ' ' + qsmsLine(r.sms) : '')); showToast('Report emailed'); }
     catch (e) { m.className = 'pr-msg bad'; m.textContent = 'Not sent: ' + e.message; }
   };
 }
