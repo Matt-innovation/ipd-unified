@@ -8212,7 +8212,7 @@ document.addEventListener('input', e => {
 // ── REPORT A PROBLEM ─────────────────────────────────────────────────────────
 // Logged-in staff only. Their words plus what the app knows (screen, version, phone, recent errors and — if
 // ticked — the job number and quote lines). Saved on our server and emailed to Matt. Never to ServiceM8.
-const APP_VERSION = '2026-12-23a pilot';   // bump on every release: logged-in phones see the change and refresh (nvCheck)
+const APP_VERSION = '2026-12-23b pilot';   // bump on every release: logged-in phones see the change and refresh (nvCheck)
 const RP_ERRORS = [];
 window.addEventListener('error', e => { RP_ERRORS.push(new Date().toISOString().slice(11, 19) + ' ' + String(e.message || 'error').slice(0, 200) + (e.filename ? ' @' + String(e.filename).split('/').pop() + ':' + e.lineno : '')); if (RP_ERRORS.length > 20) RP_ERRORS.shift(); });
 window.addEventListener('unhandledrejection', e => { RP_ERRORS.push(new Date().toISOString().slice(11, 19) + ' ' + String((e.reason && e.reason.message) || e.reason || 'rejected').slice(0, 200)); if (RP_ERRORS.length > 20) RP_ERRORS.shift(); });
@@ -14809,6 +14809,7 @@ function brInsideHtml(i) {
     const L = lines.filter(l => brKind(l, hw) === k); if (!L.length) continue;
     h += '<div class="br-sec"><div class="br-sech">' + t + '</div>';
     for (const l of L) {
+      if (typeof bsOn === 'function' && bsOn()) { h += bsRowBr(l, ed); continue; }   // BUNDLE_SIMPLE: name, code, qty, sell price only
       const g = brGp(l.sell * l.qty, l.cost * l.qty);
       h += '<div class="br-row' + (l.removed ? ' br-gone' : '') + '" data-brline="' + l.key + '"><div class="br-rn">' + escHtml(l.name || '(no name)') + '</div><div class="br-rc">' + escHtml(l.code || 'no code') + (l.added ? ' · <b>added</b>' : '') + (l.removed ? ' · <b>removed</b>' : '') + '</div>';
       if (ed && !l.removed) h += '<div class="br-edit"><label>Qty<input type="number" inputmode="decimal" min="0" step="any" data-bred="qty" value="' + l.qty + '"></label><label>Sell each (inc GST)<input type="number" inputmode="decimal" min="0" step="0.01" data-bred="sell" value="' + brR2(l.sell) + '"></label></div>';
@@ -14919,12 +14920,12 @@ async function brSave(i, confirmed) {
   const show = (h, err) => { brMsg = (err ? '⚠️ ' : '') + h; brRender(); const m = document.getElementById('br-msg'); if (m && m.scrollIntoView) m.scrollIntoView({ block: 'center' }); };
   if (!keep.length) return show('A bundle needs at least one line. To stop offering it, tap ⛔ Switch off instead (never deleted).', true);
   if (!ch.length) return show('No changes to save.', true);
-  const priceInc = brR2(keep.reduce((t, l) => t + l.sell * l.qty, 0));
+  const priceInc = brR2(keep.reduce((t, l) => t + l.sell * l.qty, 0) + (typeof bsRise === 'function' ? bsRise(brEd) : 0));   // BUNDLE_SIMPLE: + a "Use this price" rise (0 when off)
   try {
     if (!confirmed) {
       const list = await authFetch('/bundle-builder/list'), b = (list.bundles || []).find(x => x.key === i.id || x.uuid === i.id);
       if (!b) return show('This bundle is not in the Bundle builder list, so it cannot be saved here.', true);
-      const d = await authFetch('/bundle-builder/drafts', { method: 'POST', body: JSON.stringify({ id: brEd.draftId, editOf: b.key, ...brTextBody(b), code: String(b.code).trim(), category: b.category, parts: keep.map(l => ({ code: l.code, name: l.name, qty: l.qty, costEx: l.cost, sellInc: brR2(l.sell) })), labour: [], priceInc }) });
+      const d = await authFetch('/bundle-builder/drafts', { method: 'POST', body: JSON.stringify({ id: brEd.draftId, editOf: b.key, ...brTextBody(b), code: String(b.code).trim(), category: b.category, parts: keep.map(l => ({ code: l.code, name: l.name, qty: l.qty, costEx: l.cost, sellInc: brR2(l.sell) })), labour: [], priceInc, ...(typeof bsDraftExtra === 'function' ? bsDraftExtra(brEd) : {}) }) });
       brEd.draftId = d.draft.draftId; brKeep();
       if (mode !== 'on') return show('✓ Saved as a draft in the app (every version kept). ServiceM8 is not changed: saving to ServiceM8 is waiting for Matt\'s OK.');
       const p = await authFetch('/bundle-builder/drafts/' + brEd.draftId + '/publish', { method: 'POST', body: '{}' }), w = p.would || {}, miss = (w.servicem8 && w.servicem8.missing) || [];
@@ -15223,7 +15224,7 @@ function bcyLive() {   // update numbers without redrawing the box being typed i
 function bcyBody() {
   const keep = bcyEd.lines.filter(l => !l.removed && l.qty > 0);
   return { id: bcyEd.draftId || undefined, copyOf: bcyEd.copyOf, textMode: 'sm8', name: bcyEd.name.trim(), description: bcyEd.desc, code: bcyEd.code.trim().toUpperCase(), category: bcyEd.category,
-    parts: keep.map(l => ({ code: l.code, name: l.name, qty: l.qty, costEx: l.cost, sellInc: brR2(l.sell), ...(l.cost >= 550 && bcyIsHW(bcyEd) ? { equip: true } : {}) })), labour: [], priceInc: brR2(keep.reduce((t, l) => t + l.sell * l.qty, 0)) };
+    parts: keep.map(l => ({ code: l.code, name: l.name, qty: l.qty, costEx: l.cost, sellInc: brR2(l.sell), ...(l.cost >= 550 && bcyIsHW(bcyEd) ? { equip: true } : {}) })), labour: [], priceInc: brR2(keep.reduce((t, l) => t + l.sell * l.qty, 0) + (typeof bsRise === 'function' ? bsRise(bcyEd) : 0)), ...(typeof bsDraftExtra === 'function' ? bsDraftExtra(bcyEd) : {}) };
 }
 async function bcySave(quiet) {
   if (!bcyEd.name.trim()) { bcyMsg = '⚠️ Give the bundle a name.'; bcyRender(); return false; }
@@ -15233,14 +15234,15 @@ async function bcySave(quiet) {
 }
 let bcyPrev = null;
 function bcyCheckHtml() {
-  const keep = bcyEd.lines.filter(l => !l.removed && l.qty > 0), s = bcySums(), hw = bcyIsHW(bcyEd), tgt = bcyTarget(bcyEd), g = brGp(hw && s.by.equip ? s.rest.sell : s.all.sell, hw && s.by.equip ? s.rest.cost : s.all.cost);
+  const keep = bcyEd.lines.filter(l => !l.removed && l.qty > 0), s = bcySums(), hw = bcyIsHW(bcyEd), tgt = bcyTarget(bcyEd), rz = typeof bsRise === 'function' ? bsRise(bcyEd) : 0, g = brGp((hw && s.by.equip ? s.rest.sell : s.all.sell) + rz, hw && s.by.equip ? s.rest.cost : s.all.cost);
   const miss = bcyPrev && bcyPrev.would && bcyPrev.would.servicem8 ? bcyPrev.would.servicem8.missing || [] : [], lab = bcyLabourCheck(bcyEd.lines);
   return '<div class="bcy-card"><b style="font-size:19px">Check before creating it in ServiceM8</b>'
     + '<div class="bcy-tl"><span>Name</span><b>' + escHtml(bcyEd.name) + '</b></div>'
     + '<div class="bcy-tl"><span>Description</span><span style="white-space:pre-wrap;text-align:right">' + escHtml(bcyEd.desc || '(none)') + '</span></div>'
     + '<div class="bcy-tl"><span>Code</span><b>' + escHtml(bcyEd.code.toUpperCase()) + '</b></div><div class="bcy-tl"><span>Category</span><span>' + escHtml(bcyEd.category) + '</span></div>'
     + '<div class="bcy-sec">Lines</div><ul>' + keep.map(l => '<li>' + l.qty + ' × ' + escHtml(l.name) + ' (' + escHtml(l.code) + ') at ' + brCash(l.sell) + ' each</li>').join('') + '</ul>'
-    + '<div class="bcy-tl"><span>Bundle price</span><b>' + brCash(s.all.sell) + ' inc GST</b></div><div class="bcy-tl"><span>GP' + (hw && s.by.equip ? ' (unit set aside)' : '') + '</span><b class="' + (g != null && g >= tgt - 1e-9 ? 'bcy-good' : 'bcy-bad') + '">' + brPct(g) + '</b> (target ' + brPct(tgt) + ')</div>'
+    + '<div class="bcy-tl"><span>Bundle price</span><b>' + brCash(s.all.sell + rz) + ' inc GST' + (rz ? ' (includes a ' + brCash(rz) + ' rise)' : '') + '</b></div>'
+    + (typeof bsOn === 'function' && bsOn() ? '<div class="bcy-tl"><span>Job type</span><span>' + BS_NAME[bsCtx('bcy').tt.type] + ' (target ' + brPct(tgt) + '; kept in the app)</span></div>' : '') + '<div class="bcy-tl"><span>GP' + (hw && s.by.equip ? ' (unit set aside)' : '') + '</span><b class="' + (g != null && g >= tgt - 1e-9 ? 'bcy-good' : 'bcy-bad') + '">' + brPct(g) + '</b> (target ' + brPct(tgt) + ')</div>'
     + (lab.length ? '<div class="bcy-warn"><b>Labour check</b><ul>' + lab.map(x => '<li>' + escHtml(x) + '</li>').join('') + '</ul></div>' : '')
     + (miss.length ? '<div class="bcy-warn"><b>Not ServiceM8 products yet</b> (swap or remove them first):<ul>' + miss.map(m => '<li>' + escHtml((m.code || '') + ' ' + (m.name || '')) + '</li>').join('') + '</ul></div>' : '')
     + '<div class="bcy-ok">The original <b>' + escHtml(bcyEd.origName || '') + '</b> is not changed. A backup of the bundle list is kept first, the new bundle is read back from ServiceM8, and Undo switches it off (never deleted). Only new quotes use it.</div>'
@@ -15383,6 +15385,387 @@ function brTextBody(b) {
   if (bcyOn() && brEd && brEd.t && (brEd.t.name.trim() !== brEd.t.orig.name.trim() || brEd.t.desc.trim() !== brEd.t.orig.desc.trim())) return { name: brEd.t.name.trim(), description: brEd.t.desc, textMode: 'sm8' };
   return { name: b.name, description: b.description || '' };
 }
+
+// ── BUNDLE_SIMPLE (Matt 23 Dec 2026; server switch BUNDLE_SIMPLE → cqFeat.bundleSimple; owners; off = everything as before) ──
+// Bundle review, the review ✏️ Edit, 📄 Copy and the Bundle builder made simpler:
+// 1. Lines show only name, code, quantity and sell price (no cost or GP per line). Labour and materials allowance stay lines.
+// 2. Reece price-file lines take the markup guide price by themselves (the 12 Dec rule, smoothing on: server
+//    /bundle-builder/guide-prices); a tap on a price overrides it ("edited" tag). Other products keep their own price.
+// 3. ONE sticky figure at the top: the bundle price inc GST and the overall GP %, green at or above target, red below, with
+//    the target (Hot water 55% with $550+ cost ex GST set aside, Maintenance 55%, Construction 45%); live on every change.
+// 4. Below target: the smallest rise (rounded up to $5) that reaches it, with a big "Use this price".
+// 5. The labour check is one line with a one-tap 🔧 Fix labour (1 × Tech min $250 + extra hours at $229, apprentice $100/hr).
+// 6. Save flow unchanged (draft, check screen, green Yes, backup, read back, Undo). 7. Review cards: name, code, price, GP vs
+//    target, suggestion, the four big buttons; the rest under "More detail" (closed).
+// 9-12. Job type tag (guessed from the code / category until set; one tap to change; target and colour follow at once);
+//    saved with a draft, in the app on Save (ServiceM8 has no job-type field for a bundle), filters, search, bulk "Set type
+//    for these" (selected bundles only, check screen, Undo).
+const BS_T = { maintenance: 0.55, construction: 0.45, hotwater: 0.55 };
+const BS_NAME = { maintenance: 'Maintenance', construction: 'Construction', hotwater: 'Hot water' }, BS_ICON = { maintenance: '🔧', construction: '🏗️', hotwater: '🔥' };
+let bsTypes = null, bsPend = {}, bsPick = '', bsTypeF = '', bsBulk = null, bsTypeMsg = '', bsGuideBusy = 0;
+function bsOn() { return !!(typeof CURRENT_USER !== 'undefined' && CURRENT_USER && typeof cqFeat !== 'undefined' && cqFeat && cqFeat.bundleSimple && (CURRENT_USER.role === 'owner' || CURRENT_USER.role === 'admin' || CURRENT_USER.canManageUsers)); }
+const bsKey = c => String(c || '').trim().toUpperCase();
+function bsGuess(code, cat) {
+  const c = bsKey(code);
+  if (/^(BHW|BSHW)/.test(c) || cat === 'Hot water') return 'hotwater';
+  if (/^(BBATHROOM|BVANITY)/.test(c) || ['Bathroom', 'Kitchen', 'Removals and cap-off'].includes(cat)) return 'construction';
+  return 'maintenance';
+}
+function bsTypeOf(code, cat) {   // {type, guessed}
+  const k = bsKey(code), t = bsTypes && bsTypes[k];
+  return t && BS_T[t.type] ? { type: t.type, guessed: false } : { type: bsGuess(code, cat), guessed: true };
+}
+async function bsLoadTypes(redraw) {
+  if (!bsOn()) return;
+  try { const j = await authFetch('/bundle-builder/types'); bsTypes = j.types || {}; } catch (e) { bsTypes = bsTypes || {}; }
+  if (redraw) redraw();
+}
+const bsRise = ed => (bsOn() && ed && Number(ed.rise) > 0 ? brR2(ed.rise) : 0);
+function bsDraftExtra(ed) { return bsOn() && ed && ed.jobType && BS_T[ed.jobType] ? { jobType: ed.jobType } : {}; }
+// the GP of some lines at a price (inc GST) = line total + rise, judged as the type says
+function bsJudge(lines, type, rise) {
+  const hw = type === 'hotwater', s = brSums(lines || [], hw), v = hw && s.by.equip ? s.rest : s.all, t = BS_T[type] || 0.55;
+  const r = Number(rise) || 0, sellJ = v.sell + r, ex = sellJ / 1.1, gp = ex > 0 ? (ex - v.cost) / ex : null;
+  let need = 0; if (v.cost > 0 && (gp == null || gp < t - 1e-9)) { const want = v.cost / (1 - t) * 1.1 - sellJ; need = Math.max(5, Math.ceil((want - 1e-6) / 5) * 5); }
+  return { price: brR2(s.all.sell + r), gp, t, need, aside: hw && !!s.by.equip };
+}
+// ── the sticky figure
+function bsStyle() {
+  if (document.getElementById('bs-style')) return;
+  const st = document.createElement('style'); st.id = 'bs-style';
+  st.textContent = '.bs-bar{position:sticky;top:0;z-index:5;background:#fff;border:3px solid #15803d;border-radius:16px;padding:10px 12px;margin:0 0 10px;box-shadow:0 2px 8px rgba(0,0,0,.12);color:#111827}'
+    + '.bs-bar.bad{border-color:#b91c1c}.bs-r1{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}.bs-r2{display:flex;align-items:baseline;justify-content:space-between;gap:10px;flex-wrap:wrap;margin:6px 0 0}'
+    + '.bs-price{font-size:28px;font-weight:800}.bs-price small,.bs-gp small{font-size:14px;font-weight:600;color:#4b5563}.bs-gp{font-size:28px;font-weight:800;color:#15803d}.bs-bar.bad .bs-gp{color:#b91c1c}.bs-tgt{font-size:16px;font-weight:700;color:#374151}'
+    + '.bs-note{font-size:14px;color:#4b5563;margin:4px 0 0}.bs-tag{min-height:44px;border-radius:22px;border:2px solid;padding:4px 14px;font:800 16px inherit;font-family:inherit;background:#fff;cursor:pointer}.bs-tag small{font-weight:600;font-size:13px}'
+    + '.bs-hotwater{border-color:#c2410c;color:#c2410c;background:#fff7ed}.bs-maintenance{border-color:#1d4ed8;color:#1d4ed8;background:#eff6ff}.bs-construction{border-color:#7c3aed;color:#6d28d9;background:#f5f3ff}'
+    + '.bs-rise{font-size:16px;margin:8px 0 0;color:#7f1d1d;font-weight:700}.bs-use,.bs-save{display:block;width:100%;min-height:56px;margin:8px 0 0;border:0;border-radius:14px;background:#15803d;color:#fff;font:800 19px inherit;font-family:inherit;cursor:pointer}'
+    + '.bs-save{background:#1d4ed8}.bs-pick{display:grid;gap:8px;margin:8px 0 0}.bs-pick button{min-height:56px;border-radius:14px;font:800 18px inherit;font-family:inherit;border:3px solid;cursor:pointer}'
+    + '.bs-link{min-height:40px;border:0;background:none;color:#1d4ed8;text-decoration:underline;font:600 15px inherit;font-family:inherit;cursor:pointer;padding:4px}'
+    + '.bs-row .bs-qp{display:flex;gap:10px;align-items:flex-end;flex-wrap:wrap;margin:6px 0}.bs-qp label{font-size:14px;font-weight:700;color:#374151}.bs-qp input{display:block;width:96px;min-height:48px;border-radius:10px;border:2px solid #9ca3af;padding:6px 10px;font:18px inherit;font-family:inherit;margin-top:2px}'
+    + '.bs-price-b{min-height:48px;border-radius:12px;border:2px solid #1d4ed8;background:#fff;color:#111827;font:800 18px inherit;font-family:inherit;padding:6px 12px;cursor:pointer}.bs-price-v{font-size:17px;font-weight:700}'
+    + '.bs-ed{display:inline-block;background:#fef3c7;color:#92400e;border-radius:8px;padding:0 6px;font-size:13px;font-weight:800}.bs-g{display:inline-block;background:#dcfce7;color:#166534;border-radius:8px;padding:0 6px;font-size:13px;font-weight:700}'
+    + '.bs-lab{display:flex;align-items:center;gap:8px;flex-wrap:wrap;border-radius:12px;padding:8px 10px;margin:8px 0;font-size:16px}.bs-lab.ok{background:#dcfce7}.bs-lab.warn{background:#fef3c7}.bs-lab span{flex:1;min-width:180px}'
+    + '.bs-fix{min-height:48px;border:0;border-radius:12px;background:#c2410c;color:#fff;font:800 17px inherit;font-family:inherit;padding:6px 16px;cursor:pointer}'
+    + '.bs-more{margin:10px 0 0;border-top:2px solid #e5e7eb;padding-top:6px}.bs-more>summary{min-height:52px;display:flex;align-items:center;font-size:18px;font-weight:800;cursor:pointer;color:#1d4ed8}'
+    + '.bs-chips{display:flex;gap:6px;flex-wrap:wrap;margin:0 0 10px}.bs-chips button{min-height:44px;border-radius:22px;border:2px solid #d1d5db;background:#fff;font:700 15px inherit;font-family:inherit;padding:4px 12px;cursor:pointer;color:#111827}.bs-chips button.on{background:#111827;color:#fff;border-color:#111827}'
+    + '.bs-bulkb{display:block;width:100%;min-height:52px;border-radius:14px;border:2px solid #111827;background:#fff;font:800 17px inherit;font-family:inherit;margin:0 0 10px;cursor:pointer;color:#111827}'
+    + '.bs-sel{display:flex;align-items:center;gap:10px;min-height:56px;border-bottom:1px solid #e5e7eb;padding:6px 2px;font-size:16px}.bs-sel input{width:28px;height:28px;flex:none}.bs-msg{background:#eff6ff;border:2px solid #93c5fd;border-radius:12px;padding:10px 12px;margin:8px 0;font-size:16px;overflow-wrap:anywhere}';
+  document.head.appendChild(st);
+}
+const bsPct = v => (v == null || !isFinite(v) ? '–' : (Math.round(v * 1000) / 10) + '%');
+function bsTagHtml(s, tt) { return '<button type="button" class="bs-tag bs-' + tt.type + '" data-bstag="' + s + '" aria-label="Job type: ' + BS_NAME[tt.type] + (tt.guessed ? ' (guessed)' : '') + '. Tap to change">' + BS_ICON[tt.type] + ' ' + BS_NAME[tt.type] + (tt.guessed ? ' <small>· guessed</small>' : '') + ' ▾</button>'; }
+function bsPickHtml(s, cur) {
+  return '<div class="bs-pick" id="bs-pick-' + s + '"><div class="bs-note">Job type (sets the GP target):</div>' + Object.keys(BS_T).map(t => '<button type="button" class="bs-' + t + '" data-bstype="' + s + ':' + t + '">' + BS_ICON[t] + ' ' + BS_NAME[t] + ' · target ' + Math.round(BS_T[t] * 100) + '%' + (t === 'hotwater' ? ' ($550+ unit set aside)' : '') + (t === cur ? ' ✓' : '') + '</button>').join('')
+    + '<button type="button" class="bs-link" data-bstype="' + s + ':">Cancel</button></div>';
+}
+// n: {price, gp, t, need, aside}; extra: html under the figure
+function bsBarHtml(s, tt, n, extra) {
+  const bad = n.gp == null || n.gp < n.t - 1e-9;
+  return '<div class="bs-bar' + (bad ? ' bad' : '') + '" id="bs-bar-' + s + '"><div class="bs-r1">' + bsTagHtml(s, tt) + '<span class="bs-tgt">Target ' + Math.round(n.t * 100) + '%</span></div>'
+    + '<div class="bs-r2"><span class="bs-price" data-bsprice-total>' + brCash(n.price) + ' <small>inc GST</small></span><span class="bs-gp" data-bsgp>' + bsPct(n.gp) + ' <small>GP</small></span></div>'
+    + (n.aside ? '<div class="bs-note">$550+ unit set aside for the GP.</div>' : '')
+    + (bad && n.need > 0 ? '<div class="bs-rise">Below target. Raise the price by ' + brCash(n.need) + ' to ' + brCash(n.price + n.need) + '.</div>' + (s === 'card' ? '' : '<button type="button" class="bs-use" data-bsuse="' + s + '" data-need="' + n.need + '">✓ Use this price: ' + brCash(n.price + n.need) + '</button>') : '')
+    + (extra || '') + (bsPick === s ? bsPickHtml(s, tt.type) : '') + '</div>';
+}
+// ── contexts: card (review card, not editing), br (review ✏️ Edit), bcy (📄 Copy), bb (Bundle builder)
+function bsItemType(i) { if (!i) return { type: 'maintenance', guessed: true }; const k = bsKey(i.code); if (bsPend[k]) return { type: bsPend[k], guessed: false, pending: true }; return bsTypeOf(i.code, i.category); }
+function bsCtx(s) {
+  if (s === 'card') { const i = brCur(); if (!i) return null; const tt = bsItemType(i), L = brInside[i.id] && brInside[i.id].parts;
+    if (!L) return { tt, n: { price: i.priceNow || 0, gp: i.gpNow, t: BS_T[tt.type], need: 0, aside: false }, i };
+    const s0 = brSums(L, false).all.sell, rise = i.priceNow != null ? i.priceNow - s0 : 0; return { tt, n: bsJudge(L, tt.type, rise), i }; }
+  if (s === 'br') { const i = brCur(); if (!i || !brEd || brEd.id !== i.id) return null; const tt = brEd.jobType ? { type: brEd.jobType, guessed: false } : bsItemType(i); return { tt, n: bsJudge(brEd.lines, tt.type, bsRise(brEd)), i }; }
+  if (s === 'bcy') { if (!bcyEd) return null; const tt = bcyEd.jobType ? { type: bcyEd.jobType, guessed: false } : bsTypeOf(bcyEd.code || bcyEd.origCode, bcyEd.category); return { tt, n: bsJudge(bcyEd.lines, tt.type, bsRise(bcyEd)) }; }
+  if (s === 'bb') { const f = bbForm; if (!f) return null; const tt = f.jobType ? { type: f.jobType, guessed: false } : bsTypeOf(f.code, f.category); return { tt, n: bsBbJudge(f, tt.type) }; }
+  return null;
+}
+function bsBbJudge(f, type) {
+  const t = BS_T[type], at = r => { const g = bbGp({ ...f, priceTouched: true, priceInc: g0.price + r }); return type === 'hotwater' ? g.job : g.all; }, g0 = bbGp(f);
+  const gp = type === 'hotwater' ? g0.job : g0.all; let need = 0;
+  if (g0.cost > 0 && (gp == null || gp < t - 1e-9)) { let lo = 0, hi = 1e6; for (let k = 0; k < 60; k++) { const m = (lo + hi) / 2, v = at(m); if (v != null && v >= t - 1e-9) hi = m; else lo = m; } need = Math.max(5, Math.ceil((hi - 1e-6) / 5) * 5); while (need < 1e6 && !(at(need) >= t - 1e-9)) need += 5; }
+  return { price: g0.price, gp, t, need, aside: type === 'hotwater' && g0.set.length > 0 };
+}
+function bsBarFor(s) {
+  const c = bsCtx(s); if (!c) return '';
+  let extra = '';
+  if (s === 'card') { const k = bsKey(c.i.code); if (bsPend[k]) extra = '<button type="button" class="bs-save" data-bssavetype="' + escHtml(k) + '">💾 Save job type: ' + BS_NAME[bsPend[k]] + '</button><button type="button" class="bs-link" data-bspendx="' + escHtml(k) + '">Cancel</button>'; }
+  const ed = s === 'br' ? brEd : s === 'bcy' ? bcyEd : null;
+  if (ed && bsRise(ed)) extra += '<div class="bs-note">Includes a price rise of ' + brCash(bsRise(ed)) + ' (Use this price). <button type="button" class="bs-link" data-bsunrise="' + s + '">Take it off</button></div>';
+  if (s === 'bb' && bbForm && bbForm.priceTouched) extra += '<div class="bs-note">Bundle price set by hand. <button type="button" class="bs-link" data-bsunrise="bb">Back to the line total</button></div>';
+  return bsBarHtml(s, c.tt, c.n, extra);
+}
+function bsBarRefresh(s) {
+  const el = document.getElementById('bs-bar-' + s); if (!el) return;
+  const h = bsBarFor(s); if (!h) return; const tmp = document.createElement('div'); tmp.innerHTML = h; el.replaceWith(tmp.firstChild);
+  if (s === 'card' || s === 'br') bsStickTop();
+}
+function bsStickTop() { const sh = document.getElementById('hub-sheet'), hd = sh && sh.querySelector('.hub-sh-head'), b = document.querySelector('#br-root .bs-bar'); if (hd && b) b.style.top = (hd.offsetHeight || 0) + 'px'; }
+// ── guide prices for Reece lines (never for an edited line; other products keep their own price)
+const bsIsReece = c => /^(REC)?\d{3,9}(-\d+)?$/i.test(String(c || '').trim());
+async function bsGuide(lines, get, set, done) {
+  if (!bsOn()) return; const L = (lines || []).filter(l => !l.removed && !l.edited && bsIsReece(get(l).code)); if (!L.length) return;
+  bsGuideBusy++;
+  try { const j = await authFetch('/bundle-builder/guide-prices', { method: 'POST', body: JSON.stringify({ codes: [...new Set(L.map(l => get(l).code))] }) }), P = j.prices || {};
+    for (const l of L) { const g = P[get(l).code]; if (g && !l.edited) set(l, g); } } catch (e) {}
+  bsGuideBusy--; if (done) done();
+}
+const bsSetLine = (l, g) => { l.sell = g.sellInc; l.guide = g.rule; if (!(l.cost > 0) && g.costEx > 0) l.cost = g.costEx; };
+function bsGuideBr() { if (brEd) bsGuide(brEd.lines, l => l, bsSetLine, () => { brKeep(); const i = brCur(); if (i && brEd && brEd.id === i.id) brRender(); }); }
+function bsGuideBcy() { if (bcyEd) bsGuide(bcyEd.lines, l => l, bsSetLine, () => { bcyKeep(); bcyRender(); }); }
+function bsGuideBb() { if (bbForm) bsGuide(bbForm.parts, p => p, (p, g) => { p.sellInc = g.sellInc; p.guide = g.rule; if (!(p.costEx > 0) && g.costEx > 0) p.costEx = g.costEx; }, () => { if (bbTab === 'build') bbCalc(); }); }
+function bsLineTags(l) { return (l.edited ? ' <span class="bs-ed">edited</span>' : l.guide === 'guide' ? ' <span class="bs-g">guide price</span>' : l.guide === 'major' ? ' <span class="bs-g">Reece price (major equipment)</span>' : ''); }
+// one line of Bundle review Edit / the card (called from brInsideHtml when on)
+function bsRowBr(l, ed) {
+  let h = '<div class="br-row bs-row' + (l.removed ? ' br-gone' : '') + '" data-brline="' + l.key + '"><div class="br-rn">' + escHtml(l.name || '(no name)') + '</div><div class="br-rc">' + escHtml(l.code || 'no code') + (l.added ? ' · <b>added</b>' : '') + (l.removed ? ' · <b>removed</b>' : '') + (l.swappedFrom ? ' · <b>swapped</b>' : '') + bsLineTags(l) + '</div>';
+  h += ed && !l.removed ? '<div class="bs-qp"><label>Qty<input type="number" inputmode="decimal" min="0" step="any" data-bred="qty" value="' + l.qty + '"></label><button type="button" class="bs-price-b" data-bsprice="br:' + l.key + '" aria-label="Sell price each, tap to change">' + brCash(l.sell) + ' each ✎</button></div>'
+    : '<div class="bs-qp"><span>Qty ' + l.qty + '</span><span class="bs-price-v">' + brCash(l.sell) + ' each</span></div>';
+  if (ed) h += '<button type="button" class="br-small" data-brrm="' + l.key + '">' + (l.removed ? '↩ Put it back' : '🗑 Remove from this bundle') + '</button>';
+  return h + '</div>';
+}
+function bsRowBcy(l) {
+  let h = '<div class="bcy-row bs-row' + (l.removed ? ' gone' : '') + '" data-bcyline="' + l.key + '"><div class="bcy-rn">' + escHtml(l.name || '(no name)') + '</div><div class="bcy-rc">' + escHtml(l.code || 'no code') + (l.swappedFrom ? ' · <b>swapped</b> (was ' + escHtml(l.swappedFrom) + ')' : '') + (l.added ? ' · <b>added</b>' : '') + (l.removed ? ' · <b>removed</b>' : '') + bsLineTags(l) + '</div>';
+  if (!l.removed) h += '<div class="bs-qp"><label>Qty<input type="number" inputmode="decimal" min="0" step="any" data-bcyf="qty" value="' + l.qty + '"></label><button type="button" class="bs-price-b" data-bsprice="bcy:' + l.key + '" aria-label="Sell price each, tap to change">' + brCash(l.sell) + ' each ✎</button></div>';
+  h += '<div class="bcy-btns">' + (l.removed ? '' : '<button type="button" class="bcy-small" data-bcyswap="' + l.key + '">🔁 Swap a product</button>') + '<button type="button" class="bcy-small" data-bcyrm="' + l.key + '">' + (l.removed ? '↩ Put it back' : '🗑 Remove') + '</button></div>';
+  if (bcySwapKey === l.key) h += '<div class="bcy-swap"><b>🔁 Swap “' + escHtml(l.name) + '” for:</b><input type="search" id="bcy-swapq" class="bcy-q" placeholder="Type the new product: name or code" autocomplete="off" style="display:block;width:100%;font-size:18px;min-height:52px;padding:10px;border:2px solid #93c5fd;border-radius:12px;margin:8px 0"><div class="bcy-res" id="bcy-res"></div><button type="button" class="bcy-small" data-bcyswapx="1">✕ Cancel swap</button><div class="bcy-hint">The quantity stays ' + l.qty + '. The new product takes its guide price.</div></div>';
+  return h + '</div>';
+}
+// ── the labour check: one line, one tap
+function bsLabHtml(s) {
+  const L = blabLines(s); if (!L) return '';
+  const w = bcyLabourCheck(L), can = !!blabCfg && w.length;
+  return '<div class="bs-lab ' + (w.length ? 'warn' : 'ok') + '" id="bs-lab-' + s + '"><span>' + (w.length ? '⚠️ Labour: ' + escHtml(w[0]) + (w.length > 1 ? ' (+' + (w.length - 1) + ' more)' : '') : '✓ Labour OK: Tech min $250 + $229/hr after (apprentice $100/hr).') + '</span>'
+    + (can ? '<button type="button" class="bs-fix" data-bslabfix="' + s + '">🔧 Fix labour</button>' : '') + '</div>';
+}
+// 1 × Tech min $250 + (hours − 1) × $229 for the tech time; Tech min, extra time and apprentice lines at the rule price
+function bsFixLabour(s) {
+  const L = blabLines(s); if (!L || !blabCfg) return;
+  const t = l => (l.code || '') + ' ' + (l.name || ''), live = L.filter(l => !l.removed && l.qty > 0);
+  const mn = blabCfg.rule.find(r => r.role === 'min'), xt = blabCfg.rule.find(r => r.role === 'extra');
+  const hasMin = live.some(l => /tech\s*min/i.test(t(l))), hr = live.filter(l => blabIsHr(l));
+  let did = [];
+  if (!hasMin && mn && mn.item && xt && xt.item) {
+    const hours = brR2(hr.reduce((a, l) => a + l.qty, 0)), extra = brR2(Math.max(0, hours - 1));
+    for (const l of hr) l.removed = true;
+    blabAdd(s, mn.item, 1); if (extra > 0) blabAdd(s, xt.item, extra);
+    did.push('1 × Tech min $250' + (extra > 0 ? ' + ' + extra + ' h × $229' : ''));
+  }
+  for (const l of L.filter(x => !x.removed && x.qty > 0)) {
+    const rule = /tech\s*min/i.test(t(l)) ? 250 : blabIsHr(l) ? 229 : /apprentice/i.test(t(l)) ? 100 : null;
+    if (rule != null && brR2(l.sell) !== rule) { l.sell = rule; l.edited = true; did.push(l.name + ' at ' + brCash(rule)); }
+  }
+  blabFix = null; blabRedraw(s);
+  if (typeof showToast === 'function') showToast(did.length ? 'Labour fixed on screen: ' + did.join(', ') + '. Save to keep it.' : 'Labour already follows the rule.');
+}
+// ── Bundle review card (when on)
+function bsCardHtml(i, L) {
+  const c = brData.counts || {}, rec = String(i.recommended || '').replace('Split into separate bundles', 'Split it up'), ed = !!(brEd && brEd.id === i.id);
+  const cx = bsCtx('card'), low = cx && cx.n.gp != null && cx.n.gp < cx.n.t - 1e-9 && cx.n.need > 0;
+  const tabs = brSearchHtml() + '<div class="br-tabs"><button data-brtab="wait" class="' + (brShowDone ? '' : 'on') + '">To decide (' + (c.waiting || 0) + ')</button><button data-brtab="done" class="' + (brShowDone ? 'on' : '') + '">Decided (' + (c.decided || 0) + ')</button></div>' + bsChipsHtml();
+  const pick = brShowDone ? '<select class="br-pick" data-brpick="1"><option value="">Open a decided bundle…</option>' + L.map(x => '<option value="' + escHtml(x.id) + '"' + (x.id === i.id ? ' selected' : '') + '>' + escHtml(String(x.code).trim() + ' · ' + (x.decisionLabel || x.decision) + ' · ' + BS_NAME[bsItemType(x).type]) + '</option>').join('') + '</select>' : '';
+  const more = '<details class="bs-more"' + (ed || brMsg ? ' open' : '') + '><summary>More detail</summary>'
+    + '<div class="br-line">Used ' + (i.timesUsed || 0) + ' time' + (i.timesUsed === 1 ? '' : 's') + (i.category ? ' · ' + escHtml(i.category) : '') + (i.type === 'one client' ? ' · <b>built for one client</b>' : '') + '</div>'
+    + (i.gpAfter != null ? '<div class="br-line">GP after the labour change: ' + brPct(i.gpAfter) + (i.priceAfter != null && i.priceAfter !== i.priceNow ? ' (price ' + brMoney(i.priceAfter) + ')' : '') + '</div>' : '')
+    + (i.labourNow ? '<div class="br-line">Labour now: ' + escHtml(i.labourNow) + '</div>' : '') + (i.lines ? '<div class="br-line">Several jobs in one: ' + i.lines + ' lines</div>' : '')
+    + (i.materials ? '<div class="br-line">⚠️ ' + escHtml(i.materials) + '</div>' : '') + (i.uplift ? '<div class="br-line">Earlier suggestion: ' + escHtml(i.uplift) + '</div>' : '')
+    + brInsideHtml(i) + '</details>';
+  return tabs + pick + '<div class="br-top"><span><b>' + (brPos + 1) + ' of ' + L.length + '</b> ' + (brShowDone ? 'decided' : 'to decide') + (bsTypeF ? ' · ' + BS_NAME[bsTypeF] : '') + '</span><span>' + (c.decided || 0) + ' done · ' + (c.waiting || 0) + ' left</span></div>'
+    + '<div class="br-card">' + bsBarFor(ed ? 'br' : 'card')
+    + '<div class="br-name">' + escHtml(String(i.name || '').split(' | ')[0]) + '</div><div class="br-code">' + escHtml(i.code) + '</div>'
+    + '<div class="br-sug">We suggest: <b>' + escHtml(rec || 'Keep') + '</b>' + (low && !ed ? '<br>and raise the price by ' + brCash(cx.n.need) + ' to ' + brCash(cx.n.price + cx.n.need) + ' to reach ' + Math.round(cx.n.t * 100) + '%.' : '') + '</div>'
+    + (low && !ed && brCfg && brCfg.edit && brCfg.edit !== 'off' ? '<button type="button" class="bs-use" data-bsuse="card" data-need="' + cx.n.need + '">✏️ Raise to ' + brCash(cx.n.price + cx.n.need) + '…</button>' : '')
+    + (i.decision ? '<div class="br-done">Your decision: <b>' + escHtml(i.decisionLabel) + '</b>' + (i.decidedBy ? ' <small>(' + escHtml(i.decidedBy) + ')</small>' : '') + '</div>' : '')
+    + (bsTypeMsg ? '<div class="bs-msg" id="bs-typemsg">' + bsTypeMsg + '</div>' : '')
+    + (brMsg ? '<div class="br-msg" id="br-msg">' + brMsg + '</div>' : '')
+    + '<div class="br-btns">' + BR_BTN.map(([k, ic, t, col]) => '<button data-brdec="' + k + '" class="' + (i.decision === k ? 'on' : '') + '" style="border-color:' + col + ';color:' + col + (i.decision === k ? ';background:' + col : '') + '"><span>' + ic + '</span>' + t + '</button>').join('') + '</div>'
+    + '<div class="br-nav"><button data-brnav="-1"' + (brPos ? '' : ' disabled') + '>◀ Back</button>' + (i.decision ? '<button data-brdec="undecided">↩ Reopen</button>' : '') + '<button data-brnav="1">' + (brShowDone ? 'Next ▶' : 'Skip ▶') + '</button></div>'
+    + more + '</div>'
+    + '<p class="br-line" style="margin-top:12px">The four big buttons only record your decision. Only "💾 Save this bundle" changes a bundle, and only that one. Switch off never deletes.</p>';
+}
+function bsChipsHtml() {
+  const all = (brData ? brData.items : []).filter(i => i.active !== false && (brShowDone ? !!i.decision : !i.decision)), n = t => all.filter(i => bsItemType(i).type === t).length;
+  return '<div class="bs-chips"><button type="button" data-bsf="" class="' + (!bsTypeF ? 'on' : '') + '">All ' + all.length + '</button>' + Object.keys(BS_T).map(t => '<button type="button" data-bsf="' + t + '" class="' + (bsTypeF === t ? 'on' : '') + '">' + BS_ICON[t] + ' ' + BS_NAME[t] + ' ' + n(t) + '</button>').join('') + '</div>'
+    + '<button type="button" class="bs-bulkb" data-bsbulk="open">☑ Set type for these…</button>';
+}
+// bulk: the bundles in this list (this tab and filter), none ticked; a type; check screen; green Yes; Undo
+function bsBulkHtml() {
+  const L = brList(), b = bsBulk, picked = L.filter(i => b.sel[i.id]);
+  let h = brSearchHtml() + '<div class="br-card"><div class="br-name">☑ Set the job type</div><div class="br-line">Tick the bundles to change' + (bsTypeF ? ' (showing ' + BS_NAME[bsTypeF] + ')' : '') + '. Only the ticked ones change.</div>';
+  if (b.check) {
+    h += '<div class="bs-msg"><b>Check before saving (' + b.check.changes.length + ' bundle' + (b.check.changes.length === 1 ? '' : 's') + '):</b><ul>' + b.check.changes.map(c => '<li>' + escHtml(c.code) + ': ' + (c.old ? BS_NAME[c.old] : 'not set (guessed)') + ' → <b>' + BS_NAME[c.new] + '</b></li>').join('') + '</ul>Kept in the app only: ServiceM8 has no job-type field for a bundle. You can undo.</div>'
+      + '<button type="button" class="bs-use" data-bsbulk="yes">✅ Yes, set ' + b.check.changes.length + ' to ' + BS_NAME[b.type] + '</button><button type="button" class="bs-link" data-bsbulk="back">◀ Back</button>';
+  } else {
+    h += '<div class="bs-chips"><button type="button" data-bsbulk="all">Tick all ' + L.length + ' shown</button><button type="button" data-bsbulk="none">Untick all</button></div>'
+      + L.map(i => { const tt = bsItemType(i); return '<label class="bs-sel"><input type="checkbox" data-bssel="' + escHtml(i.id) + '"' + (b.sel[i.id] ? ' checked' : '') + '><span><b>' + escHtml(String(i.code).trim()) + '</b> · ' + escHtml(String(i.name || '').split(' | ')[0].slice(0, 60)) + '<br><small>' + BS_ICON[tt.type] + ' ' + BS_NAME[tt.type] + (tt.guessed ? ' (guessed)' : '') + '</small></span></label>'; }).join('')
+      + '<div class="bs-note" style="margin-top:10px">New type for the ' + picked.length + ' ticked:</div><div class="bs-pick">' + Object.keys(BS_T).map(t => '<button type="button" class="bs-' + t + '" data-bsbulk="type:' + t + '"' + (picked.length ? '' : ' disabled') + '>' + BS_ICON[t] + ' Set ' + picked.length + ' to ' + BS_NAME[t] + '…</button>').join('') + '</div>'
+      + '<button type="button" class="bs-link" data-bsbulk="close">✕ Close</button>';
+  }
+  return h + (bsTypeMsg ? '<div class="bs-msg">' + bsTypeMsg + '</div>' : '') + '</div>';
+}
+// ── wrappers (each: off = the function as before)
+const bsBrRender0 = brRender;
+brRender = function () {
+  if (!bsOn()) return bsBrRender0();
+  const root = document.getElementById('br-root'); if (!root || !brData) return; brStyle2(); bsStyle(); if (!bsTypes) bsLoadTypes(() => brRender());
+  if (bsBulk) { root.innerHTML = bsBulkHtml(); brSearchResults(); return; }
+  const L = brList(); if (brPos >= L.length) brPos = Math.max(0, L.length - 1);
+  if (!L.length) { const c = brData.counts || {}; root.innerHTML = brSearchHtml() + '<div class="br-tabs"><button data-brtab="wait" class="' + (brShowDone ? '' : 'on') + '">To decide (' + (c.waiting || 0) + ')</button><button data-brtab="done" class="' + (brShowDone ? 'on' : '') + '">Decided (' + (c.decided || 0) + ')</button></div>' + bsChipsHtml() + '<div class="br-empty">' + (bsTypeF ? 'No ' + BS_NAME[bsTypeF] + ' bundles here.' : brShowDone ? 'No decisions yet.' : '🎉 All bundles have a decision.') + '</div>'; brSearchResults(); return; }
+  const i = L[brPos]; root.innerHTML = bsCardHtml(i, L); brSearchResults(); brTotals(i); brLoadInside(i); bsStickTop();
+};
+const bsBrList0 = brList;
+brList = function () { const L = bsBrList0(); return bsOn() && bsTypeF ? L.filter(i => bsItemType(i).type === bsTypeF) : L; };
+const bsBrTotals0 = brTotals;
+brTotals = function (i) {
+  if (!bsOn()) return bsBrTotals0(i);
+  const root = document.getElementById('br-root'); if (!root || !i) return;
+  bsBarRefresh(brEd && brEd.id === i.id ? 'br' : 'card');
+  const lb = document.getElementById('blab-brlab'); if (lb && blabCfg && brEd && brEd.id === i.id) lb.innerHTML = bsLabHtml('br');
+};
+const bsBrSearch0 = brSearchResults;
+brSearchResults = function () {
+  if (!bsOn()) return bsBrSearch0();
+  const box = document.getElementById('br-res'); if (!box) return; const q = brQ.trim().toLowerCase();
+  if (!q) { box.innerHTML = ''; return; }
+  const all = (brData ? brData.items : []).filter(i => i.active !== false), code = i => String(i.code).trim().toLowerCase();
+  const hit = all.filter(i => { const tt = bsItemType(i); return code(i).includes(q) || String(i.name || '').toLowerCase().includes(q) || BS_NAME[tt.type].toLowerCase().includes(q); }).sort((a, b) => (code(b) === q) - (code(a) === q) || code(a).localeCompare(code(b)));
+  box.innerHTML = hit.length ? hit.slice(0, 12).map(i => { const tt = bsItemType(i); return '<button type="button" data-brjump="' + escHtml(i.id) + '"><b>' + escHtml(String(i.code).trim()) + '</b> · ' + escHtml(String(i.name || '').split(' | ')[0].slice(0, 70)) + '<br><small>' + BS_ICON[tt.type] + ' ' + BS_NAME[tt.type] + (tt.guessed ? ' (guessed)' : '') + ' · ' + (i.decision ? 'Decided: ' + escHtml(i.decisionLabel || i.decision) : 'To decide') + '</small></button>'; }).join('')
+    + (hit.length > 12 ? '<div class="br-line">' + (hit.length - 12) + ' more: type a bit more</div>' : '') : '<div class="br-line">No bundle matches "' + escHtml(brQ) + '".</div>';
+};
+const bsBrJump0 = brJump;
+brJump = function (id) { if (bsOn() && bsTypeF) { const i = (brData ? brData.items : []).find(x => x.id === id); if (i && bsItemType(i).type !== bsTypeF) bsTypeF = ''; } bsBulk = null; return bsBrJump0(id); };
+const bsBrIsHW0 = brIsHW;
+brIsHW = function (i) { if (!bsOn() || !i) return bsBrIsHW0(i); if (brEd && brEd.id === i.id && brEd.jobType) return brEd.jobType === 'hotwater'; return bsItemType(i).type === 'hotwater'; };
+const bsBrStart0 = brStartEdit;
+brStartEdit = function (i) { bsBrStart0(i); if (bsOn() && brEd && brEd.id === i.id) { const k = bsKey(i.code); if (bsPend[k] && !brEd.jobType) { brEd.jobType = bsPend[k]; delete bsPend[k]; } bsGuideBr(); } };
+const bsBrChanges0 = brChanges;
+brChanges = function () {
+  const out = bsBrChanges0(); if (!bsOn() || !brEd) return out;
+  const i = brCur(); if (brEd.jobType && i && brEd.jobType !== bsTypeOf(i.code, i.category).type) out.push('Job type: ' + BS_NAME[bsTypeOf(i.code, i.category).type] + ' → ' + BS_NAME[brEd.jobType] + ' (kept in the app; sets the GP target)');
+  if (bsRise(brEd)) out.push('Price rise of ' + brCash(bsRise(brEd)) + ' on the bundle price (Use this price)');
+  return out;
+};
+const bsBlabLab0 = blabLabHtml;
+blabLabHtml = function (s) { return bsOn() ? bsLabHtml(s) : bsBlabLab0(s); };
+const bsBcyLines0 = bcyLinesHtml;
+bcyLinesHtml = function () {
+  if (!bsOn()) return bsBcyLines0();
+  const hw = bcyIsHW(bcyEd); let h = '';
+  for (const [k, title] of BR_SECT) { const L = bcyEd.lines.filter(l => brKind(l, hw) === k); if (!L.length) continue; h += '<div class="bcy-sec">' + title.replace(/ \(\$550\+ cost ex GST, set aside\)/, '') + '</div>' + L.map(bsRowBcy).join(''); }
+  return h || '<div class="bcy-hint">No lines yet.</div>';
+};
+const bsBcyIsHW0 = bcyIsHW;
+bcyIsHW = function (e) { if (!bsOn() || !e) return bsBcyIsHW0(e); return (e.jobType || bsTypeOf(e.code || e.origCode, e.category).type) === 'hotwater'; };
+const bsBcyTarget0 = bcyTarget;
+bcyTarget = function (e) { if (!bsOn() || !e) return bsBcyTarget0(e); return BS_T[e.jobType || bsTypeOf(e.code || e.origCode, e.category).type]; };
+const bsBcyRender0 = bcyRender;
+bcyRender = function () {
+  bsBcyRender0(); if (!bsOn() || !bcyEd || bcyView === 'check') return;
+  const back = document.getElementById('bcy-back'); if (!back || back.hidden) return; bsStyle(); if (!bsTypes) bsLoadTypes(() => bcyRender());
+  const head = back.querySelector('.bcy-head'); if (head && !document.getElementById('bs-bar-bcy')) head.insertAdjacentHTML('afterend', bsBarFor('bcy'));
+  const tot = document.getElementById('bcy-tot'); if (tot) { const card = tot.closest('.bcy-card'), b = card && card.querySelector(':scope > b'); if (b) b.textContent = 'Labour'; tot.remove(); }
+  const cat = document.getElementById('bcy-cat'); if (cat && cat.parentElement) cat.parentElement.firstChild.textContent = 'Category';
+};
+const bsBcyLive0 = bcyLive;
+bcyLive = function () { bsBcyLive0(); if (bsOn()) bsBarRefresh('bcy'); };
+const bsBcyOpen0 = bcyOpen;
+bcyOpen = function () { bsBcyOpen0(); if (bsOn()) bsGuideBcy(); };
+// Bundle builder: the figure, the simple part rows, tags on the list
+const bsBbBuild0 = bbBuildHtml;
+bbBuildHtml = function () { const h = bsBbBuild0(); if (!bsOn()) return h; bsStyle(); if (!bsTypes) bsLoadTypes(() => { if (bbTab === 'build') bbCalc(); else bbRender(); }); return '<div id="bs-bar-bb"></div>' + h.replace('<div class="pl-sec">Price and GP</div><div id="bb-gp"></div>', '<div id="bb-gp" hidden></div>'); };
+const bsBbCalc0 = bbCalc;
+bbCalc = function () {
+  bsBbCalc0(); if (!bsOn() || !bbForm) return;
+  const f = bbForm, pb = document.getElementById('bb-parts');
+  if (pb) pb.innerHTML = f.parts.map((p, i) => '<div class="bb-part bs-row"><div class="bb-rt"><b>' + escHtml(p.name) + '</b><small>' + escHtml(p.code || '') + (p.src === 'hand' ? ' · typed in' : p.src === 'sm8' ? ' · from ServiceM8' : '') + '</small>' + bsLineTags(p.edited ? { edited: true } : { guide: p.guide }) + '</div>'
+    + '<button type="button" class="bs-price-b" data-bsprice="bb:' + i + '">' + bbMoney(p.sellInc) + ' ✎</button>'
+    + '<button type="button" class="qty-btn" data-bbq="' + i + '" data-d="-1" aria-label="Less">−</button><span class="bb-qty">' + p.qty + '</span><button type="button" class="qty-btn" data-bbq="' + i + '" data-d="1" aria-label="More">+</button></div>').join('') || '<div class="rp-small">No products yet.</div>';
+  const bar = document.getElementById('bs-bar-bb'); if (bar) { const tmp = document.createElement('div'); tmp.innerHTML = bsBarFor('bb') || '<div id="bs-bar-bb"></div>'; bar.replaceWith(tmp.firstChild); }
+};
+const bsBbRows0 = bbRowsHtml;
+bbRowsHtml = function (rows) {
+  const h = bsBbRows0(rows); if (!bsOn() || !rows.length) return h; bsStyle();
+  const parts = h.split('<div class="bb-row'); return parts[0] + parts.slice(1).map((x, k) => { const b = rows[k], tt = b ? bsTypeOf(b.code, b.category) : null; return '<div class="bb-row' + (tt ? x.replace('<div class="bb-rt">', '<div class="bb-rt"><span class="bs-tag bs-' + tt.type + '" style="min-height:0;font-size:13px;padding:0 8px;display:inline-block;margin:0 0 2px">' + BS_ICON[tt.type] + ' ' + BS_NAME[tt.type] + (tt.guessed ? ' · guessed' : '') + '</span>') : x); }).join('');
+};
+const bsBbEdit0 = bbEditBundle;
+bbEditBundle = async function (key) { const r = await bsBbEdit0(key); if (bsOn()) bsGuideBb(); return r; };
+const bsBbIdea0 = bbFromIdea;
+bbFromIdea = async function (i) { const r = await bsBbIdea0(i); if (bsOn()) bsGuideBb(); return r; };
+const bsBbBody0 = bbDraftBody;
+bbDraftBody = function (f) { const b = bsBbBody0(f); if (bsOn() && f && f.jobType && BS_T[f.jobType]) b.jobType = f.jobType; return b; };
+// ── taps (capture: before the screens' own handlers)
+document.addEventListener('click', async e => {
+  if (!bsOn() || !e.target.closest) return;
+  const t = e.target.closest('[data-bstag],[data-bstype],[data-bsuse],[data-bsunrise],[data-bsprice],[data-bslabfix],[data-bssavetype],[data-bstypeyes],[data-bstypeundo],[data-bspendx],[data-bsf],[data-bsbulk],[data-bsbulkundo]'); if (!t || t.disabled) return;
+  e.preventDefault(); e.stopPropagation(); const d = t.dataset;
+  const redraw = s => { if (s === 'card' || s === 'br') brRender(); else if (s === 'bcy') { bcyKeep(); bcyRender(); } else if (s === 'bb') bbCalc(); };
+  if (d.bstag) { bsPick = bsPick === d.bstag ? '' : d.bstag; return bsBarRefresh(d.bstag); }
+  if (d.bstype != null) {
+    const [s, type] = d.bstype.split(':'); bsPick = ''; if (!type) return bsBarRefresh(s);
+    if (s === 'card') { const i = brCur(); if (i) { const k = bsKey(i.code); if (bsTypeOf(i.code, i.category).type === type && !bsTypeOf(i.code, i.category).guessed) delete bsPend[k]; else bsPend[k] = type; } bsTypeMsg = ''; return brRender(); }
+    if (s === 'br' && brEd) { brEd.jobType = type; brKeep(); return brRender(); }
+    if (s === 'bcy' && bcyEd) { bcyEd.jobType = type; bcyKeep(); return bcyRender(); }
+    if (s === 'bb' && bbForm) { bbReadForm(); bbForm.jobType = type; return bbCalc(); }
+    return;
+  }
+  if (d.bspendx) { delete bsPend[d.bspendx]; return brRender(); }
+  if (d.bsuse) {
+    const need = Number(d.need) || 0; if (!(need > 0)) return;
+    if (d.bsuse === 'card') { const i = brCur(); if (!i) return; if (!(brEd && brEd.id === i.id)) brStartEdit(i); if (brEd && brEd.id === i.id) { brEd.rise = brR2(bsRise(brEd) + need); brKeep(); brRender(); showToast('Price raised on screen. Tap 💾 Save this bundle to keep it.'); } else showToast('Open More detail and tap ✏️ Edit first'); return; }
+    if (d.bsuse === 'br' && brEd) { brEd.rise = brR2(bsRise(brEd) + need); brKeep(); return brRender(); }
+    if (d.bsuse === 'bcy' && bcyEd) { bcyEd.rise = brR2(bsRise(bcyEd) + need); bcyKeep(); return bcyRender(); }
+    if (d.bsuse === 'bb' && bbForm) { bbReadForm(); const p = brR2(bbGp(bbForm).price + need); bbForm.priceTouched = true; bbForm.priceInc = p; const el = document.getElementById('bb-price'); if (el) el.value = p; return bbCalc(); }
+    return;
+  }
+  if (d.bsunrise) { const s = d.bsunrise; if (s === 'br' && brEd) brEd.rise = 0; if (s === 'bcy' && bcyEd) bcyEd.rise = 0; if (s === 'bb' && bbForm) { bbForm.priceTouched = false; const el = document.getElementById('bb-price'); if (el) el.value = ''; } return redraw(s); }
+  if (d.bsprice) {
+    const [s, k] = d.bsprice.split(':'), l = s === 'br' ? brEd && brEd.lines.find(x => x.key === k) : s === 'bcy' ? bcyEd && bcyEd.lines.find(x => x.key === k) : bbForm && bbForm.parts[+k]; if (!l) return;
+    const cur = s === 'bb' ? l.sellInc : l.sell, v = prompt('Sell price each, inc GST, for:\n' + l.name + '\n\nType a new price. Leave it empty for the automatic price.', brR2(cur));
+    if (v == null) return;
+    if (String(v).trim() === '') { l.edited = false; if (s === 'br') { brKeep(); bsGuideBr(); } else if (s === 'bcy') { bcyKeep(); bsGuideBcy(); } else bsGuideBb(); return redraw(s); }
+    const n = parseFloat(String(v).replace(/[$,\s]/g, '')); if (!(n >= 0) || n > 100000) return showToast('Not changed: type a price like 125.50');
+    if (s === 'bb') l.sellInc = brR2(n); else l.sell = brR2(n); l.edited = true; if (s === 'bb') bbReadForm(); return redraw(s);
+  }
+  if (d.bslabfix) return bsFixLabour(d.bslabfix);
+  if (d.bssavetype) {
+    const k = d.bssavetype, type = bsPend[k]; if (!type) return;
+    try { const j = await authFetch('/bundle-builder/types', { method: 'POST', body: JSON.stringify({ codes: [k], type }) }), c = j.changes[0];
+      bsTypeMsg = '<b>Check before saving:</b> ' + escHtml(k) + ': ' + (c.old ? BS_NAME[c.old] : 'not set (guessed ' + BS_NAME[bsGuess(k, (brCur() || {}).category)] + ')') + ' → <b>' + BS_NAME[type] + '</b> (GP target ' + Math.round(BS_T[type] * 100) + '%).<br>Kept in the app only: ServiceM8 has no job-type field for a bundle. You can undo.'
+        + '<button type="button" class="bs-use" data-bstypeyes="' + escHtml(k) + '">✅ Yes, save the job type</button>'; } catch (err) { bsTypeMsg = '⚠️ ' + escHtml(err.message); }
+    return brRender();
+  }
+  if (d.bstypeyes) {
+    const k = d.bstypeyes, type = bsPend[k]; if (!type) return; t.disabled = true;
+    try { const j = await authFetch('/bundle-builder/types', { method: 'POST', body: JSON.stringify({ codes: [k], type, confirm: true }) }); delete bsPend[k]; await bsLoadTypes();
+      bsTypeMsg = (j.ok ? '✓ Job type saved: ' + BS_NAME[type] + ' (' + escHtml(j.readBack) + '). ' : '⚠️ ' + escHtml(j.readBack) + '. ') + 'Nothing was written to ServiceM8. <button type="button" class="bs-link" data-bstypeundo="' + escHtml(j.eventId) + '">↩ Undo</button>'; } catch (err) { bsTypeMsg = '⚠️ Not saved: ' + escHtml(err.message); }
+    return brRender();
+  }
+  if (d.bstypeundo) { t.disabled = true; try { await authFetch('/bundle-builder/types/undo', { method: 'POST', body: JSON.stringify({ eventId: d.bstypeundo }) }); await bsLoadTypes(); bsTypeMsg = '✓ Undone: the job type is back as it was.'; } catch (err) { bsTypeMsg = '⚠️ Undo failed: ' + escHtml(err.message); } return brRender(); }
+  if (d.bsf != null) { bsTypeF = d.bsf; brPos = 0; if (brEd) { brKeep(); brEd = null; } brMsg = ''; bsTypeMsg = ''; return brRender(); }
+  if (d.bsbulk) {
+    const a = d.bsbulk;
+    if (a === 'open') { if (brEd) { brKeep(); brEd = null; } bsBulk = { sel: {}, check: null, type: '' }; bsTypeMsg = ''; return brRender(); }
+    if (!bsBulk) return;
+    if (a === 'close') { bsBulk = null; bsTypeMsg = ''; return brRender(); }
+    if (a === 'all') { for (const i of brList()) bsBulk.sel[i.id] = true; return brRender(); }
+    if (a === 'none') { bsBulk.sel = {}; return brRender(); }
+    if (a === 'back') { bsBulk.check = null; return brRender(); }
+    if (a.startsWith('type:')) { const type = a.slice(5), codes = brList().filter(i => bsBulk.sel[i.id]).map(i => String(i.code).trim()); if (!codes.length) return;
+      try { const j = await authFetch('/bundle-builder/types', { method: 'POST', body: JSON.stringify({ codes, type }) }); bsBulk.check = { changes: j.changes, codes }; bsBulk.type = type; bsTypeMsg = ''; } catch (err) { bsTypeMsg = '⚠️ ' + escHtml(err.message); } return brRender(); }
+    if (a === 'yes' && bsBulk.check) { t.disabled = true;
+      try { const j = await authFetch('/bundle-builder/types', { method: 'POST', body: JSON.stringify({ codes: bsBulk.check.codes, type: bsBulk.type, confirm: true }) }); await bsLoadTypes();
+        bsBulk = { sel: {}, check: null, type: '' }; bsTypeMsg = (j.ok ? '✓ ' + j.changes.length + ' set to ' + BS_NAME[j.changes[0].new] + ' (' + escHtml(j.readBack) + '). ' : '⚠️ ' + escHtml(j.readBack) + '. ') + 'Nothing was written to ServiceM8. <button type="button" class="bs-link" data-bsbulkundo="' + escHtml(j.eventId) + '">↩ Undo</button>'; } catch (err) { bsTypeMsg = '⚠️ Not saved: ' + escHtml(err.message); }
+      return brRender(); }
+    return;
+  }
+  if (d.bsbulkundo) { t.disabled = true; try { await authFetch('/bundle-builder/types/undo', { method: 'POST', body: JSON.stringify({ eventId: d.bsbulkundo }) }); await bsLoadTypes(); bsTypeMsg = '✓ Undone: the job types are back as they were.'; } catch (err) { bsTypeMsg = '⚠️ Undo failed: ' + escHtml(err.message); } return brRender(); }
+}, true);
+document.addEventListener('change', e => { if (!bsOn() || !bsBulk || !e.target.dataset || !e.target.dataset.bssel) return; bsBulk.sel[e.target.dataset.bssel] = e.target.checked; const b = document.getElementById('br-root'); if (b) { const y = (document.getElementById('hub-sheet') || {}).scrollTop; brRender(); const sh = document.getElementById('hub-sheet'); if (sh) sh.scrollTop = y; } }, true);
+// new or swapped lines take their guide price at once (review Edit, Copy, builder)
+document.addEventListener('click', e => {
+  if (!bsOn() || !e.target.closest) return;
+  if (e.target.closest('[data-bradd],[data-blabpick],[data-blabuse]')) setTimeout(() => { if (brEd) bsGuideBr(); }, 50);
+  if (e.target.closest('[data-bcyadd],[data-bcyswapto]')) setTimeout(() => { if (bcyEd) bsGuideBcy(); }, 50);
+  if (e.target.closest('#bb-back [data-bbadd]')) setTimeout(() => { if (bbForm) bsGuideBb(); }, 50);
+});
+document.addEventListener('input', e => { if (bsOn() && e.target && e.target.closest && e.target.closest('#bb-back') && e.target.id === 'bb-price') setTimeout(() => bsBarRefresh('bb'), 0); });
 
 // ── KIOSK_LEAVE (Matt 18 Dec 2026): owners add time off for one person, a few or Everyone, public holidays and company
 // shut-downs; staff can ask for Sick leave too; a Time off card on Home and the Today board; a warning when someone is
