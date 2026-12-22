@@ -3440,7 +3440,17 @@ function bsApply() {
 // in ＋ Bundle until the page was reloaded. Now: ↻ Refresh bundle list in every ＋ Bundle window (they all use the
 // qt-bundles panel), the list is re-read on its own after any create / update / switch off / undo the app makes in
 // ServiceM8, and when a ＋ Bundle window opens on a list more than 5 minutes old (in the background, nothing blocks).
-let bsReadAt = 0, bsRefBusy = false, bsRefMsg = '', bsRefTry = 0, bsFreshNext = false;
+let bsReadAt = 0, bsRefBusy = false, bsRefMsg = '', bsRefTry = 0, bsFreshNext = false, bsRaceTries = 0;
+// The race (found live 22 Dec): loadQuoteData() runs at start-up before the login and cqFeat are known, so it reads the
+// bundle Sheet (no newly created bundles). The hook in cqRefresh only re-reads when the Sheet had already loaded, and the
+// Sheet is slower, so the app never switched to ServiceM8's list. Now, when a load ends on the Sheet while the logged-in
+// person should have ServiceM8's list, it is read again (a few tries, 0 s, 2 s, 5 s, 15 s; never a loop).
+function brfRace() {
+  if (typeof bsLive !== 'undefined' && bsLive) { bsRaceTries = 0; return; }
+  if (!brfOn() || !(typeof CURRENT_USER !== 'undefined' && CURRENT_USER && cqFeat.bundleSm8) || bsRaceTries >= 4) return;
+  const wait = [0, 2000, 5000, 15000][bsRaceTries++];
+  setTimeout(() => { if (!bsLive && brfOn()) loadQuoteData(); }, wait);
+}
 function brfOn() { return typeof cqFeat !== 'undefined' && !!cqFeat && cqFeat.bundleRefresh === true; }
 function brfBar() {
   const el = document.getElementById('brf-bar'); if (!el) return;
@@ -3498,6 +3508,7 @@ async function loadQuoteData() {
     document.getElementById('q-stext').textContent = bundles.length+' bundles · Reece catalogue live';
     bsHidden = []; bsApply();
     buildQCats(); renderKB(); renderQResults();
+    if (typeof brfRace === 'function') brfRace();   // BUNDLE_REFRESH: the Sheet won the race against the login
   } catch(e) {
     let saved = null; if (netOn()) { try { saved = JSON.parse(localStorage.getItem(NET_BUNDLES) || 'null'); } catch (e2) {} }
     if (saved && saved.bundles && saved.bundles.length) {   // the bundles saved on this phone, until the Sheet answers again
