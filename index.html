@@ -14768,7 +14768,8 @@ function brInsideHtml(i) {
     h += '<div class="br-sect" data-brst="' + k + '"></div></div>';
   }
   h += '<div class="br-tot" id="br-tot"></div>';
-  if (ed) h += '<div class="br-add"><input id="br-addq" type="search" placeholder="＋ Add a line: type a product name or code" autocomplete="off"><div class="br-addres" id="br-addres"></div></div>'
+  if (ed && blabCfg) { blabStyle(); h += '<div id="blab-brlab">' + blabLabHtml('br') + '</div>'; }   // BUNDLE_LABOUR_ADD: labour check + 🔧 Fix labour
+  if (ed) h += '<div class="br-add"><input id="br-addq" type="search" placeholder="＋ Add a line: type a product name or code" autocomplete="off"><div class="br-addres" id="br-addres"></div></div>' + (blabCfg ? blabBtnHtml('br') : '')
     + '<button type="button" class="br-save" data-brsave="1">💾 Save this bundle</button><button type="button" class="br-small" data-brcancel="1">✕ Cancel my changes</button>';
   else if (brCfg && brCfg.edit && brCfg.edit !== 'off') h += '<button type="button" class="br-editbtn" data-bredit="1">✏️ Edit this bundle' + (brHasDraft(i) ? ' (unsaved changes)' : '') + '</button>';
   return h + '</details>';
@@ -14781,6 +14782,7 @@ function brTotals(i) {   // section totals and bundle totals; called on every ed
   const tgt = hw ? BR_HW_TARGET : i.target, hasEq = !!s.by.equip, t = document.getElementById('br-tot');
   if (t) t.innerHTML = line('Whole bundle', s.all, hw && hasEq ? null : tgt) + (hw && hasEq ? line('The rest, unit set aside', s.rest, tgt) : '')
     + (brEd && brEd.id === i.id ? '<div class="br-tl"><span>Bundle price after your changes</span><b>' + brCash(s.all.sell) + ' inc GST</b></div>' : '');
+  const blb = document.getElementById('blab-brlab'); if (blb && blabCfg && brEd && brEd.id === i.id) blb.innerHTML = blabLabHtml('br');   // BUNDLE_LABOUR_ADD
   for (const row of root.querySelectorAll('[data-brline]')) {
     const l = lines.find(x => x.key === row.dataset.brline); if (!l) continue; const a = row.querySelector('[data-brlt]'), b = row.querySelector('[data-brlg]');
     if (a) a.textContent = brCash(l.sell * l.qty); if (b) b.textContent = brPct(brGp(l.sell * l.qty, l.cost * l.qty));
@@ -14848,6 +14850,7 @@ function brStartEdit(i) {
   let saved = null; try { saved = JSON.parse(localStorage.getItem('brEd:' + i.id) || 'null'); } catch (e) { saved = null; }
   const x = brInside[i.id]; if (!(saved && saved.id === i.id) && !(x && x.parts)) return;
   brEd = saved && saved.id === i.id ? saved : { id: i.id, lines: x.parts.map(l => ({ ...l, orig: { qty: l.qty, sell: l.sell } })) }; brMsg = ''; brRender();
+  blabFix = null; blabOpen = ''; blabLoad(() => { if (brEd) brRender(); });   // BUNDLE_LABOUR_ADD (404 when off: nothing changes)
 }
 function brKeep() { if (brEd) try { localStorage.setItem('brEd:' + brEd.id, JSON.stringify(brEd)); } catch (e) {} }
 function brChanges() {   // what the edit changes, in words
@@ -14920,8 +14923,8 @@ function brInput(e) {
     brAddT = setTimeout(async () => {
       const b = () => document.getElementById('br-addres');
       try {
-        const d = await (await fetch(PROXY + '/reece-search?q=' + encodeURIComponent(typeof normaliseTerm === 'function' ? normaliseTerm(q) : q))).json(); brAddRes = (d.products || []).slice(0, 10);
-        if (b()) b().innerHTML = brAddRes.length ? brAddRes.map((r, k) => '<button type="button" data-bradd="' + k + '"><b>＋ ' + escHtml(r.name) + '</b><br><small>' + escHtml(r.code) + ' · cost ' + brCash(parseFloat(r.cost)) + ' ex GST · sell ' + brCash(parseFloat(r.retail)) + ' inc GST</small></button>').join('') : '<div class="br-line">Nothing found.</div>';
+        const [d, own] = await Promise.all([(await fetch(PROXY + '/reece-search?q=' + encodeURIComponent(typeof normaliseTerm === 'function' ? normaliseTerm(q) : q))).json(), blabSearch(q)]); brAddRes = own.concat((d.products || []).slice(0, 10));   // BUNDLE_LABOUR_ADD: our own ServiceM8 items first
+        if (b()) b().innerHTML = brAddRes.length ? brAddRes.map((r, k) => '<button type="button" data-bradd="' + k + '"><b>＋ ' + blabResLabel(r) + escHtml(r.name) + '</b><br><small>' + escHtml(r.code) + ' · cost ' + brCash(parseFloat(r.cost)) + ' ex GST · sell ' + brCash(parseFloat(r.retail)) + ' inc GST</small></button>').join('') : '<div class="br-line">Nothing found.</div>';
       } catch (err) { if (b()) b().textContent = 'Search failed: ' + err.message; }
     }, 300);
     return;
@@ -15001,8 +15004,101 @@ function bcyOpen() {
   bcyStyle(); let back = document.getElementById('bcy-back');
   if (!back) { back = document.createElement('div'); back.id = 'bcy-back'; document.body.appendChild(back); back.addEventListener('click', bcyClick); back.addEventListener('input', bcyInput); back.addEventListener('change', bcyInput); }
   back.hidden = false; bcyRender(); bcyCodeSoon();
+  blabFix = null; blabOpen = ''; blabLoad(() => { const b = document.getElementById('bcy-back'); if (bcyEd && b && !b.hidden) { blabStyle(); bcyRender(); } });   // BUNDLE_LABOUR_ADD
 }
 function bcyClose() { const b = document.getElementById('bcy-back'); if (b) b.hidden = true; }
+// ── BUNDLE_LABOUR_ADD (Matt 22 Dec 2026; off = exactly as before) ─────────────────────────────────────────────────────
+// Bundle review's ✏️ Edit and the 📄 Copy screen: Add a line also finds our own ServiceM8 items (all the labour: type
+// "labour", "tech min" or "min"); a big ＋ Labour button lists Tech min labour charge $250 (first hour onsite), extra tech
+// time $229/hr, apprentice $100/hr (as ServiceM8 has them; a price that is not the rule is shown, never changed), then the
+// other labour items. When the labour check finds tech time but no Tech min, 🔧 Fix labour shows 1 × Tech min + (hours − 1)
+// × extra time, with the price and GP before and after; "Use this" changes the lines on screen only (the old lines stay,
+// marked removed, with ↩ Put it back); nothing is saved until the usual Save / Create.
+let blabCfg = null, blabOpen = '', blabFix = null, blabListen = false;
+async function blabLoad(rerender) {
+  if (!blabListen) { blabListen = true; document.addEventListener('click', blabClick); }
+  if (blabCfg && Date.now() - blabCfg.at < 5 * 60e3) return;
+  try { const j = await authFetch('/bundle-builder/labour-items'); blabCfg = { at: Date.now(), rule: j.rule || [], other: j.other || [] }; } catch (e) { blabCfg = null; return; }
+  if (rerender) rerender();
+}
+function blabLines(s) { return s === 'br' ? (brEd && brEd.lines) : (bcyEd && bcyEd.lines); }
+function blabRedraw(s) { if (s === 'br') { brKeep(); brRender(); } else { bcyKeep(); bcyRender(); } }
+async function blabSearch(q) {   // our own ServiceM8 items, shaped like a Reece result ({code, name, cost ex, retail inc})
+  if (!blabCfg) return [];
+  try { const j = await authFetch('/bundle-builder/products?q=' + encodeURIComponent(q)); return (j.products || []).slice(0, 6).map(p => ({ code: p.code, name: p.name, cost: p.costEx, retail: p.sellInc != null ? p.sellInc : brR2(p.sellEx * 1.1), sm8: true })); } catch (e) { return []; }
+}
+function blabResLabel(r) { return r && r.sm8 ? '<span class="blab-tag">ServiceM8 item</span> ' : ''; }
+function blabAdd(s, it, qty) {
+  const L = blabLines(s); if (!L || !it) return; const ex = L.find(l => !l.removed && l.code === String(it.code));
+  if (ex) ex.qty = brR2(ex.qty + qty); else L.push({ key: 'a' + Date.now() + Math.floor(Math.random() * 1000), code: String(it.code), name: String(it.name), qty, cost: Number(it.costEx) || 0, sell: Number(it.sellInc) || 0, source: 'added', added: true, ...(s === 'br' ? { orig: { qty: 0, sell: Number(it.sellInc) || 0 } } : {}) });
+}
+function blabBtnHtml(s) { return blabCfg ? '<button type="button" class="blab-btn" data-blabopen="' + s + '">＋ Labour</button>' + (blabOpen === s ? blabPickHtml(s) : '') : ''; }
+function blabPickHtml(s) {
+  const row = (it, label, note, warn, k) => '<button type="button" class="blab-item" data-blabpick="' + k + '" data-blabs="' + s + '"><b>＋ ' + escHtml(label) + '</b> ' + brCash(it.sellInc) + (note ? ' <small>' + escHtml(note) + '</small>' : '') + '<br><small>' + escHtml(it.code) + ' · ' + escHtml(it.name) + ' · cost ' + brCash(it.costEx) + ' ex GST</small>' + (warn ? '<br><small class="blab-bad">⚠️ ' + escHtml(warn) + '</small>' : '') + '</button>';
+  let h = '<div class="blab-pick" id="blab-pick-' + s + '"><div class="blab-h">Tap the labour to add (1 each; change the qty after)</div>';
+  for (const r of blabCfg.rule) h += r.item ? row(r.item, r.label, r.note + (r.per ? ' · ' + brCash(r.ruleInc) + r.per : ''), r.matchesRule ? '' : 'ServiceM8 has ' + brCash(r.item.sellInc) + '; the rule is ' + brCash(r.ruleInc) + r.per + '. Not changed here.', 'r' + r.role) : '<div class="blab-bad">⚠️ No ' + escHtml(r.label) + ' item found in ServiceM8.</div>';
+  if (blabCfg.other.length) h += '<div class="blab-h">Other labour in ServiceM8</div>' + blabCfg.other.map((o, k) => row(o, o.name, '', '', 'o' + k)).join('');
+  return h + '<button type="button" class="blab-x" data-blabopen="' + s + '">✕ Close</button></div>';
+}
+function blabCtx(s) {   // GP judged as the screen does (hot water with a $550+ unit: the rest)
+  if (s === 'br') { const i = brCur(), hw = brIsHW(i); return { hw, tgt: hw ? BR_HW_TARGET : i && i.target }; }
+  const hw = bcyIsHW(bcyEd); return { hw, tgt: bcyTarget(bcyEd) };
+}
+function blabNums(L, c) { const s = brSums(L, c.hw), v = c.hw && s.by.equip ? s.rest : s.all; return { price: s.all.sell, gp: brGp(v.sell, v.cost) }; }
+const blabIsHr = l => !/tech\s*min/i.test((l.code || '') + ' ' + (l.name || '')) && (/^tech\s*[12]\b/i.test(l.code || '') || /technician labou?r/i.test(l.name || ''));
+function blabPropose(s) {
+  const L = blabLines(s), mn = blabCfg && blabCfg.rule.find(r => r.role === 'min'), xt = blabCfg && blabCfg.rule.find(r => r.role === 'extra'); if (!L || !mn || !mn.item || !xt || !xt.item) return null;
+  const hr = L.filter(l => !l.removed && l.qty > 0 && blabIsHr(l)), hours = brR2(hr.reduce((t, l) => t + l.qty, 0)), extra = brR2(Math.max(0, hours - 1));
+  const after = L.map(l => hr.includes(l) ? { ...l, removed: true } : { ...l }), add = [{ it: mn.item, qty: 1 }].concat(extra > 0 ? [{ it: xt.item, qty: extra }] : []);
+  for (const a of add) after.push({ key: 'f' + Date.now() + a.it.code.length, code: a.it.code, name: a.it.name, qty: a.qty, cost: a.it.costEx, sell: a.it.sellInc, source: 'added', added: true, ...(s === 'br' ? { orig: { qty: 0, sell: a.it.sellInc } } : {}) });
+  return { s, hours, hr, add, after };
+}
+function blabLabHtml(s) {
+  const L = blabLines(s); if (!L) return '';
+  const w = bcyLabourCheck(L), noMin = w.some(x => /no Tech min labour charge/.test(x));
+  let h = w.length ? '<div class="' + (s === 'br' ? 'br-warn blab-warn' : 'bcy-warn') + '"><b>Labour check</b> (nothing is changed for you)<ul>' + w.map(x => '<li>' + escHtml(x) + (/no Tech min labour charge/.test(x) && blabCfg ? '<br><button type="button" class="blab-fix" data-blabfix="' + s + '">🔧 Fix labour</button>' : '') + '</li>').join('') + '</ul></div>'
+    : '<div class="' + (s === 'br' ? 'blab-good' : 'bcy-ok') + '">✓ Labour follows the rule (Tech min $250 for the first hour, $229/hr after, apprentice $100/hr).</div>';
+  if (blabFix && blabFix.s === s && noMin) {
+    const c = blabCtx(s), b = blabNums(L, c), a = blabNums(blabFix.after, c), cls = g => c.tgt == null || g == null ? '' : g >= c.tgt - 1e-9 ? 'blab-g' : 'blab-r';
+    h += '<div class="blab-panel" id="blab-panel-' + s + '"><b>🔧 Fix labour: ' + blabFix.hours + ' hour' + (blabFix.hours === 1 ? '' : 's') + ' of tech time</b><ul>'
+      + blabFix.hr.map(l => '<li>Take out ' + l.qty + ' × ' + escHtml(l.name) + ' (' + escHtml(l.code) + ') at ' + brCash(l.sell) + '</li>').join('')
+      + blabFix.add.map(x => '<li>Add ' + x.qty + ' × ' + escHtml(x.it.name) + ' (' + escHtml(x.it.code) + ') at ' + brCash(x.it.sellInc) + '</li>').join('') + '</ul>'
+      + '<div class="blab-ba"><div>Before<br><b>' + brCash(b.price) + '</b><br>GP <b class="' + cls(b.gp) + '">' + brPct(b.gp) + '</b></div><div>After<br><b data-blabafter>' + brCash(a.price) + '</b><br>GP <b class="' + cls(a.gp) + '">' + brPct(a.gp) + '</b></div></div>'
+      + (c.tgt != null ? '<div class="blab-small">GP target ' + brPct(c.tgt) + (c.hw ? ' (hot water: judged with the unit set aside)' : '') + '. Price inc GST.</div>' : '')
+      + '<button type="button" class="blab-use" data-blabuse="' + s + '">✓ Use this</button><button type="button" class="blab-x" data-blabcancel="' + s + '">Cancel</button>'
+      + '<div class="blab-small">Only the lines on this screen change. Nothing is saved until you tap ' + (s === 'br' ? '💾 Save this bundle' : 'Save as draft or Create this bundle') + '.</div></div>';
+  }
+  return h;
+}
+function blabClick(e) {
+  const t = e.target.closest('[data-blabopen],[data-blabpick],[data-blabfix],[data-blabuse],[data-blabcancel]'); if (!t || !blabCfg) return;
+  e.preventDefault(); e.stopPropagation(); const d = t.dataset;
+  if (d.blabopen) { blabOpen = blabOpen === d.blabopen ? '' : d.blabopen; return blabRedraw(d.blabopen); }
+  if (d.blabpick) { const k = d.blabpick, it = k[0] === 'r' ? (blabCfg.rule.find(r => 'r' + r.role === k) || {}).item : blabCfg.other[+k.slice(1)]; blabAdd(d.blabs, it, 1); blabOpen = ''; if (typeof showToast === 'function' && it) showToast('Added ' + it.name); return blabRedraw(d.blabs); }
+  if (d.blabfix) { blabFix = blabPropose(d.blabfix); return blabRedraw(d.blabfix); }
+  if (d.blabcancel) { blabFix = null; return blabRedraw(d.blabcancel); }
+  if (d.blabuse && blabFix && blabFix.s === d.blabuse) {
+    const L = blabLines(d.blabuse); if (!L) return;
+    for (const l of blabFix.hr) { const x = L.find(y => y.key === l.key); if (x) x.removed = true; }
+    for (const a of blabFix.add) blabAdd(d.blabuse, a.it, a.qty);
+    blabFix = null; if (typeof showToast === 'function') showToast('Labour fixed on screen. Save to keep it.'); return blabRedraw(d.blabuse);
+  }
+}
+function blabStyle() {
+  if (document.getElementById('blab-style')) return;
+  const st = document.createElement('style'); st.id = 'blab-style';
+  st.textContent = '.blab-btn{display:block;width:100%;min-height:56px;margin:8px 0;border:0;border-radius:14px;background:#1d4ed8;color:#fff;font:700 19px inherit;font-family:inherit}'
+    + '.blab-pick{border:2px solid #1d4ed8;border-radius:14px;padding:8px;margin:0 0 10px;background:#eff6ff}.blab-h{font-weight:700;margin:6px 2px}'
+    + '.blab-item{display:block;width:100%;text-align:left;min-height:56px;margin:6px 0;padding:10px 12px;border:1px solid #93c5fd;border-radius:12px;background:#fff;font:16px inherit;font-family:inherit;color:#111}'
+    + '.blab-x{display:block;width:100%;min-height:48px;margin:6px 0;border:1px solid #9ca3af;border-radius:12px;background:#fff;font:16px inherit;font-family:inherit}'
+    + '.blab-tag{display:inline-block;background:#dbeafe;color:#1e3a8a;border-radius:8px;padding:0 6px;font-size:13px;font-weight:700}.blab-bad{color:#b91c1c}'
+    + '.blab-fix{min-height:48px;margin:6px 0;padding:6px 16px;border:0;border-radius:12px;background:#c2410c;color:#fff;font:700 17px inherit;font-family:inherit}'
+    + '.blab-panel ul,.blab-warn ul{padding-left:22px;margin:6px 0}.blab-panel{border:2px solid #c2410c;border-radius:14px;padding:10px;margin:8px 0;background:#fff7ed}.blab-ba{display:flex;gap:10px;margin:8px 0}.blab-ba>div{flex:1;background:#fff;border-radius:10px;padding:8px;text-align:center;font-size:16px}'
+    + '.blab-g{color:#15803d}.blab-r{color:#b91c1c}.blab-small{font-size:14px;color:#4b5563;margin:4px 0}'
+    + '.blab-use{display:block;width:100%;min-height:56px;margin:8px 0 4px;border:0;border-radius:14px;background:#15803d;color:#fff;font:700 19px inherit;font-family:inherit}'
+    + '.blab-warn{background:#fef3c7;border-radius:12px;padding:8px 10px;margin:8px 0}.blab-good{background:#dcfce7;border-radius:12px;padding:8px 10px;margin:8px 0}';
+  document.head.appendChild(st);
+}
 function bcyLabourCheck(lines) {
   const L = lines.filter(l => !l.removed && l.qty > 0), t = l => (l.code || '') + ' ' + (l.name || ''), out = [];
   const min = L.filter(l => /tech\s*min/i.test(t(l))), hr = L.filter(l => !/tech\s*min/i.test(t(l)) && (/^tech\s*[12]\b/i.test(l.code || '') || /technician labou?r/i.test(l.name || ''))), ap = L.filter(l => /apprentice/i.test(t(l)));
@@ -15057,7 +15153,7 @@ function bcyRender() {
       + '<label class="bcy-f">Code (new)<input id="bcy-code" maxlength="30" autocapitalize="characters" autocomplete="off" value="' + escHtml(bcyEd.code) + '" placeholder="e.g. BHWDUX315"></label>' + bcyCodeHint()
       + '<label class="bcy-f">Category (sets the GP target)<select id="bcy-cat">' + BCY_CATS.map(c => '<option' + (c === bcyEd.category ? ' selected' : '') + '>' + escHtml(c) + '</option>').join('') + '</select></label></div>'
       + '<div class="bcy-card"><b>Lines</b>' + bcyLinesHtml()
-      + '<div class="bcy-sec">＋ Add a line</div><input type="search" id="bcy-addq" placeholder="Type a product name or code" autocomplete="off" style="display:block;width:100%;font-size:18px;min-height:52px;padding:10px;border:2px solid #d1d5db;border-radius:12px"><div class="bcy-res" id="bcy-addres"></div></div>'
+      + '<div class="bcy-sec">＋ Add a line</div><input type="search" id="bcy-addq" placeholder="Type a product name or code" autocomplete="off" style="display:block;width:100%;font-size:18px;min-height:52px;padding:10px;border:2px solid #d1d5db;border-radius:12px"><div class="bcy-res" id="bcy-addres"></div>' + (blabCfg ? (blabStyle(), blabBtnHtml('bcy')) : '') + '</div>'
       + '<div class="bcy-card"><b>Price and GP</b><div id="bcy-tot">' + bcyTotalsHtml() + '</div><div id="bcy-lab">' + bcyLabHtml() + '</div></div>'
       + (bcyMsg ? '<div class="bcy-card" id="bcy-msg">' + bcyMsg + '</div>' : '')
       + '<button type="button" class="bcy-big ghost" data-bcysave="1">💾 Save as draft</button><button type="button" class="bcy-big" data-bcycreate="1">✅ Create this bundle…</button>'
@@ -15066,7 +15162,7 @@ function bcyRender() {
   back.innerHTML = h + '</div>'; back.scrollTop = keepY;
   const sq = document.getElementById('bcy-swapq'); if (sq && bcySwapKey) sq.focus();
 }
-function bcyLabHtml() { const w = bcyLabourCheck(bcyEd.lines); return w.length ? '<div class="bcy-warn"><b>Labour check</b> (nothing is changed for you)<ul>' + w.map(x => '<li>' + escHtml(x) + '</li>').join('') + '</ul></div>' : '<div class="bcy-ok">✓ Labour follows the rule (Tech min $250 for the first hour, $229/hr after, apprentice $100/hr).</div>'; }
+function bcyLabHtml() { if (blabCfg) return blabLabHtml('bcy'); const w = bcyLabourCheck(bcyEd.lines); return w.length ? '<div class="bcy-warn"><b>Labour check</b> (nothing is changed for you)<ul>' + w.map(x => '<li>' + escHtml(x) + '</li>').join('') + '</ul></div>' : '<div class="bcy-ok">✓ Labour follows the rule (Tech min $250 for the first hour, $229/hr after, apprentice $100/hr).</div>'; }
 function bcyLive() {   // update numbers without redrawing the box being typed in
   const back = document.getElementById('bcy-back'); if (!back) return;
   for (const row of back.querySelectorAll('[data-bcyline]')) { const l = bcyEd.lines.find(x => x.key === row.dataset.bcyline); if (!l) continue; const a = row.querySelector('[data-bcylt]'), b = row.querySelector('[data-bcylg]'); if (a) a.textContent = brCash(l.sell * l.qty); if (b) b.textContent = brPct(brGp(l.sell * l.qty, l.cost * l.qty)); }
@@ -15126,8 +15222,8 @@ function bcyCodeSoon() {
 function bcySearch(q, boxId, swap) {
   clearTimeout(bcyT); const box = () => document.getElementById(boxId); if (q.trim().length < 2) { if (box()) box().innerHTML = ''; return; }
   bcyT = setTimeout(async () => {
-    try { const d = await (await fetch(PROXY + '/reece-search?q=' + encodeURIComponent(typeof normaliseTerm === 'function' ? normaliseTerm(q) : q))).json(); bcyRes = (d.products || []).slice(0, 10);
-      if (box()) box().innerHTML = bcyRes.length ? bcyRes.map((r, k) => '<button type="button" data-' + (swap ? 'bcyswapto' : 'bcyadd') + '="' + k + '"><b>' + (swap ? '🔁 ' : '＋ ') + escHtml(r.name) + '</b><br><small>' + escHtml(r.code) + ' · cost ' + brCash(parseFloat(r.cost)) + ' ex GST · sell ' + brCash(parseFloat(r.retail)) + ' inc GST</small></button>').join('') : '<div class="bcy-hint">Nothing found.</div>';
+    try { const [d, own] = await Promise.all([(await fetch(PROXY + '/reece-search?q=' + encodeURIComponent(typeof normaliseTerm === 'function' ? normaliseTerm(q) : q))).json(), blabSearch(q)]); bcyRes = own.concat((d.products || []).slice(0, 10));   // BUNDLE_LABOUR_ADD: our own items first
+      if (box()) box().innerHTML = bcyRes.length ? bcyRes.map((r, k) => '<button type="button" data-' + (swap ? 'bcyswapto' : 'bcyadd') + '="' + k + '"><b>' + (swap ? '🔁 ' : '＋ ') + blabResLabel(r) + escHtml(r.name) + '</b><br><small>' + escHtml(r.code) + ' · cost ' + brCash(parseFloat(r.cost)) + ' ex GST · sell ' + brCash(parseFloat(r.retail)) + ' inc GST</small></button>').join('') : '<div class="bcy-hint">Nothing found.</div>';
     } catch (e) { if (box()) box().textContent = 'Search failed: ' + e.message; }
   }, 300);
 }
