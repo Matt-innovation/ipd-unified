@@ -792,6 +792,7 @@ body.pilot .net-pill{display:inline-flex}
 .cq-result .cq-row button{flex:1 1 90px}
 .qt-summary .quote-list{flex:none;overflow:visible}
 .qt-search{padding:10px;background:var(--surface);border-bottom:1px solid var(--border);position:sticky;top:0;z-index:2}
+.brf-bar{display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding:8px 10px;background:var(--surface);border-bottom:1px solid var(--border)}.brf-bar[hidden]{display:none}.brf-btn{min-height:44px;padding:8px 14px;font-size:16px;font-weight:700;border:2px solid #2563eb;color:#1d4ed8;background:#eff6ff;border-radius:10px;cursor:pointer}.brf-btn:disabled{opacity:.6}.brf-t{font-size:14px;color:var(--text-muted,#6b7280)}.brf-t b{color:#15803d}
 .qt-search input{width:100%;font-family:var(--font);font-size:16px;min-height:46px;padding:10px 12px;border-radius:10px;border:1px solid var(--border2);background:var(--surface2);color:var(--text)}
 .qt-list{display:flex;flex-direction:column}
 .qsec{padding:10px 12px 4px;font-size:12px;font-weight:700;color:var(--on-bg);text-transform:uppercase;letter-spacing:.5px}
@@ -1738,6 +1739,7 @@ body.sm-simple #gq-more-price,body.sm-simple #gq-more-send,body.sm-simple label:
           </div>
           <div class="qt-panel" id="qt-bundles" hidden>
             <div class="qt-search"><input type="search" id="qb-search" placeholder="Search our bundles (name or code)…" autocomplete="off" enterkeyhint="search"></div>
+            <div class="brf-bar" id="brf-bar" hidden></div>
             <div class="cat-row bc-tabs" id="qb-tabs" hidden></div>
             <div class="qt-list" id="qb-results"></div>
           </div>
@@ -3433,6 +3435,42 @@ function bsApply() {
   const now = bundles.map(b => b.uuid + '|' + b.name).join('\n') + '#' + bsHidden.length;
   if (now !== was && dataLoaded) { try { buildQCats(); renderQResults(); } catch (e) {} }
 }
+// ── BUNDLE_REFRESH (Matt 22 Dec 2026; cqFeat.bundleRefresh; off = exactly as before) ─────────────────────────────
+// The bundle list used to be read once when the app opened, so a bundle created in ServiceM8 later in the day didn't show
+// in ＋ Bundle until the page was reloaded. Now: ↻ Refresh bundle list in every ＋ Bundle window (they all use the
+// qt-bundles panel), the list is re-read on its own after any create / update / switch off / undo the app makes in
+// ServiceM8, and when a ＋ Bundle window opens on a list more than 5 minutes old (in the background, nothing blocks).
+let bsReadAt = 0, bsRefBusy = false, bsRefMsg = '', bsRefTry = 0, bsFreshNext = false;
+function brfOn() { return typeof cqFeat !== 'undefined' && !!cqFeat && cqFeat.bundleRefresh === true; }
+function brfBar() {
+  const el = document.getElementById('brf-bar'); if (!el) return;
+  if (!brfOn()) { el.hidden = true; el.innerHTML = ''; return; }
+  el.hidden = false;
+  const at = bsReadAt ? new Date(bsReadAt).toLocaleTimeString('en-AU', { hour: 'numeric', minute: '2-digit' }) : '';
+  el.innerHTML = '<button type="button" class="brf-btn" data-brfrefresh="1"' + (bsRefBusy ? ' disabled' : '') + '>↻ Refresh bundle list</button>'
+    + '<span class="brf-t">' + (bsRefBusy ? 'Reading the bundle list…' : (at ? 'Bundle list read at ' + at : '')) + (bsRefMsg && !bsRefBusy ? ' · <b>' + bsRefMsg + '</b>' : '') + '</span>';
+}
+async function bundleRefresh(why) {
+  if (!brfOn() || bsRefBusy) return; bsRefBusy = true; bsRefTry = Date.now(); bsRefMsg = ''; brfBar();
+  const before = new Set((bundles || []).map(b => b.uuid)), was = bsReadAt;
+  bsFreshNext = why === 'tap';   // a tap asks the server to read ServiceM8 again
+  try { await loadQuoteData(); } catch (e) {}
+  bsRefBusy = false;
+  const added = (bundles || []).filter(b => !before.has(b.uuid)).length;
+  bsRefMsg = bsReadAt > was ? 'Refreshed: ' + bundles.length + ' bundles' + (added ? ' (' + added + ' new)' : '') : 'Could not read the bundle list. Try again.';
+  brfBar(); const pn = document.getElementById('qt-bundles'); if (pn && !pn.hidden) { try { renderQBundles(); } catch (e) {} }
+}
+function brfMaybe() {   // a ＋ Bundle window is showing: re-read a list over 5 minutes old (at most one try a minute)
+  if (!brfOn() || bsRefBusy || !bsReadAt) return;
+  if (Date.now() - bsReadAt > 5 * 60e3 && Date.now() - bsRefTry > 60e3) bundleRefresh('auto');
+}
+function brfAfter(path, opts, j) {   // after the app changed a bundle in ServiceM8: re-read the list at once
+  if (!brfOn() || !j || j.preview || j.waiting) return;
+  const p = String(path || ''), b = String((opts && opts.body) || '');
+  const write = /^\/bundle-builder\/undo/.test(p) || (/^\/bundle-builder\/(drafts\/[^/]+\/publish|state)/.test(p) && /"confirm":true/.test(b));
+  if (write && (j.live || j.ok || /undo/.test(p))) { bsReadAt = 0; setTimeout(() => bundleRefresh('after write'), 50); }
+}
+document.addEventListener('click', e => { const b = e.target.closest && e.target.closest('[data-brfrefresh]'); if (b) { e.preventDefault(); bundleRefresh('tap'); } });
 async function loadQuoteData() {
   loadKnowledge(); // separate Sheet; runs alongside, a failure there doesn't affect bundles
   loadBundleCosts(); // server; runs alongside, a failure just leaves bundles out of GP
@@ -3442,7 +3480,7 @@ async function loadQuoteData() {
   try {
     let d = null;
     if (typeof CURRENT_USER !== 'undefined' && CURRENT_USER && typeof cqFeat !== 'undefined' && cqFeat && cqFeat.bundleSm8) {   // BUNDLE_SM8: straight from ServiceM8
-      try { const rl = await fetch(PROXY + '/bundles-live', { headers: authHeaders() }); if (rl.ok) { const j = await rl.json(); if (j && Array.isArray(j.bundles) && j.bundles.length) { d = j; bsLive = true; } } } catch (e) {}
+      try { const rl = await fetch(PROXY + '/bundles-live' + (bsFreshNext ? '?fresh=1' : ''), { headers: authHeaders() }); bsFreshNext = false; if (rl.ok) { const j = await rl.json(); if (j && Array.isArray(j.bundles) && j.bundles.length) { d = j; bsLive = true; } } } catch (e) {}
     }
     if (!d) {
       bsLive = false;
@@ -3451,6 +3489,7 @@ async function loadQuoteData() {
       d = await r.json();
     }
     bundles = (d.bundles||[]).map(b=>({uuid:String(b.uuid||''),code:String(b.code||''),name:String(b.name||''),category:String(b.category||''),price:b.price!=null&&b.price!==''?String(b.price):'',notes:String(b.notes||''),...(Array.isArray(b.sundries)&&b.sundries.length?{sundries:b.sundries}:{})}));
+    bsReadAt = Date.now();   // BUNDLE_REFRESH: when the bundle list was last read
     if (netOn() && bundles.length) { try { localStorage.setItem(NET_BUNDLES, JSON.stringify({ at: Date.now(), bundles })); } catch (e) {} }
     // Reece products now come from CSV via server /reece-search endpoint — not the sheet
     reece = []; // populated on-demand per search
@@ -4742,6 +4781,7 @@ function renderQProducts(keep) {
 }
 
 function renderQBundles() {
+  if (typeof brfOn === 'function' && brfOn()) { brfBar(); brfMaybe(); }   // BUNDLE_REFRESH
   const box = document.getElementById('qb-results'), raw = (document.getElementById('qb-search').value || '').trim();
   const tabs = document.getElementById('qb-tabs'), bc = bcOn() && dataLoaded;
   if (tabs) { tabs.hidden = !bc; if (bc) tabs.innerHTML = bcTabHtml(qbCat, 'data-bcb'); }
@@ -6130,6 +6170,7 @@ async function authFetch(path, opts = {}) {
   const j = await r.json().catch(() => ({}));
   if (r.status === 401 && path !== '/auth/verify') signedOut();
   if (!r.ok) throw new Error(j.error || ('HTTP ' + r.status));
+  if (typeof brfAfter === 'function') { try { brfAfter(path, opts, j); } catch (e) {} }   // BUNDLE_REFRESH
   return j;
 }
 // ── CONNECTION (logged-in app only; the shared PIN app is unchanged) ─────────────────────────────────────────
@@ -8157,7 +8198,7 @@ document.addEventListener('input', e => {
 // ── REPORT A PROBLEM ─────────────────────────────────────────────────────────
 // Logged-in staff only. Their words plus what the app knows (screen, version, phone, recent errors and — if
 // ticked — the job number and quote lines). Saved on our server and emailed to Matt. Never to ServiceM8.
-const APP_VERSION = '2026-12-21c pilot';   // bump on every release: logged-in phones see the change and refresh (nvCheck)
+const APP_VERSION = '2026-12-22a pilot';   // bump on every release: logged-in phones see the change and refresh (nvCheck)
 const RP_ERRORS = [];
 window.addEventListener('error', e => { RP_ERRORS.push(new Date().toISOString().slice(11, 19) + ' ' + String(e.message || 'error').slice(0, 200) + (e.filename ? ' @' + String(e.filename).split('/').pop() + ':' + e.lineno : '')); if (RP_ERRORS.length > 20) RP_ERRORS.shift(); });
 window.addEventListener('unhandledrejection', e => { RP_ERRORS.push(new Date().toISOString().slice(11, 19) + ' ' + String((e.reason && e.reason.message) || e.reason || 'rejected').slice(0, 200)); if (RP_ERRORS.length > 20) RP_ERRORS.shift(); });
