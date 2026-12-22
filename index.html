@@ -2036,6 +2036,7 @@ body.sm-simple #gq-more-price,body.sm-simple #gq-more-send,body.sm-simple label:
             <button class="settings-btn" onclick="logOut()">Log out</button>
           </div>
         </div>
+        <div class="settings-card" id="bp-card" hidden></div>
         <div class="settings-card" id="set-datasrc">
           <div class="settings-card-hd">📊 Quote Data Source</div>
           <div class="settings-row">
@@ -3299,6 +3300,7 @@ function init() {
 // ── NAVIGATION ────────────────────────────────────────────────────────────────
 function goScreen(name) {
   if (name === 'settings' && typeof npRender === 'function') setTimeout(npRender, 0);
+  if (name === 'settings' && typeof bpRender === 'function') setTimeout(bpRender, 0);
   document.body.classList.remove('hdr-hide');
   document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
   document.querySelectorAll('.nav-btn').forEach(b => b.classList.remove('active'));
@@ -8210,7 +8212,7 @@ document.addEventListener('input', e => {
 // ── REPORT A PROBLEM ─────────────────────────────────────────────────────────
 // Logged-in staff only. Their words plus what the app knows (screen, version, phone, recent errors and — if
 // ticked — the job number and quote lines). Saved on our server and emailed to Matt. Never to ServiceM8.
-const APP_VERSION = '2026-12-22c pilot';   // bump on every release: logged-in phones see the change and refresh (nvCheck)
+const APP_VERSION = '2026-12-23a pilot';   // bump on every release: logged-in phones see the change and refresh (nvCheck)
 const RP_ERRORS = [];
 window.addEventListener('error', e => { RP_ERRORS.push(new Date().toISOString().slice(11, 19) + ' ' + String(e.message || 'error').slice(0, 200) + (e.filename ? ' @' + String(e.filename).split('/').pop() + ':' + e.lineno : '')); if (RP_ERRORS.length > 20) RP_ERRORS.shift(); });
 window.addEventListener('unhandledrejection', e => { RP_ERRORS.push(new Date().toISOString().slice(11, 19) + ' ' + String((e.reason && e.reason.message) || e.reason || 'rejected').slice(0, 200)); if (RP_ERRORS.length > 20) RP_ERRORS.shift(); });
@@ -8971,6 +8973,22 @@ function qeDraft(job, link, client) {
   return { cts, subject, body };
 }
 // QUOTE_SMS (Matt 22 Dec): the client is texted automatically when the quote (or report) is emailed: shown here
+// The business number in client texts (Matt 23 Dec 2026): the ONLY number ever given to clients. Default 07 3073 2666;
+// owners change it here; the server refuses any mobile number.
+async function bpRender() {
+  const el = document.getElementById('bp-card'); if (!el) return;
+  if (!qsmsOn()) { el.hidden = true; return; }
+  let j; try { j = await authFetch('/quote-sms-settings'); } catch (e) { el.hidden = true; return; }
+  el.hidden = false;
+  el.innerHTML = '<div class="settings-card-hd">📞 Business number for clients</div><div class="settings-row">'
+    + '<div class="settings-hint">The only number clients are given in their texts. Never a mobile.</div>'
+    + (j.canChange ? '<input class="settings-input" id="bp-phone" type="tel" inputmode="tel" maxlength="20" value="' + escHtml(j.phone) + '"><button class="settings-btn" id="bp-save">Save</button>'
+      : '<div class="settings-label" id="bp-phone-ro">' + escHtml(j.phone) + '</div>') + '</div>';
+  const b = document.getElementById('bp-save'); if (b) b.onclick = async () => {
+    const v = document.getElementById('bp-phone').value.trim();
+    try { const r = await authFetch('/quote-sms-settings', { method: 'POST', body: JSON.stringify({ phone: v }) }); showToast('Saved: clients are given ' + r.phone); bpRender(); } catch (e) { showToast(e.message); }
+  };
+}
 function qsmsOn() { return !!(CURRENT_USER && typeof cqFeat !== 'undefined' && cqFeat && cqFeat.quoteSms); }
 function qsmsTime(t) { return new Date(t).toLocaleString('en-AU', { timeZone: 'Australia/Brisbane', weekday: 'short', hour: 'numeric', minute: '2-digit' }); }
 function qsmsLine(s) {
