@@ -3418,7 +3418,7 @@ async function loadBundleCosts() {
 // characters, so the full ServiceM8 description is shown instead (only when the Sheet's text is the start of it), and a
 // bundle switched off in ServiceM8 is hidden. Data: the server's /bundle-costs (it re-reads ServiceM8 every hour).
 // Switch off: everything as the Sheet has it again (the Sheet's own text is kept on each bundle as sheetName).
-let bsHidden = [], bsLive = false;
+let bsHidden = [], bsLive = false, bsLoadSeq = 0, bsAppliedSeq = 0, bsLiveGot = false;   // 24 Dec: which load's list is in use (an older one, or the Sheet after ServiceM8's list, never overwrites it)
 function bsApply() {
   if (!Array.isArray(bundles) || !bundles.length) return;
   const was = bundles.map(b => b.uuid + '|' + b.name).join('\n') + '#' + bsHidden.length;
@@ -3491,16 +3491,17 @@ async function loadQuoteData() {
   document.getElementById('q-sdot').className = 's-dot warn';
   document.getElementById('q-stext').textContent = 'Connecting...';
   try {
-    let d = null;
+    let d = null, fromLive = false; const mySeq = ++bsLoadSeq;
     if (typeof CURRENT_USER !== 'undefined' && CURRENT_USER && typeof cqFeat !== 'undefined' && cqFeat && cqFeat.bundleSm8) {   // BUNDLE_SM8: straight from ServiceM8
-      try { const rl = await fetch(PROXY + '/bundles-live' + (bsFreshNext ? '?fresh=1' : ''), { headers: authHeaders() }); bsFreshNext = false; if (rl.ok) { const j = await rl.json(); if (j && Array.isArray(j.bundles) && j.bundles.length) { d = j; bsLive = true; } } } catch (e) {}
+      try { const rl = await fetch(PROXY + '/bundles-live' + (bsFreshNext ? '?fresh=1' : ''), { headers: authHeaders() }); bsFreshNext = false; if (rl.ok) { const j = await rl.json(); if (j && Array.isArray(j.bundles) && j.bundles.length) { d = j; fromLive = true; } } } catch (e) {}
     }
     if (!d) {
-      bsLive = false;
       const r = await fetch(SHEET_URL+(SHEET_URL.includes('?')?'&':'?')+'action=all&t='+Date.now());
       if (!r.ok) throw new Error('HTTP '+r.status);
       d = await r.json();
     }
+    if (mySeq < bsAppliedSeq || (!fromLive && bsLiveGot)) return;   // 24 Dec: a slower, older load (the Sheet read before the login) never replaces the newer / ServiceM8 list
+    bsAppliedSeq = mySeq; bsLive = fromLive; if (fromLive) bsLiveGot = true;
     bundles = (d.bundles||[]).map(b=>({uuid:String(b.uuid||''),code:String(b.code||''),name:String(b.name||''),category:String(b.category||''),price:b.price!=null&&b.price!==''?String(b.price):'',notes:String(b.notes||''),...(Array.isArray(b.sundries)&&b.sundries.length?{sundries:b.sundries}:{})}));
     bsReadAt = Date.now();   // BUNDLE_REFRESH: when the bundle list was last read
     if (netOn() && bundles.length) { try { localStorage.setItem(NET_BUNDLES, JSON.stringify({ at: Date.now(), bundles })); } catch (e) {} }
@@ -3513,6 +3514,7 @@ async function loadQuoteData() {
     buildQCats(); renderKB(); renderQResults();
     if (typeof brfRace === 'function') brfRace();   // BUNDLE_REFRESH: the Sheet won the race against the login
   } catch(e) {
+    if (bsLiveGot || mySeq < bsAppliedSeq) return;   // 24 Dec: a list is already in use: the copy saved on this phone never replaces it
     let saved = null; if (netOn()) { try { saved = JSON.parse(localStorage.getItem(NET_BUNDLES) || 'null'); } catch (e2) {} }
     if (saved && saved.bundles && saved.bundles.length) {   // the bundles saved on this phone, until the Sheet answers again
       bundles = saved.bundles; reece = []; dataLoaded = true;
@@ -8212,7 +8214,7 @@ document.addEventListener('input', e => {
 // ── REPORT A PROBLEM ─────────────────────────────────────────────────────────
 // Logged-in staff only. Their words plus what the app knows (screen, version, phone, recent errors and — if
 // ticked — the job number and quote lines). Saved on our server and emailed to Matt. Never to ServiceM8.
-const APP_VERSION = '2026-12-23b pilot';   // bump on every release: logged-in phones see the change and refresh (nvCheck)
+const APP_VERSION = '2026-12-24a pilot';   // bump on every release: logged-in phones see the change and refresh (nvCheck)
 const RP_ERRORS = [];
 window.addEventListener('error', e => { RP_ERRORS.push(new Date().toISOString().slice(11, 19) + ' ' + String(e.message || 'error').slice(0, 200) + (e.filename ? ' @' + String(e.filename).split('/').pop() + ':' + e.lineno : '')); if (RP_ERRORS.length > 20) RP_ERRORS.shift(); });
 window.addEventListener('unhandledrejection', e => { RP_ERRORS.push(new Date().toISOString().slice(11, 19) + ' ' + String((e.reason && e.reason.message) || e.reason || 'rejected').slice(0, 200)); if (RP_ERRORS.length > 20) RP_ERRORS.shift(); });
@@ -14762,7 +14764,7 @@ function brMoney(v) { return v == null ? '–' : '$' + Number(v).toLocaleString(
 // Undo; 'draft' = Save keeps a builder draft only), Reopen a decided bundle. Removing a line only takes it out of this
 // bundle's list (the product stays in ServiceM8, nothing is deleted); a sell price change sets the bundle's price in the
 // app; product prices in ServiceM8 are never changed here.
-let brQ = '', brInside = {}, brEd = null, brMsg = '', brAddRes = [], brAddT = null;
+let brQ = '', brInside = {}, brEd = null, brMsg = '', brAddRes = [], brAddT = null, brMsgId = '', brMsgKind = '', brShownId = '';   // 24 Dec: brMsg belongs to bundle brMsgId only
 const BR_EQUIP = 550, BR_HW_TARGET = 0.55;
 const BR_LAB = /labou?r|\btech\b|tech ?min|technician|apprentice|service fee|call.?out|form ?4|qbcc|after.?hours/i;
 const BR_ALLOW = /allowance|\bmaterials?\b|sundr|consumable|uplift/i;
@@ -14890,8 +14892,8 @@ function brRender() {
     + (i.materials ? '<div class="br-line">⚠️ ' + escHtml(i.materials) + '</div>' : '')
     + (i.uplift ? '<div class="br-line">Suggested rise: ' + escHtml(i.uplift) + '</div>' : '')
     + '<div class="br-sug">We suggest: <b>' + escHtml(rec || 'Keep') + '</b></div>'
-    + (i.decision ? '<div class="br-done">Your decision: <b>' + escHtml(i.decisionLabel) + '</b>' + (i.decidedBy ? ' <small>(' + escHtml(i.decidedBy) + ')</small>' : '') + '</div>' : '')
-    + brInsideHtml(i) + (brMsg ? '<div class="br-msg" id="br-msg">' + brMsg + '</div>' : '')
+    + (i.decision ? '<div class="br-done">✅ Your decision: <b>' + escHtml(i.decisionLabel) + '</b>' + (i.decidedBy ? ' <small>(' + escHtml(i.decidedBy) + ')</small>' : '') + '</div>' : '')
+    + brInsideHtml(i) + (brMsg && brMsgId === i.id ? '<div class="br-msg" id="br-msg">' + brMsg + '</div>' : '')
     + '</div>'
     + '<div class="br-btns">' + BR_BTN.map(([k, ic, t, col]) => '<button data-brdec="' + k + '" class="' + (i.decision === k ? 'on' : '') + '" style="border-color:' + col + ';color:' + col + (i.decision === k ? ';background:' + col : '') + '"><span>' + ic + '</span>' + t + '</button>').join('') + '</div>'
     + '<div class="br-nav"><button data-brnav="-1"' + (brPos ? '' : ' disabled') + '>◀ Back</button>' + (i.decision ? '<button data-brdec="undecided">↩ Reopen</button>' : '') + '<button data-brnav="1">' + (brShowDone ? 'Next ▶' : 'Skip ▶') + '</button></div>'
@@ -14915,27 +14917,39 @@ function brChanges() {   // what the edit changes, in words
   }
   return out;
 }
+const DECISION_LABELS = { keep: 'Keep', off: 'Switch off', split: 'Split it up', labour: 'Fix labour' };
 async function brSave(i, confirmed) {
-  const mode = brCfg && brCfg.edit, keep = brEd.lines.filter(l => !l.removed && l.qty > 0), ch = brChanges();
-  const show = (h, err) => { brMsg = (err ? '⚠️ ' : '') + h; brRender(); const m = document.getElementById('br-msg'); if (m && m.scrollIntoView) m.scrollIntoView({ block: 'center' }); };
+  const ed = brEd;   // 24 Dec: this bundle's own edit, even if another card is open when ServiceM8 answers
+  const show = (h, err, kind) => { brMsg = (err ? '⚠️ ' : '') + h; brMsgId = i.id; brMsgKind = kind || (err ? 'error' : 'result'); brRender(); const m = document.getElementById('br-msg'); if (m && m.scrollIntoView) m.scrollIntoView({ block: 'center' }); };
+  if (!ed || ed.id !== i.id) return show('Open this bundle\'s ✏️ Edit again, then save.', true);
+  const mode = brCfg && brCfg.edit, keep = ed.lines.filter(l => !l.removed && l.qty > 0), ch = brChanges();
   if (!keep.length) return show('A bundle needs at least one line. To stop offering it, tap ⛔ Switch off instead (never deleted).', true);
   if (!ch.length) return show('No changes to save.', true);
-  const priceInc = brR2(keep.reduce((t, l) => t + l.sell * l.qty, 0) + (typeof bsRise === 'function' ? bsRise(brEd) : 0));   // BUNDLE_SIMPLE: + a "Use this price" rise (0 when off)
+  const priceInc = brR2(keep.reduce((t, l) => t + l.sell * l.qty, 0) + (typeof bsRise === 'function' ? bsRise(ed) : 0));   // BUNDLE_SIMPLE: + a "Use this price" rise (0 when off)
   try {
     if (!confirmed) {
       const list = await authFetch('/bundle-builder/list'), b = (list.bundles || []).find(x => x.key === i.id || x.uuid === i.id);
       if (!b) return show('This bundle is not in the Bundle builder list, so it cannot be saved here.', true);
-      const d = await authFetch('/bundle-builder/drafts', { method: 'POST', body: JSON.stringify({ id: brEd.draftId, editOf: b.key, ...brTextBody(b), code: String(b.code).trim(), category: b.category, parts: keep.map(l => ({ code: l.code, name: l.name, qty: l.qty, costEx: l.cost, sellInc: brR2(l.sell) })), labour: [], priceInc, ...(typeof bsDraftExtra === 'function' ? bsDraftExtra(brEd) : {}) }) });
-      brEd.draftId = d.draft.draftId; brKeep();
+      const d = await authFetch('/bundle-builder/drafts', { method: 'POST', body: JSON.stringify({ id: ed.draftId, editOf: b.key, ...brTextBody(b, ed), code: String(b.code).trim(), category: b.category, parts: keep.map(l => ({ code: l.code, name: l.name, qty: l.qty, costEx: l.cost, sellInc: brR2(l.sell) })), labour: [], priceInc, ...(typeof bsDraftExtra === 'function' ? bsDraftExtra(ed) : {}) }) });
+      ed.draftId = d.draft.draftId; ed.priceInc = priceInc; try { localStorage.setItem('brEd:' + ed.id, JSON.stringify(ed)); } catch (e) {}
       if (mode !== 'on') return show('✓ Saved as a draft in the app (every version kept). ServiceM8 is not changed: saving to ServiceM8 is waiting for Matt\'s OK.');
-      const p = await authFetch('/bundle-builder/drafts/' + brEd.draftId + '/publish', { method: 'POST', body: '{}' }), w = p.would || {}, miss = (w.servicem8 && w.servicem8.missing) || [];
+      const p = await authFetch('/bundle-builder/drafts/' + ed.draftId + '/publish', { method: 'POST', body: '{}' }), w = p.would || {}, miss = (w.servicem8 && w.servicem8.missing) || [];
       if (miss.length) return show('These lines are not ServiceM8 products yet, so it cannot be saved: <ul>' + miss.map(m => '<li>' + escHtml((m.code || '') + ' ' + (m.name || '')) + '</li>').join('') + '</ul>Remove them or add a product that ServiceM8 has.', true);
-      return show('<b>Check before saving to ServiceM8 (' + escHtml(String(i.code).trim()) + ' only):</b><ul>' + ch.map(x => '<li>' + escHtml(x) + '</li>').join('') + '</ul>Bundle price in the app: ' + brCash(i.priceNow) + ' → <b>' + brCash(priceInc) + '</b> inc GST.<br>A backup of the old bundle is kept first, and you can undo.<button type="button" class="br-save" data-brconfirm="1">✅ Yes, save to ServiceM8</button><button type="button" class="br-small" data-brmsgclose="1">Not now</button>');
+      return show('<b>Check before saving to ServiceM8 (' + escHtml(String(i.code).trim()) + ' only):</b><ul>' + ch.map(x => '<li>' + escHtml(x) + '</li>').join('') + '</ul>Bundle price in the app: ' + brCash(i.priceNow) + ' → <b>' + brCash(priceInc) + '</b> inc GST.<br>A backup of the old bundle is kept first, and you can undo.<button type="button" class="br-save" data-brconfirm="' + escHtml(i.id) + '">✅ Yes, save to ServiceM8</button><button type="button" class="br-small" data-brmsgclose="1">Not now</button>', false, 'check');
     }
-    const j = await authFetch('/bundle-builder/drafts/' + brEd.draftId + '/publish', { method: 'POST', body: JSON.stringify({ confirm: true }) });
+    if (!ed.draftId) return show('Tap 💾 Save this bundle first.', true);
+    if (ed.priceInc != null && brR2(ed.priceInc) !== priceInc) return show('The bundle changed after the check. Tap 💾 Save this bundle again to see the new check.', true);   // 24 Dec: the Yes saves exactly what the check showed
+    const j = await authFetch('/bundle-builder/drafts/' + ed.draftId + '/publish', { method: 'POST', body: JSON.stringify({ confirm: true }) });
     try { localStorage.removeItem('brEd:' + i.id); } catch (e) {}
-    brEd = null; delete brInside[i.id]; i.priceNow = priceInc;
-    show(j.live ? '✓ Saved in ServiceM8 and checked. Backup kept. Only new quotes use it.<br><button type="button" class="br-small" data-brundo="' + escHtml(j.eventId) + '">↩ Undo this save</button>' : '✓ Saved to the test copy only (live bundle updates are off). ' + escHtml(j.note || ''));
+    if (brEd === ed) brEd = null; delete brInside[i.id]; i.priceNow = priceInc; i.gpNow = null;
+    const prev = i.decision || '', dec = prev || (ed.fixedLabour ? 'labour' : 'keep'), still = (brCur() || {}).id === i.id;   // 24 Dec: a saved bundle is decided (Keep, or Fix labour after 🔧 Fix labour)
+    if (j.live && !prev) { try { const r = await authFetch('/bundle-review/decide', { method: 'POST', body: JSON.stringify({ id: i.id, decision: dec }) }); const k = brData.items.findIndex(x => x.id === i.id); if (k >= 0 && r.item) brData.items[k] = r.item; brData.counts = r.counts; } catch (e) {} }
+    try { const fresh = await authFetch('/bundle-review'); if (fresh && Array.isArray(fresh.items)) brData = fresh; } catch (e) {}   // the price saved (and GP) from the server
+    const it = brData.items.find(x => x.id === i.id) || i, lbl = it.decisionLabel || (DECISION_LABELS[dec] || dec);
+    const msg = j.live ? '✓ Saved in ServiceM8 and checked (' + escHtml(String(i.code).trim()) + '). Price now ' + brCash(priceInc) + ' inc GST. Backup kept. Only new quotes use it.' + (prev ? '' : '<br>✅ Decided: ' + escHtml(lbl) + '.') + '<br><button type="button" class="br-small" data-brundo="' + escHtml(j.eventId) + '" data-brprev="' + escHtml(prev || (j.live ? '' : '-')) + '">↩ Undo this save</button>' : '✓ Saved to the test copy only (live bundle updates are off). ' + escHtml(j.note || '');
+    if (still && it.decision) { brShowDone = true; const L = brList(); brPos = Math.max(0, L.findIndex(x => x.id === i.id)); }
+    else if (!still && typeof showToast === 'function') showToast('Saved ' + String(i.code).trim() + ' in ServiceM8. Its Undo is on its card (Decided).');
+    show(msg);
   } catch (e) { show('Not saved: ' + escHtml(e.message), true); }
 }
 async function brClick(e) {
@@ -14954,8 +14968,13 @@ async function brClick(e) {
     brKeep(); return brRender();
   }
   if (t.dataset.brsave && brEd) { t.disabled = true; return brSave(i, false); }
-  if (t.dataset.brconfirm && brEd) { t.disabled = true; return brSave(i, true); }
-  if (t.dataset.brundo) { t.disabled = true; try { await authFetch('/bundle-builder/undo', { method: 'POST', body: JSON.stringify({ eventId: t.dataset.brundo }) }); brMsg = '✓ Undone: the bundle is back as it was in ServiceM8.'; delete brInside[i.id]; } catch (err) { brMsg = '⚠️ Undo failed: ' + escHtml(err.message); } return brRender(); }
+  if (t.dataset.brconfirm) { if (!brEd || brEd.id !== i.id || (t.dataset.brconfirm !== '1' && t.dataset.brconfirm !== i.id)) { brMsg = ''; return brRender(); } t.disabled = true; return brSave(i, true); }   // 24 Dec: the Yes belongs to this bundle only
+  if (t.dataset.brundo) { t.disabled = true; brMsgId = i.id; brMsgKind = 'result';
+    try { await authFetch('/bundle-builder/undo', { method: 'POST', body: JSON.stringify({ eventId: t.dataset.brundo }) }); delete brInside[i.id];
+      if (t.dataset.brprev === '') { try { await authFetch('/bundle-review/decide', { method: 'POST', body: JSON.stringify({ id: i.id, decision: 'undecided' }) }); } catch (e) {} }   // 24 Dec: it was decided by the save: back to To decide
+      try { const fresh = await authFetch('/bundle-review'); if (fresh && Array.isArray(fresh.items)) brData = fresh; } catch (e) {}
+      const it = brData.items.find(x => x.id === i.id); if (it) { brShowDone = !!it.decision; const L = brList(); brPos = Math.max(0, L.findIndex(x => x.id === i.id)); }
+      brMsg = '✓ Undone: the bundle is back as it was in ServiceM8' + (it && it.priceNow != null ? ' (price ' + brCash(it.priceNow) + ')' : '') + (t.dataset.brprev === '' ? ', and back in To decide.' : '.'); } catch (err) { brMsg = '⚠️ Undo failed: ' + escHtml(err.message); } return brRender(); }
   if (!t.dataset.brdec) return;
   t.disabled = true;
   try {
@@ -15381,8 +15400,8 @@ brChanges = function () {
   }
   return out;
 };
-function brTextBody(b) {
-  if (bcyOn() && brEd && brEd.t && (brEd.t.name.trim() !== brEd.t.orig.name.trim() || brEd.t.desc.trim() !== brEd.t.orig.desc.trim())) return { name: brEd.t.name.trim(), description: brEd.t.desc, textMode: 'sm8' };
+function brTextBody(b, ed = brEd) {   // 24 Dec: the edit being saved (not whichever is open now)
+  if (bcyOn() && ed && ed.t && (ed.t.name.trim() !== ed.t.orig.name.trim() || ed.t.desc.trim() !== ed.t.orig.desc.trim())) return { name: ed.t.name.trim(), description: ed.t.desc, textMode: 'sm8' };
   return { name: b.name, description: b.description || '' };
 }
 
@@ -15402,7 +15421,7 @@ function brTextBody(b) {
 //    for these" (selected bundles only, check screen, Undo).
 const BS_T = { maintenance: 0.55, construction: 0.45, hotwater: 0.55 };
 const BS_NAME = { maintenance: 'Maintenance', construction: 'Construction', hotwater: 'Hot water' }, BS_ICON = { maintenance: '🔧', construction: '🏗️', hotwater: '🔥' };
-let bsTypes = null, bsPend = {}, bsPick = '', bsTypeF = '', bsBulk = null, bsTypeMsg = '', bsGuideBusy = 0;
+let bsTypes = null, bsPend = {}, bsPick = '', bsTypeF = '', bsBulk = null, bsTypeMsg = '', bsTypeMsgK = '', bsGuideBusy = 0;   // bsTypeMsg belongs to bundle code bsTypeMsgK (or 'bulk')
 function bsOn() { return !!(typeof CURRENT_USER !== 'undefined' && CURRENT_USER && typeof cqFeat !== 'undefined' && cqFeat && cqFeat.bundleSimple && (CURRENT_USER.role === 'owner' || CURRENT_USER.role === 'admin' || CURRENT_USER.canManageUsers)); }
 const bsKey = c => String(c || '').trim().toUpperCase();
 function bsGuess(code, cat) {
@@ -15420,7 +15439,11 @@ async function bsLoadTypes(redraw) {
   try { const j = await authFetch('/bundle-builder/types'); bsTypes = j.types || {}; } catch (e) { bsTypes = bsTypes || {}; }
   if (redraw) redraw();
 }
-const bsRise = ed => (bsOn() && ed && Number(ed.rise) > 0 ? brR2(ed.rise) : 0);
+// 24 Dec (Matt): an edit starts from the bundle's price NOW (adj = price now − the lines as they were), so a saved price never
+// falls back to the parts total; "Raise to $Y" on the card asks for exactly $Y (want); "Use this price" in the edit adds a rise.
+const bsSum = ed => (ed && ed.lines || []).filter(l => !l.removed && l.qty > 0).reduce((t, l) => t + l.sell * l.qty, 0);
+const bsRise = ed => { if (!bsOn() || !ed) return 0; const adj = Number(ed.adj) || 0; if (Number(ed.want) > 0) return brR2(Math.max(adj, ed.want - bsSum(ed))); return brR2(adj + (Number(ed.rise) > 0 ? Number(ed.rise) : 0)); };
+const bsExtra = ed => (ed ? brR2(bsRise(ed) - (Number(ed.adj) || 0)) : 0);   // the rise on top of the price now
 function bsDraftExtra(ed) { return bsOn() && ed && ed.jobType && BS_T[ed.jobType] ? { jobType: ed.jobType } : {}; }
 // the GP of some lines at a price (inc GST) = line total + rise, judged as the type says
 function bsJudge(lines, type, rise) {
@@ -15489,7 +15512,8 @@ function bsBarFor(s) {
   let extra = '';
   if (s === 'card') { const k = bsKey(c.i.code); if (bsPend[k]) extra = '<button type="button" class="bs-save" data-bssavetype="' + escHtml(k) + '">💾 Save job type: ' + BS_NAME[bsPend[k]] + '</button><button type="button" class="bs-link" data-bspendx="' + escHtml(k) + '">Cancel</button>'; }
   const ed = s === 'br' ? brEd : s === 'bcy' ? bcyEd : null;
-  if (ed && bsRise(ed)) extra += '<div class="bs-note">Includes a price rise of ' + brCash(bsRise(ed)) + ' (Use this price). <button type="button" class="bs-link" data-bsunrise="' + s + '">Take it off</button></div>';
+  if (ed && Math.abs(Number(ed.adj) || 0) >= 0.005) extra += '<div class="bs-note">Price kept from now: the lines ' + (ed.adj > 0 ? '+ ' : '− ') + brCash(Math.abs(ed.adj)) + '.</div>';
+  if (ed && bsExtra(ed) > 0) extra += '<div class="bs-note">Includes a price rise of ' + brCash(bsExtra(ed)) + (Number(ed.want) > 0 ? ' (to ' + brCash(ed.want) + ', from the card)' : ' (Use this price)') + '. <button type="button" class="bs-link" data-bsunrise="' + s + '">Take it off</button></div>';
   if (s === 'bb' && bbForm && bbForm.priceTouched) extra += '<div class="bs-note">Bundle price set by hand. <button type="button" class="bs-link" data-bsunrise="bb">Back to the line total</button></div>';
   return bsBarHtml(s, c.tt, c.n, extra);
 }
@@ -15552,6 +15576,7 @@ function bsFixLabour(s) {
     const rule = /tech\s*min/i.test(t(l)) ? 250 : blabIsHr(l) ? 229 : /apprentice/i.test(t(l)) ? 100 : null;
     if (rule != null && brR2(l.sell) !== rule) { l.sell = rule; l.edited = true; did.push(l.name + ' at ' + brCash(rule)); }
   }
+  if (s === 'br' && brEd && did.length) { brEd.fixedLabour = true; brKeep(); }
   blabFix = null; blabRedraw(s);
   if (typeof showToast === 'function') showToast(did.length ? 'Labour fixed on screen: ' + did.join(', ') + '. Save to keep it.' : 'Labour already follows the rule.');
 }
@@ -15561,7 +15586,7 @@ function bsCardHtml(i, L) {
   const cx = bsCtx('card'), low = cx && cx.n.gp != null && cx.n.gp < cx.n.t - 1e-9 && cx.n.need > 0;
   const tabs = brSearchHtml() + '<div class="br-tabs"><button data-brtab="wait" class="' + (brShowDone ? '' : 'on') + '">To decide (' + (c.waiting || 0) + ')</button><button data-brtab="done" class="' + (brShowDone ? 'on' : '') + '">Decided (' + (c.decided || 0) + ')</button></div>' + bsChipsHtml();
   const pick = brShowDone ? '<select class="br-pick" data-brpick="1"><option value="">Open a decided bundle…</option>' + L.map(x => '<option value="' + escHtml(x.id) + '"' + (x.id === i.id ? ' selected' : '') + '>' + escHtml(String(x.code).trim() + ' · ' + (x.decisionLabel || x.decision) + ' · ' + BS_NAME[bsItemType(x).type]) + '</option>').join('') + '</select>' : '';
-  const more = '<details class="bs-more"' + (ed || brMsg ? ' open' : '') + '><summary>More detail</summary>'
+  const more = '<details class="bs-more"' + (ed || (brMsg && brMsgId === i.id && brMsgKind !== 'result') ? ' open' : '') + '><summary>More detail</summary>'
     + '<div class="br-line">Used ' + (i.timesUsed || 0) + ' time' + (i.timesUsed === 1 ? '' : 's') + (i.category ? ' · ' + escHtml(i.category) : '') + (i.type === 'one client' ? ' · <b>built for one client</b>' : '') + '</div>'
     + (i.gpAfter != null ? '<div class="br-line">GP after the labour change: ' + brPct(i.gpAfter) + (i.priceAfter != null && i.priceAfter !== i.priceNow ? ' (price ' + brMoney(i.priceAfter) + ')' : '') + '</div>' : '')
     + (i.labourNow ? '<div class="br-line">Labour now: ' + escHtml(i.labourNow) + '</div>' : '') + (i.lines ? '<div class="br-line">Several jobs in one: ' + i.lines + ' lines</div>' : '')
@@ -15572,9 +15597,9 @@ function bsCardHtml(i, L) {
     + '<div class="br-name">' + escHtml(String(i.name || '').split(' | ')[0]) + '</div><div class="br-code">' + escHtml(i.code) + '</div>'
     + '<div class="br-sug">We suggest: <b>' + escHtml(rec || 'Keep') + '</b>' + (low && !ed ? '<br>and raise the price by ' + brCash(cx.n.need) + ' to ' + brCash(cx.n.price + cx.n.need) + ' to reach ' + Math.round(cx.n.t * 100) + '%.' : '') + '</div>'
     + (low && !ed && brCfg && brCfg.edit && brCfg.edit !== 'off' ? '<button type="button" class="bs-use" data-bsuse="card" data-need="' + cx.n.need + '">✏️ Raise to ' + brCash(cx.n.price + cx.n.need) + '…</button>' : '')
-    + (i.decision ? '<div class="br-done">Your decision: <b>' + escHtml(i.decisionLabel) + '</b>' + (i.decidedBy ? ' <small>(' + escHtml(i.decidedBy) + ')</small>' : '') + '</div>' : '')
-    + (bsTypeMsg ? '<div class="bs-msg" id="bs-typemsg">' + bsTypeMsg + '</div>' : '')
-    + (brMsg ? '<div class="br-msg" id="br-msg">' + brMsg + '</div>' : '')
+    + (i.decision ? '<div class="br-done">✅ Your decision: <b>' + escHtml(i.decisionLabel) + '</b>' + (i.decidedBy ? ' <small>(' + escHtml(i.decidedBy) + ')</small>' : '') + '</div>' : '')
+    + (bsTypeMsg && bsTypeMsgK === bsKey(i.code) ? '<div class="bs-msg" id="bs-typemsg">' + bsTypeMsg + '</div>' : '')
+    + (brMsg && brMsgId === i.id ? '<div class="br-msg" id="br-msg">' + brMsg + '</div>' : '')
     + '<div class="br-btns">' + BR_BTN.map(([k, ic, t, col]) => '<button data-brdec="' + k + '" class="' + (i.decision === k ? 'on' : '') + '" style="border-color:' + col + ';color:' + col + (i.decision === k ? ';background:' + col : '') + '"><span>' + ic + '</span>' + t + '</button>').join('') + '</div>'
     + '<div class="br-nav"><button data-brnav="-1"' + (brPos ? '' : ' disabled') + '>◀ Back</button>' + (i.decision ? '<button data-brdec="undecided">↩ Reopen</button>' : '') + '<button data-brnav="1">' + (brShowDone ? 'Next ▶' : 'Skip ▶') + '</button></div>'
     + more + '</div>'
@@ -15598,7 +15623,7 @@ function bsBulkHtml() {
       + '<div class="bs-note" style="margin-top:10px">New type for the ' + picked.length + ' ticked:</div><div class="bs-pick">' + Object.keys(BS_T).map(t => '<button type="button" class="bs-' + t + '" data-bsbulk="type:' + t + '"' + (picked.length ? '' : ' disabled') + '>' + BS_ICON[t] + ' Set ' + picked.length + ' to ' + BS_NAME[t] + '…</button>').join('') + '</div>'
       + '<button type="button" class="bs-link" data-bsbulk="close">✕ Close</button>';
   }
-  return h + (bsTypeMsg ? '<div class="bs-msg">' + bsTypeMsg + '</div>' : '') + '</div>';
+  return h + (bsTypeMsg && bsTypeMsgK === 'bulk' ? '<div class="bs-msg">' + bsTypeMsg + '</div>' : '') + '</div>';
 }
 // ── wrappers (each: off = the function as before)
 const bsBrRender0 = brRender;
@@ -15634,12 +15659,12 @@ brJump = function (id) { if (bsOn() && bsTypeF) { const i = (brData ? brData.ite
 const bsBrIsHW0 = brIsHW;
 brIsHW = function (i) { if (!bsOn() || !i) return bsBrIsHW0(i); if (brEd && brEd.id === i.id && brEd.jobType) return brEd.jobType === 'hotwater'; return bsItemType(i).type === 'hotwater'; };
 const bsBrStart0 = brStartEdit;
-brStartEdit = function (i) { bsBrStart0(i); if (bsOn() && brEd && brEd.id === i.id) { const k = bsKey(i.code); if (bsPend[k] && !brEd.jobType) { brEd.jobType = bsPend[k]; delete bsPend[k]; } bsGuideBr(); } };
+brStartEdit = function (i) { bsBrStart0(i); if (bsOn() && brEd && brEd.id === i.id) { if (brEd.adj === undefined && i.priceNow != null) { brEd.adj = brR2(i.priceNow - brEd.lines.filter(l => !l.added && l.orig).reduce((t, l) => t + l.orig.sell * l.orig.qty, 0)); brKeep(); } const k = bsKey(i.code); if (bsPend[k] && !brEd.jobType) { brEd.jobType = bsPend[k]; delete bsPend[k]; } bsGuideBr(); } };
 const bsBrChanges0 = brChanges;
 brChanges = function () {
   const out = bsBrChanges0(); if (!bsOn() || !brEd) return out;
-  const i = brCur(); if (brEd.jobType && i && brEd.jobType !== bsTypeOf(i.code, i.category).type) out.push('Job type: ' + BS_NAME[bsTypeOf(i.code, i.category).type] + ' → ' + BS_NAME[brEd.jobType] + ' (kept in the app; sets the GP target)');
-  if (bsRise(brEd)) out.push('Price rise of ' + brCash(bsRise(brEd)) + ' on the bundle price (Use this price)');
+  const i = (brData ? brData.items : []).find(x => x.id === brEd.id);   // 24 Dec: the bundle being edited, not whichever card is open if (brEd.jobType && i && brEd.jobType !== bsTypeOf(i.code, i.category).type) out.push('Job type: ' + BS_NAME[bsTypeOf(i.code, i.category).type] + ' → ' + BS_NAME[brEd.jobType] + ' (kept in the app; sets the GP target)');
+  if (bsExtra(brEd) > 0) out.push('Price rise of ' + brCash(bsExtra(brEd)) + ' on the bundle price' + (Number(brEd.want) > 0 ? ' (to ' + brCash(brEd.want) + ')' : ' (Use this price)'));
   return out;
 };
 const bsBlabLab0 = blabLabHtml;
@@ -15699,7 +15724,7 @@ document.addEventListener('click', async e => {
   if (d.bstag) { bsPick = bsPick === d.bstag ? '' : d.bstag; return bsBarRefresh(d.bstag); }
   if (d.bstype != null) {
     const [s, type] = d.bstype.split(':'); bsPick = ''; if (!type) return bsBarRefresh(s);
-    if (s === 'card') { const i = brCur(); if (i) { const k = bsKey(i.code); if (bsTypeOf(i.code, i.category).type === type && !bsTypeOf(i.code, i.category).guessed) delete bsPend[k]; else bsPend[k] = type; } bsTypeMsg = ''; return brRender(); }
+    if (s === 'card') { const i = brCur(); if (i) { const k = bsKey(i.code); if (bsTypeOf(i.code, i.category).type === type && !bsTypeOf(i.code, i.category).guessed) delete bsPend[k]; else bsPend[k] = type; } if (bsTypeMsgK === bsKey((brCur() || {}).code)) bsTypeMsg = ''; return brRender(); }
     if (s === 'br' && brEd) { brEd.jobType = type; brKeep(); return brRender(); }
     if (s === 'bcy' && bcyEd) { bcyEd.jobType = type; bcyKeep(); return bcyRender(); }
     if (s === 'bb' && bbForm) { bbReadForm(); bbForm.jobType = type; return bbCalc(); }
@@ -15708,13 +15733,13 @@ document.addEventListener('click', async e => {
   if (d.bspendx) { delete bsPend[d.bspendx]; return brRender(); }
   if (d.bsuse) {
     const need = Number(d.need) || 0; if (!(need > 0)) return;
-    if (d.bsuse === 'card') { const i = brCur(); if (!i) return; if (!(brEd && brEd.id === i.id)) brStartEdit(i); if (brEd && brEd.id === i.id) { brEd.rise = brR2(bsRise(brEd) + need); brKeep(); brRender(); showToast('Price raised on screen. Tap 💾 Save this bundle to keep it.'); } else showToast('Open More detail and tap ✏️ Edit first'); return; }
-    if (d.bsuse === 'br' && brEd) { brEd.rise = brR2(bsRise(brEd) + need); brKeep(); return brRender(); }
+    if (d.bsuse === 'card') { const i = brCur(); if (!i) return; if (!(brEd && brEd.id === i.id)) brStartEdit(i); if (brEd && brEd.id === i.id) { brEd.want = brR2((Number(i.priceNow) || 0) + need); brEd.rise = 0; brKeep(); brRender(); showToast('Price set to ' + brCash(brEd.want) + ' on screen. Tap 💾 Save this bundle to keep it.'); } else showToast('Open More detail and tap ✏️ Edit first'); return; }
+    if (d.bsuse === 'br' && brEd) { if (Number(brEd.want) > 0) brEd.want = brR2(Math.max(brEd.want, bsSum(brEd) + (Number(brEd.adj) || 0)) + need); else brEd.rise = brR2((Number(brEd.rise) || 0) + need); brKeep(); return brRender(); }
     if (d.bsuse === 'bcy' && bcyEd) { bcyEd.rise = brR2(bsRise(bcyEd) + need); bcyKeep(); return bcyRender(); }
     if (d.bsuse === 'bb' && bbForm) { bbReadForm(); const p = brR2(bbGp(bbForm).price + need); bbForm.priceTouched = true; bbForm.priceInc = p; const el = document.getElementById('bb-price'); if (el) el.value = p; return bbCalc(); }
     return;
   }
-  if (d.bsunrise) { const s = d.bsunrise; if (s === 'br' && brEd) brEd.rise = 0; if (s === 'bcy' && bcyEd) bcyEd.rise = 0; if (s === 'bb' && bbForm) { bbForm.priceTouched = false; const el = document.getElementById('bb-price'); if (el) el.value = ''; } return redraw(s); }
+  if (d.bsunrise) { const s = d.bsunrise; if (s === 'br' && brEd) { brEd.rise = 0; brEd.want = 0; } if (s === 'bcy' && bcyEd) bcyEd.rise = 0; if (s === 'bb' && bbForm) { bbForm.priceTouched = false; const el = document.getElementById('bb-price'); if (el) el.value = ''; } return redraw(s); }
   if (d.bsprice) {
     const [s, k] = d.bsprice.split(':'), l = s === 'br' ? brEd && brEd.lines.find(x => x.key === k) : s === 'bcy' ? bcyEd && bcyEd.lines.find(x => x.key === k) : bbForm && bbForm.parts[+k]; if (!l) return;
     const cur = s === 'bb' ? l.sellInc : l.sell, v = prompt('Sell price each, inc GST, for:\n' + l.name + '\n\nType a new price. Leave it empty for the automatic price.', brR2(cur));
@@ -15725,19 +15750,20 @@ document.addEventListener('click', async e => {
   }
   if (d.bslabfix) return bsFixLabour(d.bslabfix);
   if (d.bssavetype) {
-    const k = d.bssavetype, type = bsPend[k]; if (!type) return;
+    const k = d.bssavetype, type = bsPend[k]; if (!type) return; bsTypeMsgK = k;
     try { const j = await authFetch('/bundle-builder/types', { method: 'POST', body: JSON.stringify({ codes: [k], type }) }), c = j.changes[0];
+      if (!c) { delete bsPend[k]; bsTypeMsg = '✓ ' + escHtml(k) + ' is already ' + BS_NAME[type] + ': nothing to change.'; return brRender(); }
       bsTypeMsg = '<b>Check before saving:</b> ' + escHtml(k) + ': ' + (c.old ? BS_NAME[c.old] : 'not set (guessed ' + BS_NAME[bsGuess(k, (brCur() || {}).category)] + ')') + ' → <b>' + BS_NAME[type] + '</b> (GP target ' + Math.round(BS_T[type] * 100) + '%).<br>Kept in the app only: ServiceM8 has no job-type field for a bundle. You can undo.'
         + '<button type="button" class="bs-use" data-bstypeyes="' + escHtml(k) + '">✅ Yes, save the job type</button>'; } catch (err) { bsTypeMsg = '⚠️ ' + escHtml(err.message); }
     return brRender();
   }
   if (d.bstypeyes) {
-    const k = d.bstypeyes, type = bsPend[k]; if (!type) return; t.disabled = true;
+    const k = d.bstypeyes, type = bsPend[k]; if (!type) return; t.disabled = true; bsTypeMsgK = k;
     try { const j = await authFetch('/bundle-builder/types', { method: 'POST', body: JSON.stringify({ codes: [k], type, confirm: true }) }); delete bsPend[k]; await bsLoadTypes();
       bsTypeMsg = (j.ok ? '✓ Job type saved: ' + BS_NAME[type] + ' (' + escHtml(j.readBack) + '). ' : '⚠️ ' + escHtml(j.readBack) + '. ') + 'Nothing was written to ServiceM8. <button type="button" class="bs-link" data-bstypeundo="' + escHtml(j.eventId) + '">↩ Undo</button>'; } catch (err) { bsTypeMsg = '⚠️ Not saved: ' + escHtml(err.message); }
     return brRender();
   }
-  if (d.bstypeundo) { t.disabled = true; try { await authFetch('/bundle-builder/types/undo', { method: 'POST', body: JSON.stringify({ eventId: d.bstypeundo }) }); await bsLoadTypes(); bsTypeMsg = '✓ Undone: the job type is back as it was.'; } catch (err) { bsTypeMsg = '⚠️ Undo failed: ' + escHtml(err.message); } return brRender(); }
+  if (d.bstypeundo) { t.disabled = true; const kk = bsTypeMsgK; try { await authFetch('/bundle-builder/types/undo', { method: 'POST', body: JSON.stringify({ eventId: d.bstypeundo }) }); await bsLoadTypes(); bsTypeMsgK = kk; bsTypeMsg = '✓ Undone: the job type is back as it was.'; } catch (err) { bsTypeMsg = '⚠️ Undo failed: ' + escHtml(err.message); } return brRender(); }
   if (d.bsf != null) { bsTypeF = d.bsf; brPos = 0; if (brEd) { brKeep(); brEd = null; } brMsg = ''; bsTypeMsg = ''; return brRender(); }
   if (d.bsbulk) {
     const a = d.bsbulk;
@@ -15747,15 +15773,15 @@ document.addEventListener('click', async e => {
     if (a === 'all') { for (const i of brList()) bsBulk.sel[i.id] = true; return brRender(); }
     if (a === 'none') { bsBulk.sel = {}; return brRender(); }
     if (a === 'back') { bsBulk.check = null; return brRender(); }
-    if (a.startsWith('type:')) { const type = a.slice(5), codes = brList().filter(i => bsBulk.sel[i.id]).map(i => String(i.code).trim()); if (!codes.length) return;
-      try { const j = await authFetch('/bundle-builder/types', { method: 'POST', body: JSON.stringify({ codes, type }) }); bsBulk.check = { changes: j.changes, codes }; bsBulk.type = type; bsTypeMsg = ''; } catch (err) { bsTypeMsg = '⚠️ ' + escHtml(err.message); } return brRender(); }
-    if (a === 'yes' && bsBulk.check) { t.disabled = true;
+    if (a.startsWith('type:')) { const type = a.slice(5), codes = brList().filter(i => bsBulk.sel[i.id]).map(i => String(i.code).trim()); if (!codes.length) return; bsTypeMsgK = 'bulk';
+      try { const j = await authFetch('/bundle-builder/types', { method: 'POST', body: JSON.stringify({ codes, type }) }); if (!j.changes.length) { bsTypeMsg = '✓ All ticked bundles are already ' + BS_NAME[type] + ': nothing to change.'; return brRender(); } bsBulk.check = { changes: j.changes, codes: j.changes.map(x => x.code) }; bsBulk.type = type; bsTypeMsg = ''; } catch (err) { bsTypeMsg = '⚠️ ' + escHtml(err.message); } return brRender(); }
+    if (a === 'yes' && bsBulk.check) { t.disabled = true; bsTypeMsgK = 'bulk';
       try { const j = await authFetch('/bundle-builder/types', { method: 'POST', body: JSON.stringify({ codes: bsBulk.check.codes, type: bsBulk.type, confirm: true }) }); await bsLoadTypes();
         bsBulk = { sel: {}, check: null, type: '' }; bsTypeMsg = (j.ok ? '✓ ' + j.changes.length + ' set to ' + BS_NAME[j.changes[0].new] + ' (' + escHtml(j.readBack) + '). ' : '⚠️ ' + escHtml(j.readBack) + '. ') + 'Nothing was written to ServiceM8. <button type="button" class="bs-link" data-bsbulkundo="' + escHtml(j.eventId) + '">↩ Undo</button>'; } catch (err) { bsTypeMsg = '⚠️ Not saved: ' + escHtml(err.message); }
       return brRender(); }
     return;
   }
-  if (d.bsbulkundo) { t.disabled = true; try { await authFetch('/bundle-builder/types/undo', { method: 'POST', body: JSON.stringify({ eventId: d.bsbulkundo }) }); await bsLoadTypes(); bsTypeMsg = '✓ Undone: the job types are back as they were.'; } catch (err) { bsTypeMsg = '⚠️ Undo failed: ' + escHtml(err.message); } return brRender(); }
+  if (d.bsbulkundo) { t.disabled = true; bsTypeMsgK = 'bulk'; try { await authFetch('/bundle-builder/types/undo', { method: 'POST', body: JSON.stringify({ eventId: d.bsbulkundo }) }); await bsLoadTypes(); bsTypeMsg = '✓ Undone: the job types are back as they were.'; } catch (err) { bsTypeMsg = '⚠️ Undo failed: ' + escHtml(err.message); } return brRender(); }
 }, true);
 document.addEventListener('change', e => { if (!bsOn() || !bsBulk || !e.target.dataset || !e.target.dataset.bssel) return; bsBulk.sel[e.target.dataset.bssel] = e.target.checked; const b = document.getElementById('br-root'); if (b) { const y = (document.getElementById('hub-sheet') || {}).scrollTop; brRender(); const sh = document.getElementById('hub-sheet'); if (sh) sh.scrollTop = y; } }, true);
 // new or swapped lines take their guide price at once (review Edit, Copy, builder)
@@ -15767,6 +15793,14 @@ document.addEventListener('click', e => {
 });
 document.addEventListener('input', e => { if (bsOn() && e.target && e.target.closest && e.target.closest('#bb-back') && e.target.id === 'bb-price') setTimeout(() => bsBarRefresh('bb'), 0); });
 
+// 24 Dec (Matt): a check box (💾 Save's check, the job type check) is cleared when another card shows; results stay with their bundle
+const brRenderC0 = brRender;
+brRender = function () {
+  const c = typeof brCur === 'function' && brData ? brCur() : null, id = c ? c.id : '';
+  if (id !== brShownId) { if (brMsg && brMsgKind === 'check' && brMsgId !== id) brMsg = ''; if (typeof bsTypeMsg !== 'undefined' && bsTypeMsg && /data-bstypeyes/.test(bsTypeMsg) && bsTypeMsgK !== bsKey(c ? c.code : '')) bsTypeMsg = ''; brShownId = id; }
+  return brRenderC0();
+};
+document.addEventListener('click', e => { if (e.target.closest && e.target.closest('[data-blabuse]') && typeof brEd !== 'undefined' && brEd && document.getElementById('br-root')) { brEd.fixedLabour = true; brKeep(); } }, true);
 // ── KIOSK_LEAVE (Matt 18 Dec 2026): owners add time off for one person, a few or Everyone, public holidays and company
 // shut-downs; staff can ask for Sick leave too; a Time off card on Home and the Today board; a warning when someone is
 // booked on a job on a day they're away. People are told by an app alert + push (server). Server switch KIOSK_LEAVE
