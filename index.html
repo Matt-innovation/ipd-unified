@@ -14764,7 +14764,9 @@ function brMoney(v) { return v == null ? '–' : '$' + Number(v).toLocaleString(
 // Undo; 'draft' = Save keeps a builder draft only), Reopen a decided bundle. Removing a line only takes it out of this
 // bundle's list (the product stays in ServiceM8, nothing is deleted); a sell price change sets the bundle's price in the
 // app; product prices in ServiceM8 are never changed here.
-let brQ = '', brInside = {}, brEd = null, brMsg = '', brAddRes = [], brAddT = null, brMsgId = '', brMsgKind = '', brShownId = '';   // 24 Dec: brMsg belongs to bundle brMsgId only
+let brQ = '', brInside = {}, brEd = null, brMsg = '', brAddRes = [], brAddT = null, brMsgId = '', brMsgKind = '', brShownId = '', brResults = {};
+// 24 Dec: a save's result (with its Undo) stays on its own bundle's card (brResults) even after moving to other cards
+function brMsgFor(i) { return !i ? '' : brMsg && brMsgId === i.id ? brMsg : brResults[i.id] || ''; }   // 24 Dec: brMsg belongs to bundle brMsgId only
 const BR_EQUIP = 550, BR_HW_TARGET = 0.55;
 const BR_LAB = /labou?r|\btech\b|tech ?min|technician|apprentice|service fee|call.?out|form ?4|qbcc|after.?hours/i;
 const BR_ALLOW = /allowance|\bmaterials?\b|sundr|consumable|uplift/i;
@@ -14893,7 +14895,7 @@ function brRender() {
     + (i.uplift ? '<div class="br-line">Suggested rise: ' + escHtml(i.uplift) + '</div>' : '')
     + '<div class="br-sug">We suggest: <b>' + escHtml(rec || 'Keep') + '</b></div>'
     + (i.decision ? '<div class="br-done">✅ Your decision: <b>' + escHtml(i.decisionLabel) + '</b>' + (i.decidedBy ? ' <small>(' + escHtml(i.decidedBy) + ')</small>' : '') + '</div>' : '')
-    + brInsideHtml(i) + (brMsg && brMsgId === i.id ? '<div class="br-msg" id="br-msg">' + brMsg + '</div>' : '')
+    + brInsideHtml(i) + (brMsgFor(i) ? '<div class="br-msg" id="br-msg">' + brMsgFor(i) + '</div>' : '')
     + '</div>'
     + '<div class="br-btns">' + BR_BTN.map(([k, ic, t, col]) => '<button data-brdec="' + k + '" class="' + (i.decision === k ? 'on' : '') + '" style="border-color:' + col + ';color:' + col + (i.decision === k ? ';background:' + col : '') + '"><span>' + ic + '</span>' + t + '</button>').join('') + '</div>'
     + '<div class="br-nav"><button data-brnav="-1"' + (brPos ? '' : ' disabled') + '>◀ Back</button>' + (i.decision ? '<button data-brdec="undecided">↩ Reopen</button>' : '') + '<button data-brnav="1">' + (brShowDone ? 'Next ▶' : 'Skip ▶') + '</button></div>'
@@ -14920,7 +14922,7 @@ function brChanges() {   // what the edit changes, in words
 const DECISION_LABELS = { keep: 'Keep', off: 'Switch off', split: 'Split it up', labour: 'Fix labour' };
 async function brSave(i, confirmed) {
   const ed = brEd;   // 24 Dec: this bundle's own edit, even if another card is open when ServiceM8 answers
-  const show = (h, err, kind) => { brMsg = (err ? '⚠️ ' : '') + h; brMsgId = i.id; brMsgKind = kind || (err ? 'error' : 'result'); brRender(); const m = document.getElementById('br-msg'); if (m && m.scrollIntoView) m.scrollIntoView({ block: 'center' }); };
+  const show = (h, err, kind) => { brMsg = (err ? '⚠️ ' : '') + h; brMsgId = i.id; brMsgKind = kind || (err ? 'error' : 'result'); if (brMsgKind === 'result') brResults[i.id] = brMsg; else delete brResults[i.id]; brRender(); const m = document.getElementById('br-msg'); if (m && m.scrollIntoView) m.scrollIntoView({ block: 'center' }); };
   if (!ed || ed.id !== i.id) return show('Open this bundle\'s ✏️ Edit again, then save.', true);
   const mode = brCfg && brCfg.edit, keep = ed.lines.filter(l => !l.removed && l.qty > 0), ch = brChanges();
   if (!keep.length) return show('A bundle needs at least one line. To stop offering it, tap ⛔ Switch off instead (never deleted).', true);
@@ -14960,7 +14962,7 @@ async function brClick(e) {
   const i = brCur(); if (!i) return;
   if (t.dataset.bredit) return brStartEdit(i);
   if (t.dataset.brcancel) { try { localStorage.removeItem('brEd:' + i.id); } catch (x) {} brEd = null; brMsg = ''; return brRender(); }
-  if (t.dataset.brmsgclose) { brMsg = ''; return brRender(); }
+  if (t.dataset.brmsgclose) { brMsg = ''; delete brResults[i.id]; return brRender(); }
   if (t.dataset.brrm && brEd) { const l = brEd.lines.find(x => x.key === t.dataset.brrm); if (l) { if (l.added && !l.removed) brEd.lines = brEd.lines.filter(x => x !== l); else l.removed = !l.removed; } brKeep(); return brRender(); }
   if (t.dataset.bradd && brEd) {
     const r = brAddRes[+t.dataset.bradd]; if (!r) return; const ex = brEd.lines.find(l => !l.removed && l.code === String(r.code));
@@ -14974,7 +14976,7 @@ async function brClick(e) {
       if (t.dataset.brprev === '') { try { await authFetch('/bundle-review/decide', { method: 'POST', body: JSON.stringify({ id: i.id, decision: 'undecided' }) }); } catch (e) {} }   // 24 Dec: it was decided by the save: back to To decide
       try { const fresh = await authFetch('/bundle-review'); if (fresh && Array.isArray(fresh.items)) brData = fresh; } catch (e) {}
       const it = brData.items.find(x => x.id === i.id); if (it) { brShowDone = !!it.decision; const L = brList(); brPos = Math.max(0, L.findIndex(x => x.id === i.id)); }
-      brMsg = '✓ Undone: the bundle is back as it was in ServiceM8' + (it && it.priceNow != null ? ' (price ' + brCash(it.priceNow) + ')' : '') + (t.dataset.brprev === '' ? ', and back in To decide.' : '.'); } catch (err) { brMsg = '⚠️ Undo failed: ' + escHtml(err.message); } return brRender(); }
+      brMsg = '✓ Undone: the bundle is back as it was in ServiceM8' + (it && it.priceNow != null ? ' (price ' + brCash(it.priceNow) + ')' : '') + (t.dataset.brprev === '' ? ', and back in To decide.' : '.'); delete brResults[i.id]; } catch (err) { brMsg = '⚠️ Undo failed: ' + escHtml(err.message); } return brRender(); }
   if (!t.dataset.brdec) return;
   t.disabled = true;
   try {
@@ -15599,7 +15601,7 @@ function bsCardHtml(i, L) {
     + (low && !ed && brCfg && brCfg.edit && brCfg.edit !== 'off' ? '<button type="button" class="bs-use" data-bsuse="card" data-need="' + cx.n.need + '">✏️ Raise to ' + brCash(cx.n.price + cx.n.need) + '…</button>' : '')
     + (i.decision ? '<div class="br-done">✅ Your decision: <b>' + escHtml(i.decisionLabel) + '</b>' + (i.decidedBy ? ' <small>(' + escHtml(i.decidedBy) + ')</small>' : '') + '</div>' : '')
     + (bsTypeMsg && bsTypeMsgK === bsKey(i.code) ? '<div class="bs-msg" id="bs-typemsg">' + bsTypeMsg + '</div>' : '')
-    + (brMsg && brMsgId === i.id ? '<div class="br-msg" id="br-msg">' + brMsg + '</div>' : '')
+    + (brMsgFor(i) ? '<div class="br-msg" id="br-msg">' + brMsgFor(i) + '</div>' : '')
     + '<div class="br-btns">' + BR_BTN.map(([k, ic, t, col]) => '<button data-brdec="' + k + '" class="' + (i.decision === k ? 'on' : '') + '" style="border-color:' + col + ';color:' + col + (i.decision === k ? ';background:' + col : '') + '"><span>' + ic + '</span>' + t + '</button>').join('') + '</div>'
     + '<div class="br-nav"><button data-brnav="-1"' + (brPos ? '' : ' disabled') + '>◀ Back</button>' + (i.decision ? '<button data-brdec="undecided">↩ Reopen</button>' : '') + '<button data-brnav="1">' + (brShowDone ? 'Next ▶' : 'Skip ▶') + '</button></div>'
     + more + '</div>'
