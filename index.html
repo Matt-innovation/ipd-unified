@@ -3502,7 +3502,7 @@ async function loadQuoteData() {
     }
     if (mySeq < bsAppliedSeq || (!fromLive && bsLiveGot)) return;   // 24 Dec: a slower, older load (the Sheet read before the login) never replaces the newer / ServiceM8 list
     bsAppliedSeq = mySeq; bsLive = fromLive; if (fromLive) bsLiveGot = true;
-    bundles = (d.bundles||[]).map(b=>({uuid:String(b.uuid||''),code:String(b.code||''),name:String(b.name||''),category:String(b.category||''),price:b.price!=null&&b.price!==''?String(b.price):'',notes:String(b.notes||''),...(Array.isArray(b.sundries)&&b.sundries.length?{sundries:b.sundries}:{})}));
+    bundles = (d.bundles||[]).map(b=>({uuid:String(b.uuid||''),code:String(b.code||''),...(b.aka?{aka:String(b.aka)}:{}),name:String(b.name||''),category:String(b.category||''),price:b.price!=null&&b.price!==''?String(b.price):'',notes:String(b.notes||''),...(Array.isArray(b.sundries)&&b.sundries.length?{sundries:b.sundries}:{})}));
     bsReadAt = Date.now();   // BUNDLE_REFRESH: when the bundle list was last read
     if (netOn() && bundles.length) { try { localStorage.setItem(NET_BUNDLES, JSON.stringify({ at: Date.now(), bundles })); } catch (e) {} }
     // Reece products now come from CSV via server /reece-search endpoint — not the sheet
@@ -3629,7 +3629,7 @@ function renderQResults() {
   const mB = showBundles
     ? (isBundlePrefix
         // Prefix match: BHWU matches BHWU001, BHWU-STANDARD etc
-        ? bundles.filter(b => b.code && b.code.toUpperCase().startsWith(raw.trim().toUpperCase())).slice(0, 50)
+        ? bundles.filter(b => b.code && (b.code.toUpperCase().startsWith(raw.trim().toUpperCase()) || (b.aka && b.aka.toUpperCase().startsWith(raw.trim().toUpperCase())))).slice(0, 50)
         : (q ? bundles.filter(b=>bcIn(b,quoteCat)).map(b=>({...b,_s:scoreItem(b.name,b.code,b.category,q)})).filter(b=>b._s>0).sort((a,b)=>b._s-a._s).slice(0,50)
              : bundles.filter(b=>quoteCat!=='All'&&bcIn(b,quoteCat)).sort((a,b)=>a.name.localeCompare(b.name)).slice(0,bcOn()?200:50)))
     : [];
@@ -4818,7 +4818,7 @@ function renderQBundles() {
   }
   const q = normaliseTerm(raw);
   const list = /^B[A-Z]{1,10}$/i.test(raw)
-    ? bundles.filter(b => b.code && b.code.toUpperCase().startsWith(raw.toUpperCase()))
+    ? bundles.filter(b => b.code && (b.code.toUpperCase().startsWith(raw.toUpperCase()) || (b.aka && b.aka.toUpperCase().startsWith(raw.toUpperCase()))))
     : bundles.map(b => ({ ...b, _s: scoreItem(b.name, b.code, b.category, q) })).filter(b => b._s > 0).sort((a, b) => b._s - a._s);
   box.innerHTML = list.length ? list.slice(0, 40).map(b => qRow(qFromBundle(b))).join('') : '<div class="qempty">No bundles found.</div>';
 }
@@ -8214,7 +8214,7 @@ document.addEventListener('input', e => {
 // ── REPORT A PROBLEM ─────────────────────────────────────────────────────────
 // Logged-in staff only. Their words plus what the app knows (screen, version, phone, recent errors and — if
 // ticked — the job number and quote lines). Saved on our server and emailed to Matt. Never to ServiceM8.
-const APP_VERSION = '2026-12-24a pilot';   // bump on every release: logged-in phones see the change and refresh (nvCheck)
+const APP_VERSION = '2026-12-25a pilot';   // bump on every release: logged-in phones see the change and refresh (nvCheck)
 const RP_ERRORS = [];
 window.addEventListener('error', e => { RP_ERRORS.push(new Date().toISOString().slice(11, 19) + ' ' + String(e.message || 'error').slice(0, 200) + (e.filename ? ' @' + String(e.filename).split('/').pop() + ':' + e.lineno : '')); if (RP_ERRORS.length > 20) RP_ERRORS.shift(); });
 window.addEventListener('unhandledrejection', e => { RP_ERRORS.push(new Date().toISOString().slice(11, 19) + ' ' + String((e.reason && e.reason.message) || e.reason || 'rejected').slice(0, 200)); if (RP_ERRORS.length > 20) RP_ERRORS.shift(); });
@@ -9557,7 +9557,7 @@ function bbListHtml() {
   if (!bbData) return '<div class="rp-small">Reading the bundles…</div>';
   if (bbData.error) return '<div class="cq-warn">' + escHtml(bbData.error) + '</div>';
   const words = bbQ.toLowerCase().split(/\s+/).filter(Boolean), cats = bbData.categories;
-  const rows = bbData.bundles.filter(b => (!bbCat || b.category === bbCat) && words.every(w => (b.name + ' ' + b.code + ' ' + b.sheetCategory).toLowerCase().includes(w)));
+  const rows = bbData.bundles.filter(b => (!bbCat || b.category === bbCat) && words.every(w => (b.name + ' ' + b.code + ' ' + (b.alias || '') + ' ' + b.sheetCategory).toLowerCase().includes(w)));
   const count = c => bbData.bundles.filter(b => b.category === c && (b.testCopy ? b.testCopy.active : b.active)).length;
   let h = '<input type="search" id="bb-q" placeholder="Search bundles by name or code" value="' + escHtml(bbQ) + '" autocomplete="off">'
     + '<div class="bb-cats"><button type="button" data-bbcat="" class="' + (!bbCat ? 'on' : '') + '">All ' + bbData.bundles.length + '</button>' + cats.map(c => '<button type="button" data-bbcat="' + escHtml(c) + '" class="' + (bbCat === c ? 'on' : '') + '">' + escHtml(c) + ' ' + count(c) + '</button>').join('') + '</div>'
@@ -9707,7 +9707,7 @@ document.addEventListener('click', e => {
 });
 document.addEventListener('input', e => {
   const t = e.target; if (!t.closest || !t.closest('#bb-back')) return;
-  if (t.id === 'bb-q') { bbQ = t.value; const rows = document.getElementById('bb-rows'); if (rows && bbData && bbData.bundles) { const words = bbQ.toLowerCase().split(/\s+/).filter(Boolean); rows.innerHTML = bbRowsHtml(bbData.bundles.filter(b => (!bbCat || b.category === bbCat) && words.every(w => (b.name + ' ' + b.code + ' ' + b.sheetCategory).toLowerCase().includes(w)))); } return; }
+  if (t.id === 'bb-q') { bbQ = t.value; const rows = document.getElementById('bb-rows'); if (rows && bbData && bbData.bundles) { const words = bbQ.toLowerCase().split(/\s+/).filter(Boolean); rows.innerHTML = bbRowsHtml(bbData.bundles.filter(b => (!bbCat || b.category === bbCat) && words.every(w => (b.name + ' ' + b.code + ' ' + (b.alias || '') + ' ' + b.sheetCategory).toLowerCase().includes(w)))); } return; }
   if (t.id === 'bb-ps') return bbSearch(t.value);
   if (t.matches('[data-bblab], #bb-price, #bb-cat')) { bbReadForm(); bbCalc(); }
 });
@@ -15291,7 +15291,7 @@ async function bcyYes(btn) {
 }
 function bcyCodeSoon() {
   clearTimeout(bcyCodeT); if (!bcyEd || !bcyEd.code.trim()) return;
-  bcyCodeT = setTimeout(async () => { try { bcyCheck = await authFetch('/bundle-builder/code-check?code=' + encodeURIComponent(bcyEd.code.trim()) + '&draft=' + encodeURIComponent(bcyEd.draftId || '')); } catch (e) { bcyCheck = null; } const el = document.getElementById('bcy-codehint'); if (el) el.outerHTML = bcyCodeHint(); }, 400);
+  bcyCodeT = setTimeout(async () => { try { bcyCheck = await authFetch('/bundle-builder/code-check?code=' + encodeURIComponent(bcyEd.code.trim()) + '&draft=' + encodeURIComponent(bcyEd.draftId || '') + '&name=' + encodeURIComponent(String(bcyEd.name || '').slice(0, 200))); } catch (e) { bcyCheck = null; } const el = document.getElementById('bcy-codehint'); if (el) el.outerHTML = bcyCodeHint(); }, 400);
 }
 function bcySearch(q, boxId, swap) {
   clearTimeout(bcyT); const box = () => document.getElementById(boxId); if (q.trim().length < 2) { if (box()) box().innerHTML = ''; return; }
@@ -15320,6 +15320,7 @@ function bcyInput(e) {
   const t = e.target; if (!bcyEd) return;
   if (t.id === 'bcy-name') { bcyEd.name = t.value; return bcyKeep(); }
   if (t.id === 'bcy-desc') { bcyEd.desc = t.value; return bcyKeep(); }
+  if (t.id === 'bcy-code' && t.value === bcyEd.code) return;   // a blur ('change') with nothing new: keep the hint, so a tap on its button still lands (25 Dec)
   if (t.id === 'bcy-code') { bcyEd.code = t.value.toUpperCase().replace(/[^A-Z0-9-]/g, ''); if (t.value !== bcyEd.code) t.value = bcyEd.code; bcyKeep(); const el = document.getElementById('bcy-codehint'); if (el) el.outerHTML = bcyCodeHint(); return bcyCodeSoon(); }
   if (t.id === 'bcy-cat') { bcyEd.category = t.value; bcyKeep(); return bcyLive(); }
   if (t.id === 'bcy-addq' && e.type === 'input') return bcySearch(t.value, 'bcy-addres', false);
@@ -15429,7 +15430,7 @@ const bsKey = c => String(c || '').trim().toUpperCase();
 function bsGuess(code, cat) {
   const c = bsKey(code);
   if (/^(BHW|BSHW)/.test(c) || cat === 'Hot water') return 'hotwater';
-  if (/^(BBATHROOM|BVANITY)/.test(c) || ['Bathroom', 'Kitchen', 'Removals and cap-off'].includes(cat)) return 'construction';
+  if (/^(BBATH|BVANITY)/.test(c) || ['Bathroom', 'Kitchen', 'Removals and cap-off'].includes(cat)) return 'construction';
   return 'maintenance';
 }
 function bsTypeOf(code, cat) {   // {type, guessed}
@@ -15803,6 +15804,272 @@ brRender = function () {
   return brRenderC0();
 };
 document.addEventListener('click', e => { if (e.target.closest && e.target.closest('[data-blabuse]') && typeof brEd !== 'undefined' && brEd && document.getElementById('br-root')) { brEd.fixedLabour = true; brKeep(); } }, true);
+// ── BUNDLE_SPLIT + BUNDLE_CODES (Matt 25 Dec 2026; owners; off = exactly as before) ─────────────────────────────────────
+// Split: on a Bundle review card decided "Split it up", a big "✂️ Build the split bundles" makes the agreed parts as DRAFTS
+// in the Bundle builder (nothing goes to ServiceM8). Each part opens in the Copy screen (its lines and prices from the original,
+// the real cost of the costed line with "estimate – edit me" where it is an estimate, Construction 45% live); Matt taps
+// Create this bundle + the green Yes. Only when every part is created and reads back does "⛔ Switch off the original…"
+// appear: its own check screen, green Yes, Undo. No agreed plan: "No split plan yet".
+// Codes: a suggested code (prefix for what it is + a short readable name) prefilled in the code box with 2-3 alternatives as
+// big buttons and a one-line why; a wrong prefix shows the nearest correct ones; a NEW prefix is approved with one tap; a
+// 📖 Prefix guide in the Bundle builder; the suggested prefix on each Bundle review card, with ✏️ Rename (app-side alias:
+// ServiceM8 keeps its code; the check screen, green Yes and Undo).
+function bspOn() { return !!(typeof cqFeat !== 'undefined' && cqFeat && cqFeat.bundleSplit && typeof CURRENT_USER !== 'undefined' && CURRENT_USER && (CURRENT_USER.role === 'owner' || CURRENT_USER.canManageUsers)); }
+function bcdOn() { return !!(typeof cqFeat !== 'undefined' && cqFeat && cqFeat.bundleCodes && typeof CURRENT_USER !== 'undefined' && CURRENT_USER && (CURRENT_USER.role === 'owner' || CURRENT_USER.canManageUsers)); }
+let bspSt = {}, bspMsg = {}, bspCheck = {}, bcdCard = {}, bcdRen = null, bcdAliases = null, bcdSug = { bcy: null, bb: null }, bcdSugKey = { bcy: '', bb: '' }, bcdT = null, bcdGuideData = null;
+function bspStyle() {
+  if (document.getElementById('bsp-style')) return;
+  const st = document.createElement('style'); st.id = 'bsp-style';
+  st.textContent = '.bsp-box{border:3px solid #7c3aed;border-radius:16px;padding:12px;margin:10px 0;background:#f5f3ff;color:#111827;font-size:16px}.bsp-box h4{margin:0 0 6px;font-size:18px}'
+    + '.bsp-big{display:block;width:100%;min-height:60px;margin:10px 0 0;border:0;border-radius:14px;font:800 19px inherit;font-family:inherit;color:#fff;background:#7c3aed;cursor:pointer}.bsp-big.red{background:#b91c1c}.bsp-big.go{background:#15803d}.bsp-big.ghost{background:#fff;color:#111827;border:2px solid #d1d5db}.bsp-big[disabled]{background:#9ca3af;color:#fff}'
+    + '.bsp-part{display:flex;align-items:center;gap:8px;flex-wrap:wrap;background:#fff;border-radius:12px;padding:8px 10px;margin:6px 0;border:1px solid #ddd6fe}.bsp-part span{flex:1;min-width:180px}.bsp-part button{min-height:48px;padding:6px 14px;border-radius:12px;border:2px solid #7c3aed;background:#fff;color:#5b21b6;font:800 16px inherit;font-family:inherit;cursor:pointer}'
+    + '.bsp-ok{color:#15803d;font-weight:800}.bsp-wait{color:#92400e;font-weight:700}.bsp-small{font-size:14px;color:#4b5563;margin:4px 0}.bsp-msg{background:#fff;border:2px solid #93c5fd;border-radius:12px;padding:10px;margin:8px 0;overflow-wrap:anywhere}'
+    + '.bsp-cost{background:#fef3c7;border:2px solid #f59e0b;border-radius:12px;padding:8px 10px;margin:6px 0;font-size:15px}.bsp-cost input{display:block;width:140px;min-height:48px;margin-top:4px;font:18px inherit;font-family:inherit;padding:6px 10px;border:2px solid #9ca3af;border-radius:10px}.bsp-est{display:inline-block;background:#f59e0b;color:#fff;border-radius:8px;padding:0 8px;font-weight:800;font-size:13px}'
+    + '.bcd-box{background:#eff6ff;border:2px solid #93c5fd;border-radius:12px;padding:10px;margin:-4px 0 12px;font-size:15px;color:#111827}.bcd-box b.c{font-family:ui-monospace,Menlo,monospace;font-size:17px}.bcd-alt{display:block;width:100%;min-height:52px;margin:6px 0 0;border-radius:12px;border:2px solid #1d4ed8;background:#fff;color:#1d4ed8;font:800 17px inherit;font-family:inherit;text-align:left;padding:6px 12px;cursor:pointer}.bcd-alt small{display:block;font-weight:600;color:#374151;font-size:13px}'
+    + '.bcd-new{display:inline-block;background:#dc2626;color:#fff;border-radius:8px;padding:0 8px;font-weight:800}.bcd-appr{display:block;width:100%;min-height:52px;margin:8px 0 0;border:0;border-radius:12px;background:#15803d;color:#fff;font:800 17px inherit;font-family:inherit;cursor:pointer}'
+    + '.bcd-pre{font-size:15px;margin:4px 0 8px;padding:6px 10px;border-radius:10px;background:#f0fdf4}.bcd-pre.bad{background:#fef2f2;color:#7f1d1d}.bcd-pre button{min-height:44px;margin:6px 6px 0 0;padding:4px 12px;border-radius:10px;border:2px solid #1d4ed8;background:#fff;color:#1d4ed8;font:700 15px inherit;font-family:inherit;cursor:pointer}'
+    + '#bcd-guide{position:fixed;inset:0;z-index:9400;background:rgba(0,0,0,.45);display:flex;align-items:flex-end;justify-content:center}#bcd-guide>div{background:#fff;color:#111827;width:100%;max-width:680px;max-height:88vh;overflow-y:auto;border-radius:18px 18px 0 0;padding:12px 14px max(18px,env(safe-area-inset-bottom))}'
+    + '.bcd-gr{display:grid;grid-template-columns:minmax(118px,auto) 1fr auto;gap:4px 10px;align-items:baseline;padding:8px 2px;border-bottom:1px solid #e5e7eb;font-size:15px}.bcd-gr b{font-family:ui-monospace,Menlo,monospace}.bcd-gr small{grid-column:2/4;color:#4b5563}.bcd-x{min-height:48px;min-width:48px;border-radius:12px;border:1px solid #d1d5db;background:#fff;font-size:18px;float:right}';
+  document.head.appendChild(st);
+}
+const bspE = s => (typeof escHtml === 'function' ? escHtml(s) : String(s == null ? '' : s));
+async function bspLoad(id, check) {
+  try { bspSt[id] = await authFetch('/bundle-split/plan?id=' + encodeURIComponent(id) + (check ? '&check=1' : '')); } catch (e) { bspSt[id] = { err: e.message }; }
+  const c = brCur(); if (c && c.id === id) brRender();
+}
+function bspHtml(i) {
+  const s = bspSt[i.id], m = bspMsg[i.id] ? '<div class="bsp-msg" id="bsp-msg">' + bspMsg[i.id] + '</div>' : '';
+  if (!s) { bspLoad(i.id); return '<div class="bsp-box" id="bsp-box">✂️ Checking the split plan…</div>'; }
+  if (s.err) return '<div class="bsp-box" id="bsp-box">⚠️ ' + bspE(s.err) + '<button type="button" class="bsp-big ghost" data-bspreload="1">Try again</button></div>';
+  if (!s.plan) return '<div class="bsp-box" id="bsp-box"><h4>✂️ Split it up</h4><button type="button" class="bsp-big" disabled>No split plan yet</button><div class="bsp-small">There is no agreed split plan for ' + bspE(i.code) + ' in the bundle audit spreadsheet' + (s.proposed ? ' (' + bspE(s.proposed.note) + ')' : '') + '. Nothing is made until a plan is agreed.</div>' + m + '</div>';
+  const P = s.plan, n = P.parts.length;
+  let h = '<div class="bsp-box" id="bsp-box"><h4>✂️ Split into ' + n + ' bundles</h4><div class="bsp-small">Agreed plan: ' + bspE(P.source || '') + '</div>';
+  if (bspCheck[i.id]) {   // the switch-off check screen
+    const c = bspCheck[i.id];
+    h += '<div class="bsp-msg"><b>Check before switching off the original</b><ul>' + c.parts.map(p => '<li>Part ' + p.n + ': <b>' + bspE(p.code) + '</b> ' + (p.readBack === 'ok' ? '<span class="bsp-ok">✓ in ServiceM8, switched on, checked</span>' : '<span class="bsp-wait">' + bspE(p.readBack) + '</span>') + '</li>').join('') + '</ul>'
+      + 'The original <b>' + bspE(c.original.code) + '</b> (' + bspE(c.original.name) + ') will be <b>switched off</b> in ServiceM8: kept, never deleted, it just stops being offered. A backup is kept first and it is read back. Undo switches it on again. Quotes already made keep their lines.</div>'
+      + '<button type="button" class="bsp-big go" data-bspyes="' + bspE(i.id) + '">✅ Yes, switch off the original</button><button type="button" class="bsp-big ghost" data-bspback="1">◀ Back</button>';
+    return h + m + '</div>';
+  }
+  if (!s.built) h += '<button type="button" class="bsp-big" data-bspbuild="' + bspE(i.id) + '">✂️ Build the split bundles (' + n + ')</button><div class="bsp-small">Makes ' + n + ' drafts in the Bundle builder with the original\'s lines and prices. Nothing goes to ServiceM8 until you open each one and tap Create this bundle and the green Yes.</div>';
+  h += s.parts.map(p => '<div class="bsp-part"><span><b>' + p.n + '. ' + bspE(p.draftName || p.name) + '</b><br><small>' + bspE(p.code) + (p.priceInc != null ? ' · ' + brCash(p.priceInc) : '') + ' · ' + (p.created ? '<span class="bsp-ok">✅ Created in ServiceM8</span>' : p.draftId ? '<span class="bsp-wait">Draft: open it, check it, Create this bundle</span>' : 'not made yet') + '</small></span>'
+    + (p.draftId && !p.created ? '<button type="button" data-bspopen="' + bspE(p.draftId) + '">Open ▶</button>' : '') + '</div>').join('');
+  if ((P.drop || []).length) h += '<div class="bsp-small">Not carried over: ' + P.drop.map(d => bspE(d.code) + ' (' + bspE(d.why) + ')').join('; ') + '.</div>';
+  if (s.originalOff) h += '<div class="br-done">✅ Split done: ' + n + ' bundles created and the original switched off' + (s.originalOff.by ? ' <small>(' + bspE(s.originalOff.by) + ')</small>' : '') + '.</div><button type="button" class="bsp-big ghost" data-bspundo="' + bspE(s.originalOff.eventId) + '">↩ Undo (switch the original on again)</button>';
+  else if (s.allCreated) h += '<button type="button" class="bsp-big red" data-bspoff="' + bspE(i.id) + '">⛔ Switch off the original…</button><div class="bsp-small">All ' + n + ' parts are created. The original stays on until you tap this and the green Yes.</div>';
+  else if (s.built) h += '<div class="bsp-small">The original stays switched on until all ' + n + ' parts are created (' + s.parts.filter(p => p.created).length + ' of ' + n + ' so far).</div>';
+  return h + m + '</div>';
+}
+// the suggested prefix on the card + ✏️ Rename (app-side alias)
+async function bcdCardLoad(i) {
+  const k = i.id; bcdCard[k] = { loading: true };
+  try { bcdCard[k] = await authFetch('/bundle-builder/code-suggest?name=' + encodeURIComponent(String(i.name || '').split(' | ')[0]) + '&code=' + encodeURIComponent(String(i.code || '').trim()) + '&uuid=' + encodeURIComponent(i.id) + '&category=' + encodeURIComponent(i.category || '')); } catch (e) { bcdCard[k] = { err: e.message }; }
+  const c = brCur(); if (c && c.id === k) brRender();
+}
+function bcdCardHtml(i) {
+  let s = bcdCard[i.id]; if (!s) { bcdCardLoad(i); return ''; } if (s.loading || s.err || !s.current) return '';
+  const best = s.codeBad && s.codeBad.suggested ? { code: s.codeBad.suggested, prefix: '', why: 'fixes: ' + s.codeBad.why.join(', '), isNew: !!s.codeBad.suggestedNew } : s.best, cur = s.current, al = s.alias, wrong = !!s.codeBad || !cur.ok || (best && !best.isNew && best.prefix && cur.prefix !== best.prefix);
+  if (s.codeBad && s.best && s.best.code !== best.code) s = { ...s, alts: [s.best].concat(s.alts || []).slice(0, 3) };
+  let h = '<div class="bcd-pre' + (wrong ? ' bad' : '') + '" id="bcd-pre">' + (al ? 'Shown in the app as <b>' + bspE(al.code) + '</b> (ServiceM8 code ' + bspE(String(i.code).trim()) + '). ' : '')
+    + (cur.ok ? 'Prefix <b>' + bspE(cur.prefix) + '</b>' : '⚠️ <b>' + bspE(String(i.code).trim()) + '</b> has no known prefix' + (cur.nearest && cur.nearest.length ? ' (nearest: ' + cur.nearest.map(bspE).join(', ') + ')' : ''))
+    + (s.codeBad ? ' · ⚠️ ' + bspE(s.codeBad.why.join(', ')) + ' · suggested <b>' + bspE(best.code) + '</b>' : best ? (wrong ? ' · suggested <b>' + bspE(best.prefix) + '</b>' + (best.isNew ? ' <span class="bcd-new">NEW</span>' : '') + ': ' + bspE(best.why) : ' ✓ matches what it is') : '')
+    + (wrong && best ? '<br><button type="button" data-bcdren="' + bspE(i.id) + '">✏️ Rename the code…</button>' : '') + (al ? '<button type="button" data-bcdrenundo="' + bspE(al.eventId) + '">↩ Undo the rename</button>' : '') + '</div>';
+  if (bcdRen && bcdRen.id === i.id) {
+    const r = bcdRen;
+    if (r.check) h += '<div class="bsp-msg"><b>Check before renaming</b><br>' + bspE(r.check.would.app.was) + ' → <b>' + bspE(r.code) + '</b> in the app.<br>ServiceM8 keeps the code ' + bspE(r.check.would.app.was) + ' (safer: the app finds Sheet rows, job types and costs by the code, and quotes keep the code they were made with). Both codes find it. You can undo.'
+      + '<button type="button" class="bsp-big go" data-bcdrenyes="' + bspE(i.id) + '">✅ Yes, rename to ' + bspE(r.code) + '</button><button type="button" class="bsp-big ghost" data-bcdrenx="1">◀ Back</button></div>';
+    else h += '<div class="bsp-msg"><b>✏️ New code</b><input id="bcd-renq" maxlength="30" autocapitalize="characters" value="' + bspE(r.code) + '" style="display:block;width:100%;min-height:52px;font-size:18px;padding:10px;border:2px solid #d1d5db;border-radius:12px;margin:6px 0">'
+      + [best].concat(s.alts || []).filter(Boolean).map(a => '<button type="button" class="bcd-alt" data-bcdrenpick="' + bspE(a.code) + '">' + bspE(a.code) + (a.isNew ? ' <span class="bcd-new">NEW</span>' : '') + '<small>' + bspE(a.why) + '</small></button>').join('')
+      + (r.err ? '<div class="bcd-pre bad">⚠️ ' + bspE(r.err) + '</div>' : '') + '<button type="button" class="bsp-big" data-bcdrengo="' + bspE(i.id) + '">Next: check it…</button><button type="button" class="bsp-big ghost" data-bcdrenx="1">Cancel</button></div>';
+  }
+  return h;
+}
+// wrapper: the split box under the decision; the prefix line under the code
+const bspRender0 = brRender;
+brRender = function () {
+  bspRender0();
+  if (!(bspOn() || bcdOn()) || typeof brCur !== 'function' || !brData || (typeof bsBulk !== 'undefined' && bsBulk)) return;
+  const root = document.getElementById('br-root'), i = brCur(); if (!root || !i) return; bspStyle();
+  if (bcdOn() && i.active !== false) { const code = root.querySelector('.br-card .br-code'); if (code && !document.getElementById('bcd-pre')) { const x = bcdCardHtml(i); if (x) code.insertAdjacentHTML('afterend', x); } }
+  if (bspOn() && i.decision === 'split') { const at = root.querySelector('.br-card .br-done') || root.querySelector('.br-card .br-code'); if (at && !document.getElementById('bsp-box')) at.insertAdjacentHTML('afterend', bspHtml(i)); }
+};
+async function bspOpenDraft(draftId) {
+  let d = null; try { const j = await authFetch('/bundle-builder/list'); if (typeof bbData !== 'undefined') bbData = j; d = (j.drafts || []).find(x => x.draftId === draftId); } catch (e) { return showToast('Could not open it: ' + e.message); }
+  if (!d) return showToast('That draft is not there any more'); bcyFromDraft(d);
+}
+document.addEventListener('click', async e => {
+  if (!e.target.closest || !(bspOn() || bcdOn())) return;
+  const t = e.target.closest('[data-bspbuild],[data-bspopen],[data-bspoff],[data-bspyes],[data-bspback],[data-bspundo],[data-bspreload],[data-bcdren],[data-bcdrenpick],[data-bcdrengo],[data-bcdrenyes],[data-bcdrenx],[data-bcdrenundo]'); if (!t || t.disabled || !document.getElementById('br-root')) return;
+  e.preventDefault(); e.stopPropagation(); const d = t.dataset, i = brCur(); if (!i) return;
+  const say = (h, k = i.id) => { bspMsg[k] = h; brRender(); const m = document.getElementById('bsp-msg'); if (m && m.scrollIntoView) m.scrollIntoView({ block: 'center' }); };
+  if (d.bspreload) { delete bspSt[i.id]; return brRender(); }
+  if (d.bspbuild) { if (d.bspbuild !== i.id) return brRender(); t.disabled = true;
+    try { const j = await authFetch('/bundle-split/build', { method: 'POST', body: JSON.stringify({ id: i.id }) }); bspSt[i.id] = j;
+      say('✓ ' + (j.made.length ? j.made.length + ' draft' + (j.made.length === 1 ? '' : 's') + ' made in the Bundle builder' : 'The drafts were already made') + '. Nothing was written to ServiceM8. Tap Open ▶ on each part, check it, then Create this bundle and the green Yes.' + (j.problems && j.problems.length ? '<br>⚠️ ' + j.problems.map(bspE).join('<br>⚠️ ') : ''));
+    } catch (err) { say('⚠️ Not made: ' + bspE(err.message)); } return; }
+  if (d.bspopen) return bspOpenDraft(d.bspopen);
+  if (d.bspoff) { if (d.bspoff !== i.id) return brRender(); t.disabled = true;
+    try { const j = await authFetch('/bundle-split/switch-off', { method: 'POST', body: JSON.stringify({ id: i.id }) }); bspCheck[i.id] = j; bspMsg[i.id] = ''; brRender(); } catch (err) { delete bspSt[i.id]; say('⚠️ ' + bspE(err.message)); } return; }
+  if (d.bspback) { delete bspCheck[i.id]; return brRender(); }
+  if (d.bspyes) { if (d.bspyes !== i.id || !bspCheck[i.id]) { delete bspCheck[i.id]; return brRender(); } t.disabled = true;
+    try { const j = await authFetch('/bundle-split/switch-off', { method: 'POST', body: JSON.stringify({ id: i.id, confirm: true }) }); delete bspCheck[i.id]; bspSt[i.id] = j;
+      try { const fresh = await authFetch('/bundle-review'); if (fresh && Array.isArray(fresh.items)) { brData = fresh; brShowDone = true; const L = brList(); brPos = Math.max(0, L.findIndex(x => x.id === i.id)); } } catch (x) {}
+      say('✅ ' + bspE(j.note) + ' The card is under Decided with a ✅.'); } catch (err) { delete bspCheck[i.id]; delete bspSt[i.id]; say('⚠️ Not switched off: ' + bspE(err.message)); } return; }
+  if (d.bspundo) { t.disabled = true;
+    try { await authFetch('/bundle-builder/undo', { method: 'POST', body: JSON.stringify({ eventId: d.bspundo }) }); delete bspSt[i.id]; say('✓ Undone: the original is switched on again in ServiceM8.'); } catch (err) { say('⚠️ Undo failed: ' + bspE(err.message)); } return; }
+  // ✏️ Rename (app-side alias)
+  const s = bcdCard[i.id];
+  if (d.bcdren) { bcdRen = { id: i.id, code: s && s.best ? s.best.code : '', check: null }; return brRender(); }
+  if (d.bcdrenx) { bcdRen = null; return brRender(); }
+  if (d.bcdrenpick && bcdRen) { bcdRen.code = d.bcdrenpick; bcdRen.err = ''; return brRender(); }
+  if (d.bcdrengo && bcdRen && bcdRen.id === i.id) { const q = document.getElementById('bcd-renq'); if (q) bcdRen.code = q.value.toUpperCase().replace(/[^A-Z0-9-]/g, ''); t.disabled = true;
+    try { bcdRen.check = await authFetch('/bundle-builder/alias', { method: 'POST', body: JSON.stringify({ uuid: i.id, code: bcdRen.code }) }); bcdRen.err = ''; } catch (err) { bcdRen.err = err.message; } return brRender(); }
+  if (d.bcdrenyes && bcdRen && bcdRen.id === i.id && bcdRen.check) { t.disabled = true;
+    try { const j = await authFetch('/bundle-builder/alias', { method: 'POST', body: JSON.stringify({ uuid: i.id, code: bcdRen.code, confirm: true }) }); bcdRen = null; delete bcdCard[i.id]; bcdAliases = null; showToast(j.readBack === 'saved and read back' ? 'Renamed in the app. Undo is on the card.' : 'Not saved'); } catch (err) { bcdRen.err = err.message; bcdRen.check = null; } return brRender(); }
+  if (d.bcdrenundo) { t.disabled = true; try { await authFetch('/bundle-builder/alias/undo', { method: 'POST', body: JSON.stringify({ eventId: d.bcdrenundo }) }); delete bcdCard[i.id]; bcdAliases = null; showToast('Rename undone'); } catch (err) { showToast('Undo failed: ' + err.message); } return brRender(); }
+}, true);
+// ── the Copy screen: a split part (its header, the costed line's cost to edit) and the suggested code
+const bspFromDraft0 = bcyFromDraft;
+bcyFromDraft = function (d) {
+  bspFromDraft0(d);
+  if (bcyEd && d && (bspOn() || bcdOn())) { if (d.jobType) bcyEd.jobType = d.jobType; if (d.splitOf) Object.assign(bcyEd, { splitOf: d.splitOf, splitOfCode: d.splitOfCode, splitPart: d.splitPart, splitCount: d.splitCount, splitNotes: d.splitNotes || {}, splitCodeNote: d.splitCodeNote || '', origCode: d.splitOfCode || bcyEd.origCode, splitPlanCode: d.splitPlanCode }); bcyKeep(); bcyRender(); }
+};
+const bspBcyRender0 = bcyRender;
+bcyRender = function () {
+  bspBcyRender0();
+  const back = document.getElementById('bcy-back'); if (!back || back.hidden || !bcyEd || bcyView === 'check') return; bspStyle();
+  if (bspOn() && bcyEd.splitOf) {
+    const hd = back.querySelector('.bcy-head b'); if (hd) hd.textContent = '✂️ Split part ' + bcyEd.splitPart + ' of ' + bcyEd.splitCount;
+    const ok = back.querySelector('#bcy-in > .bcy-ok'); if (ok) ok.innerHTML = 'Part <b>' + bcyEd.splitPart + ' of ' + bcyEd.splitCount + '</b> of the split of <b>' + bspE(bcyEd.origName) + '</b> (' + bspE(bcyEd.splitOfCode || '') + '). The original is not changed now: it is switched off only after every part is created and you tap ⛔ Switch off the original on its Bundle review card.' + (bcyEd.splitCodeNote ? '<br>⚠️ ' + bspE(bcyEd.splitCodeNote) + ', so another free code is filled in.' : '');
+    for (const row of back.querySelectorAll('[data-bcyline]')) {
+      const l = bcyEd.lines.find(x => x.key === row.dataset.bcyline), n = l && !l.removed && bcyEd.splitNotes[String(l.code || '').trim().toUpperCase()]; if (!n || !n.costNote || row.querySelector('.bsp-cost')) continue;
+      row.insertAdjacentHTML('beforeend', '<div class="bsp-cost">' + (n.estimate ? '<span class="bsp-est">estimate – edit me</span> ' : '') + bspE(n.costNote) + (n.costed ? '<label>Cost each, ex GST<input type="number" inputmode="decimal" min="0" step="0.01" data-bspcost="' + bspE(l.key) + '" value="' + brR2(l.cost) + '"></label>' : '') + '</div>');
+    }
+  }
+  if (bcdOn()) bcdBox('bcy');
+};
+document.addEventListener('input', e => {
+  const t = e.target; if (!t || !t.dataset) return;
+  if (t.dataset.bspcost && bcyEd) { const l = bcyEd.lines.find(x => x.key === t.dataset.bspcost); const v = parseFloat(t.value); if (l) { l.cost = isFinite(v) && v >= 0 ? v : 0; bcyKeep(); bcyLive(); } return; }
+  if (!bcdOn()) return;
+  if (t.id === 'bcy-name' || t.id === 'bcy-cat') { clearTimeout(bcdT); bcdT = setTimeout(() => bcdBox('bcy', true), 600); }
+  if (t.id === 'bcy-code' && bcyEd) bcyEd.codeTouched = true;
+  if (t.id === 'bb-code' && typeof bbForm !== 'undefined' && bbForm) bbForm.codeTouched = true;
+  if (t.closest && t.closest('#bb-back') && (t.id === 'bb-name' || t.id === 'bb-cat')) { clearTimeout(bcdT); bcdT = setTimeout(() => bcdBox('bb', true), 600); }
+});
+// the suggestion box under a code box: s = 'bcy' (Copy / split part) or 'bb' (Bundle builder, a new bundle)
+async function bcdBox(s, refetch) {
+  if (!bcdOn()) return;
+  const isB = s === 'bb', f = isB ? (typeof bbForm !== 'undefined' ? bbForm : null) : bcyEd; if (!f || (isB && f.editOf)) return;
+  const inp = document.getElementById(isB ? 'bb-code' : 'bcy-code'); if (!inp) return;
+  const name = isB ? ((document.getElementById('bb-name') || {}).value || f.name || '') : f.name, cat = isB ? ((document.getElementById('bb-cat') || {}).value || f.category) : f.category;
+  const key = [name, cat, f.splitPlanCode || '', f.draftId || f.id || ''].join('|');
+  if (!bcdSug[s] || bcdSugKey[s] !== key || refetch) {
+    if (bcdSugKey[s] === key && bcdSug[s] && bcdSug[s].loading) return; bcdSugKey[s] = key; bcdSug[s] = { loading: true };
+    const nm = String(name || '').replace(/^Copy of /i, '');
+    try { bcdSug[s] = await authFetch('/bundle-builder/code-suggest?name=' + encodeURIComponent(nm) + '&category=' + encodeURIComponent(cat || '') + '&orig=' + encodeURIComponent(f.origCode || '') + '&draft=' + encodeURIComponent(f.draftId || f.id || '') + (f.splitPlanCode && f.code ? '&preferred=' + encodeURIComponent(f.code) + '&why=' + encodeURIComponent('From the agreed split plan (Bathroom split final)') : '')); } catch (e) { bcdSug[s] = { err: e.message }; }
+  }
+  const g = bcdSug[s]; if (!g || g.loading) return;
+  const inp2 = document.getElementById(isB ? 'bb-code' : 'bcy-code'); if (!inp2) return;
+  if (g.best && !String(f.code || '').trim() && !f.codeTouched) {   // prefill the code box (Matt can type his own)
+    f.code = g.best.code; inp2.value = g.best.code; if (isB) { if (typeof bbReadForm === 'function') bbReadForm(); } else { bcyKeep(); bcyCodeSoon(); }
+  }
+  const old = document.getElementById('bcd-box-' + s); if (old) old.remove();
+  if (g.err || !g.best) return;
+  const all = [g.best].concat(g.alts || []).filter(a => a.code !== String(f.code || '').toUpperCase()).slice(0, 3), cur = String(f.code || '').toUpperCase();
+  const curIs = [g.best].concat(g.alts || []).find(a => a.code === cur);
+  let h = '<div class="bcd-box" id="bcd-box-' + s + '">' + (curIs ? '💡 <b class="c">' + bspE(cur) + '</b>' + (curIs.isNew ? ' <span class="bcd-new">NEW prefix</span>' : '') + ': ' + bspE(curIs.why) : '💡 Suggested codes for this bundle:')
+    + all.map(a => '<button type="button" class="bcd-alt" data-bcdpick="' + bspE(a.code) + '" data-bcds="' + s + '">' + bspE(a.code) + (a.isNew ? ' <span class="bcd-new">NEW</span>' : '') + '<small>' + bspE(a.why) + '</small></button>').join('')
+    + (g.prefixNew ? '<div style="margin-top:8px"><span class="bcd-new">NEW</span> No prefix in use fits. Suggested new prefix <b class="c">' + bspE(g.prefixNew.prefix) + '</b> (' + bspE(g.prefixNew.meaning) + ').<button type="button" class="bcd-appr" data-bcdappr="' + bspE(g.prefixNew.prefix) + '" data-bcdmean="' + bspE(g.prefixNew.meaning) + '" data-bcds="' + s + '">✅ Approve ' + bspE(g.prefixNew.prefix) + ' as a new prefix</button></div>' : '')
+    + '<div class="bsp-small">You can type your own code. A code used anywhere (a ServiceM8 bundle or product, an app bundle or a draft, switched off or not) is refused. <button type="button" class="bs-link" data-bcdguide="1">📖 Prefix guide</button></div></div>';
+  const lab = inp2.closest('label'), hint = isB ? null : document.getElementById('bcy-codehint');
+  (hint || lab).insertAdjacentHTML('afterend', h);
+}
+// the code hint: a wrong prefix shows the nearest correct ones (with the switch on, the code check sends them)
+const bcdHint0 = bcyCodeHint;
+bcyCodeHint = function () {
+  const h = bcdHint0(); if (!bcdOn() || !bcyCheck || !bcyEd || bcyCheck.code !== String(bcyEd.code || '').toUpperCase().replace(/[^A-Z0-9-]/g, '')) return h;
+  if (bcyCheck.bOk === false) return '<div class="bcy-hint bad" id="bcy-codehint">⚠️ ' + bspE(bcyCheck.code) + ' doesn’t start with B. Every bundle code is B + its prefix + what it is, in capitals with no spaces (e.g. BTAPBRISTOLPILLARCOCK).' + (bcyCheck.bFix ? '<button type="button" class="bcd-alt" data-bcdpick="' + bspE(bcyCheck.bFix) + '" data-bcds="bcy">Use ' + bspE(bcyCheck.bFix) + '</button>' : '') + ' <button type="button" class="bcy-small" data-bcdguide="1">📖 Prefix guide</button></div>';
+  if (bcyCheck.valid && !bcyCheck.taken && !bcyCheck.prefixOk) return '<div class="bcy-hint bad" id="bcy-codehint">⚠️ ' + bspE(bcyCheck.code) + ' doesn’t start with a prefix in use.' + ((bcyCheck.nearest || []).length ? ' Nearest: ' + bcyCheck.nearest.map(p => '<b>' + bspE(p) + '</b>').join(', ') + '.' : '') + ' <button type="button" class="bcy-small" data-bcdguide="1">📖 Prefix guide</button></div>';
+  return h;
+};
+document.addEventListener('click', async e => {
+  if (!e.target.closest || !bcdOn()) return;
+  const t = e.target.closest('[data-bcdpick],[data-bcdappr],[data-bcdguide],[data-bcypre],[data-bcdgx],[data-bbcodes]'); if (!t || t.disabled) return;
+  e.preventDefault(); e.stopPropagation(); const d = t.dataset;
+  if (d.bcdguide || d.bcypre || d.bbcodes) return bcdGuide();
+  if (d.bcdgx) { const g = document.getElementById('bcd-guide'); if (g) g.remove(); return; }
+  if (d.bcdpick) {
+    if (d.bcds === 'bb' && typeof bbForm !== 'undefined' && bbForm) { const el = document.getElementById('bb-code'); if (el) el.value = d.bcdpick; bbForm.code = d.bcdpick; bbForm.codeTouched = true; if (typeof bbReadForm === 'function') bbReadForm(); return bcdBox('bb'); }
+    if (bcyEd) { bcyEd.code = d.bcdpick; bcyEd.codeTouched = true; bcyKeep(); const el = document.getElementById('bcy-code'); if (el) el.value = d.bcdpick; bcyCheck = null; const hn = document.getElementById('bcy-codehint'); if (hn) hn.outerHTML = bcyCodeHint(); bcyCodeSoon(); return bcdBox('bcy'); }
+    return;
+  }
+  if (d.bcdappr) { t.disabled = true;
+    try { const j = await authFetch('/bundle-builder/prefixes', { method: 'POST', body: JSON.stringify({ prefix: d.bcdappr, meaning: d.bcdmean || '' }) }); showToast(j.note || 'Approved'); bcdGuideData = null; } catch (err) { showToast('Not approved: ' + err.message); t.disabled = false; return; }
+    return bcdBox(d.bcds, true);
+  }
+}, true);
+async function bcdGuide(keep) {
+  bspStyle(); let g = document.getElementById('bcd-guide'); if (g && keep && bcdGuideData) { g.firstChild.innerHTML = bcdGuideInner(bcdGuideData); return; } if (g) g.remove(); if (!keep) bcdFix = null;
+  g = document.createElement('div'); g.id = 'bcd-guide'; g.innerHTML = '<div><button type="button" class="bcd-x" data-bcdgx="1" aria-label="Close">✕</button><b style="font-size:20px">📖 Prefix guide</b><div class="bsp-small">Reading the codes…</div></div>'; document.body.appendChild(g);
+  g.addEventListener('click', e => { if (e.target === g) g.remove(); });
+  try { if (!bcdGuideData) bcdGuideData = await authFetch('/bundle-builder/prefix-guide'); } catch (e) { g.firstChild.innerHTML += '<div class="bcd-pre bad">⚠️ ' + bspE(e.message) + '</div>'; return; }
+  g.firstChild.innerHTML = bcdGuideInner(bcdGuideData);
+}
+function bcdGuideInner(G) {
+  return '<button type="button" class="bcd-x" data-bcdgx="1" aria-label="Close">✕</button><b style="font-size:20px">📖 Prefix guide</b><div class="bsp-small">' + G.total + ' bundle codes in use: ' + bspE(G.sources) + '. Every bundle code starts with B, in capitals with no spaces: B + the prefix for what it is + a short description of the offering (brand, size or job where it matters), e.g. BTAPBRISTOLPILLARCOCK, BHWUTH250SMART.</div>'
+    + G.rows.map(r => '<div class="bcd-gr"><b>' + bspE(r.prefix) + '</b><span>' + bspE(r.meaning) + (r.source === 'approved' ? ' <span class="bcd-new" style="background:#15803d">approved' + (r.approvedBy ? ' by ' + bspE(r.approvedBy) : '') + '</span>' : '') + '</span><span>' + r.count + ' bundle' + (r.count === 1 ? '' : 's') + '</span><small>' + (r.example ? 'e.g. ' + bspE(r.example) : 'none yet') + (r.count !== r.active ? ' · ' + r.active + ' switched on' : '') + (r.audit ? ' · audit ' + r.audit : '') + '</small></div>').join('')
+    + '<div class="bcd-gr"><b>(other)</b><span>' + bspE(G.other.meaning) + '</span><span>' + G.other.count + '</span><small>e.g. ' + bspE(G.other.example) + ' · ' + G.other.active + ' switched on</small></div>'
+    + bcdBadHtml(G);
+}
+// point 11 (Matt 25 Dec): the codes in use that break the B rule or don't say what is offered, each with a suggested code.
+// Nothing changes by itself: ✏️ Rename… → check screen → green Yes (app-side new code, ServiceM8 keeps its code) → Undo.
+let bcdFix = null;
+function bcdBadHtml(G) {
+  const B = G.bad || []; if (!B.length) return '<h3 style="margin:18px 0 6px">Codes to fix</h3><div class="bsp-small">None: every code follows the rule.</div>';
+  return '<h3 style="margin:18px 0 6px" id="bcd-badh">Codes to fix (' + B.length + ')</h3><div class="bsp-small">These codes don’t start with B in capitals, or don’t say what is offered. Nothing is changed unless you tap ✏️ Rename and then the green Yes. ServiceM8 keeps the old code; the app shows the new one and still finds the old one.</div>'
+    + B.map(x => { const f = bcdFix && bcdFix.code === x.code ? bcdFix : null;
+      let h = '<div class="bcd-gr" data-bcdbad="' + bspE(x.code) + '"><b>' + bspE(x.code) + '</b><span>' + bspE(x.name || '') + '</span><span>' + (x.active ? 'on' : 'off') + '</span><small>⚠️ ' + bspE(x.why.join(', ')) + (x.suggested ? ' · suggested <b>' + bspE(x.suggested) + '</b>' + (x.suggestedNew ? ' <span class="bcd-new">NEW</span>' : '') : '') + (x.alias ? ' · ✅ renamed in the app to <b>' + bspE(x.alias) + '</b>' : '') + '</small>';
+      if (x.uuid && x.where === 'ServiceM8' && !x.alias && !f) h += '<small><button type="button" class="bcd-alt" data-bcdfix="' + bspE(x.code) + '">✏️ Rename to ' + bspE(x.suggested || '…') + '…</button></small>';
+      if (f) h += '<small>' + (f.done ? '<div class="bsp-msg">✅ ' + bspE(f.done.note || 'Renamed') + '<button type="button" class="bsp-big ghost" data-bcdfixundo="' + bspE(f.done.eventId) + '">↩ Undo</button></div>'
+        : f.check ? '<div class="bsp-msg"><b style="font-family:inherit">Check before renaming</b><br>' + bspE(x.code) + ' → <b>' + bspE(f.to) + '</b> in the app. ' + bspE(f.check.note || '') + '<button type="button" class="bsp-big go" data-bcdfixyes="' + bspE(x.code) + '">✅ Yes, rename to ' + bspE(f.to) + '</button><button type="button" class="bsp-big ghost" data-bcdfixx="1">◀ Back</button></div>'
+        : '<div class="bsp-msg"><b style="font-family:inherit">✏️ New code</b><input id="bcd-fixq" maxlength="30" autocapitalize="characters" value="' + bspE(f.to) + '" style="display:block;width:100%;min-height:52px;font-size:18px;padding:10px;border:2px solid #d1d5db;border-radius:12px;margin:6px 0">' + (f.err ? '<div class="bcd-pre bad">⚠️ ' + bspE(f.err) + '</div>' : '') + '<button type="button" class="bsp-big" data-bcdfixgo="' + bspE(x.code) + '">Next: check it…</button><button type="button" class="bsp-big ghost" data-bcdfixx="1">Cancel</button></div>') + '</small>';
+      return h + '</div>'; }).join('');
+}
+function bcdFixRender() { const g = document.getElementById('bcd-guide'); if (!g || !bcdGuideData) return; const box = g.firstChild, y = box.scrollTop; bcdGuide(true).then(() => { const b2 = document.getElementById('bcd-guide'); if (b2) b2.firstChild.scrollTop = y; const r = bcdFix && document.querySelector('[data-bcdbad="' + CSS.escape(bcdFix.code) + '"]'); if (r && r.scrollIntoView) r.scrollIntoView({ block: 'center' }); }); }
+document.addEventListener('click', async e => {
+  if (!e.target.closest || !bcdOn()) return;
+  const t = e.target.closest('[data-bcdfix],[data-bcdfixgo],[data-bcdfixyes],[data-bcdfixx],[data-bcdfixundo]'); if (!t || t.disabled) return;
+  e.preventDefault(); e.stopPropagation(); const d = t.dataset, G = bcdGuideData || {}, x = (G.bad || []).find(b => b.code === (d.bcdfix || d.bcdfixgo || d.bcdfixyes || (bcdFix || {}).code));
+  if (d.bcdfixx) { bcdFix = null; return bcdFixRender(); }
+  if (d.bcdfixundo) { t.disabled = true; try { const j = await authFetch('/bundle-builder/alias/undo', { method: 'POST', body: JSON.stringify({ eventId: d.bcdfixundo }) }); showToast(j.note || 'Undone'); } catch (err) { showToast('Undo failed: ' + err.message); t.disabled = false; return; } bcdFix = null; bcdGuideData = null; return bcdFixRender0(); }
+  if (!x) return;
+  if (d.bcdfix) { bcdFix = { code: x.code, uuid: x.uuid, to: x.suggested || '' }; return bcdFixRender(); }
+  if (d.bcdfixgo) { const q = document.getElementById('bcd-fixq'); bcdFix.to = String(q ? q.value : bcdFix.to).toUpperCase().replace(/[^A-Z0-9-]/g, ''); bcdFix.err = ''; t.disabled = true;
+    try { const j = await authFetch('/bundle-builder/alias', { method: 'POST', body: JSON.stringify({ uuid: x.uuid, code: bcdFix.to }) }); bcdFix.check = j; } catch (err) { bcdFix.err = err.message; }
+    return bcdFixRender(); }
+  if (d.bcdfixyes && bcdFix && bcdFix.check) { t.disabled = true; t.textContent = 'Renaming…';
+    try { const j = await authFetch('/bundle-builder/alias', { method: 'POST', body: JSON.stringify({ uuid: x.uuid, code: bcdFix.to, confirm: true }) }); if (!j.ok) throw new Error(j.readBack || 'not saved'); bcdFix.done = j; bcdFix.check = null; x.alias = bcdFix.to; } catch (err) { bcdFix.check = null; bcdFix.err = err.message; }
+    return bcdFixRender(); }
+}, true);
+function bcdFixRender0() { const g = document.getElementById('bcd-guide'); if (g) bcdGuide(true); }
+// Bundle builder: 📖 Prefix guide on the list, the suggestion box under the code of a new bundle, the app-side new code shown
+const bcdBbRender0 = bbRender;
+bbRender = function () {
+  bcdBbRender0(); if (!bcdOn()) return; bspStyle();
+  const body = document.getElementById('bb-body');
+  if (body && typeof bbTab !== 'undefined' && bbTab === 'list' && !document.getElementById('bcd-bbguide')) body.insertAdjacentHTML('afterbegin', '<button type="button" class="bcd-alt" id="bcd-bbguide" data-bbcodes="1" style="text-align:center;margin:0 0 10px">📖 Prefix guide</button>');
+  if (typeof bbTab !== 'undefined' && bbTab === 'build') bcdBox('bb');
+};
+const bcdBbRows0 = bbRowsHtml;
+bbRowsHtml = function (rows) {
+  let h = bcdBbRows0(rows); if (!bcdOn()) return h;
+  for (const b of rows) if (b.alias) h = h.replace('data-bbedit="' + escHtml(b.key) + '"', 'data-bbedit="' + escHtml(b.key) + '" data-bcdal="' + escHtml(b.alias) + '"').replace('<small>' + escHtml(b.code) + ' · ', '<small>' + escHtml(b.alias) + ' (ServiceM8: ' + escHtml(b.code) + ') · ');
+  return h;
+};
+// close the Copy screen of a split part: its card shows the new state
+const bspClose0 = bcyClose;
+bcyClose = function () { const id = bcyEd && bcyEd.splitOf; bspClose0(); if (id && bspOn()) { delete bspSt[id]; if (document.getElementById('br-root')) brRender(); } };
 // ── KIOSK_LEAVE (Matt 18 Dec 2026): owners add time off for one person, a few or Everyone, public holidays and company
 // shut-downs; staff can ask for Sick leave too; a Time off card on Home and the Today board; a warning when someone is
 // booked on a job on a day they're away. People are told by an app alert + push (server). Server switch KIOSK_LEAVE
