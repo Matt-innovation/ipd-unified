@@ -6191,6 +6191,18 @@ async function authFetch(path, opts = {}) {
   if (typeof brfAfter === 'function') { try { brfAfter(path, opts, j); } catch (e) {} }   // BUNDLE_REFRESH
   return j;
 }
+// SEND_GUARD (Matt 29 Dec): the server refuses a send to a client about a job that is no longer a Quote in ServiceM8 ("This job is
+// already a Work Order in ServiceM8 ..."). Resend, Text again and a report resend show that, and the person may send anyway with
+// a confirm tap (override, logged). Any other answer is as before. Switch off = the server never refuses, so nothing changes.
+const SG_RE = /^This job is (already|marked|deleted)/;
+async function sgSend(path, body) {
+  try { return await authFetch(path, { method: 'POST', body: JSON.stringify(body) }); }
+  catch (e) {
+    if (!SG_RE.test(String(e.message || ''))) throw e;
+    if (!confirm('🛑 ' + String(e.message).replace(', so nothing was sent.', '.') + '\n\nThere is normally no point sending this to the client. Send it anyway?')) throw e;
+    return authFetch(path, { method: 'POST', body: JSON.stringify({ ...body, override: true }) });
+  }
+}
 // ── CONNECTION (logged-in app only; the shared PIN app is unchanged) ─────────────────────────────────────────
 // Reads from our server and the bundle Sheet are tried up to 3 times (waits 1.2 s, then 3 s), each with a 20 s limit (the Google Sheet can be slow).
 // Sends (anything that changes something) are never repeated automatically: they could send twice.
@@ -8216,7 +8228,7 @@ document.addEventListener('input', e => {
 // ── REPORT A PROBLEM ─────────────────────────────────────────────────────────
 // Logged-in staff only. Their words plus what the app knows (screen, version, phone, recent errors and — if
 // ticked — the job number and quote lines). Saved on our server and emailed to Matt. Never to ServiceM8.
-const APP_VERSION = '2026-12-29a pilot';   // bump on every release: logged-in phones see the change and refresh (nvCheck)
+const APP_VERSION = '2026-12-29b pilot';   // bump on every release: logged-in phones see the change and refresh (nvCheck)
 const RP_ERRORS = [];
 window.addEventListener('error', e => { RP_ERRORS.push(new Date().toISOString().slice(11, 19) + ' ' + String(e.message || 'error').slice(0, 200) + (e.filename ? ' @' + String(e.filename).split('/').pop() + ':' + e.lineno : '')); if (RP_ERRORS.length > 20) RP_ERRORS.shift(); });
 window.addEventListener('unhandledrejection', e => { RP_ERRORS.push(new Date().toISOString().slice(11, 19) + ' ' + String((e.reason && e.reason.message) || e.reason || 'rejected').slice(0, 200)); if (RP_ERRORS.length > 20) RP_ERRORS.shift(); });
@@ -8772,6 +8784,7 @@ async function cqRefresh() {
   cqOn = false;
   cqFeat = {};
   if (CURRENT_USER) { try { cqFeat = await (await fetch(PROXY + '/client-quote/status', { signal: AbortSignal.timeout(6000) })).json(); cqOn = !!cqFeat.on; } catch (e) {} }
+  if (CURRENT_USER && PILOT_UI) fetch(PROXY + '/send-guard/sync', { method: 'POST', headers: { 'Content-Type': 'application/json', ...authHeaders() }, body: '{}' }).catch(() => {});   // SEND_GUARD: the app opens = read the open quotes' jobs in ServiceM8
   if (typeof oqAfterFeat === 'function') try { oqAfterFeat(); } catch (e) {}   // OFFLINE_QUEUE: switches remembered on the phone; waiting sends go
   if (typeof tjLoad === 'function') try { tjLoad(false); } catch (e) {}   // TODAY_JOBS: Home may have been drawn before the switches arrived
   cqRender(); if (PILOT_UI && typeof renderQuote === 'function') renderQuote();
@@ -9043,11 +9056,11 @@ function qeBind() {
       try { location.href = u; } catch (e) {} return; }
     btn.disabled = true; btn.textContent = 'Sending…';
     try {
-      const j = await authFetch('/hub/quote-email', { method: 'POST', body: JSON.stringify({ quoteId: box.dataset.qid, to: ok, subject: document.getElementById('qe-subj').value, body: document.getElementById('qe-body').value }) });
+      const j = await sgSend('/hub/quote-email', { quoteId: box.dataset.qid, to: ok, subject: document.getElementById('qe-subj').value, body: document.getElementById('qe-body').value });   // SEND_GUARD
       btn.dataset.sent = '1'; btn.textContent = j.practice ? '✓ Practice only, nothing was sent' : '✓ Sent to ' + ok.join(', ');
       const se = document.getElementById('qe-sms'); if (se && qsmsOn()) { se.textContent = j.sms ? qsmsLine(j.sms) : j.practice ? '' : '📱 No text (not switched on for this quote)'; if (j.sms && ['queued', 'working', 'sending'].includes(j.sms.status)) qsmsFollow(box.dataset.qid, se); }
       if (typeof sgLearn === 'function') sgLearn('email');
-    } catch (e) { btn.disabled = false; btn.textContent = '✉️ Send the email'; document.getElementById('qe-warn').textContent = 'Not sent: ' + e.message + ' (Copy or Share the link instead.)'; }
+    } catch (e) { btn.disabled = false; btn.textContent = '✉️ Send the email'; document.getElementById('qe-warn').textContent = 'Not sent: ' + e.message + (SG_RE.test(String(e.message || '')) ? '' : ' (Copy or Share the link instead.)'); }
   });
   upd();
 }
@@ -13139,7 +13152,7 @@ async function qpClick(e, root) {
       const who = j.test ? 'TEST mode: a TEST copy goes to Matt (' + (j.testTo || 'no mobile') + '), not the client.' : 'To ' + (j.contact || 'the client') + ' (' + j.mobile + ').';
       const night = j.quiet ? '\n\nIt is outside 7am-8pm, so it will go at 7am.' : '';
       if (!confirm((j.already ? 'The client was already texted about this quote. Send another text?\n\n' : 'Text the client?\n\n') + who + '\n\n"' + j.text + '"' + night)) { sm.disabled = false; return; }
-      const x = await authFetch('/quote-sms/' + sm.dataset.qpsms + '/send', { method: 'POST', body: JSON.stringify({ again: true }) });
+      const x = await sgSend('/quote-sms/' + sm.dataset.qpsms + '/send', { again: true });   // SEND_GUARD
       showToast(x.message || (x.ok ? 'Texted' : 'Not sent')); qpLoad(root);
     } catch (x) { sm.disabled = false; showToast(x.message); } return; }
   const rt = t.closest('[data-qpretry]');
@@ -14649,7 +14662,7 @@ async function prEmailSheet() {
     const m = back.querySelector('#pr-em-msg'), to = back.querySelector('#pr-em-to').value.split(/[,;\s]+/).filter(Boolean);
     if (!to.length) { m.className = 'pr-msg bad'; m.textContent = 'Type the client\'s email.'; return; }
     m.className = 'pr-msg'; m.textContent = 'Sending…';
-    try { const r = await authFetch('/reports/' + encodeURIComponent(c.report.id) + '/email', { method: 'POST', body: JSON.stringify({ to, subject: back.querySelector('#pr-em-s').value, body: back.querySelector('#pr-em-b').value, pdfId: p.pdfId }) });
+    try { const r = await sgSend('/reports/' + encodeURIComponent(c.report.id) + '/email', { to, subject: back.querySelector('#pr-em-s').value, body: back.querySelector('#pr-em-b').value, pdfId: p.pdfId });   // SEND_GUARD: a resend checks the job
       back.remove(); prMsg('✓ Emailed to ' + r.to.join(', ') + '.' + (r.sms && typeof qsmsLine === 'function' ? ' ' + qsmsLine(r.sms) : '')); showToast('Report emailed'); }
     catch (e) { m.className = 'pr-msg bad'; m.textContent = 'Not sent: ' + e.message; }
   };
