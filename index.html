@@ -1709,7 +1709,7 @@ body.sm-simple #gq-more-price,body.sm-simple #gq-more-send,body.sm-simple label:
         </div>
         <div class="quote-list" id="quote-list"><div class="state-box"><span class="state-icon">📋</span><p>No items yet.<br>Add from Search or AI tab.</p></div></div>
         <div id="quote-totals" class="totals-box" style="display:none">
-          <div class="total-row gi-hide"><span>Subtotal (ex GST)</span><span id="t-sub">$0.00</span></div>
+          <div class="total-row"><span>Subtotal (ex GST)</span><span id="t-sub">$0.00</span></div>
           <div class="total-row"><span>GST (10%)</span><span id="t-gst">$0.00</span></div>
           <div class="total-row grand"><span>Total inc GST</span><span id="t-total">$0.00</span></div>
         </div>
@@ -1749,7 +1749,7 @@ body.sm-simple #gq-more-price,body.sm-simple #gq-more-send,body.sm-simple label:
               <div class="mat-h">Materials allowance</div>
               <label class="k-label">Line name (the client sees this)<input class="k-input" id="mat-name" value="Materials" maxlength="80" autocomplete="off"></label>
               <label class="k-label">Materials cost<input class="k-input" id="mat-cost" inputmode="decimal" placeholder="e.g. 550" autocomplete="off"></label>
-              <div class="g-seg gi-hide"><button data-matinc="0">Cost is ex GST</button><button data-matinc="1">Cost is inc GST</button></div>
+              <div class="g-seg"><button data-matinc="0">Cost is ex GST</button><button data-matinc="1">Cost is inc GST</button></div>
               <div class="g-seg"><button data-matmode="pct">Markup %</button><button data-matmode="dollar">Markup $</button></div>
               <label class="k-label" id="mat-mk-label">Markup %<input class="k-input" id="mat-mk" inputmode="decimal" autocomplete="off"></label>
               <div class="k-sub" id="mat-guide"></div>
@@ -1785,7 +1785,7 @@ body.sm-simple #gq-more-price,body.sm-simple #gq-more-send,body.sm-simple label:
             <div class="qhint">Swipe a line left, or tap Edit / Delete.</div>
             <div class="quote-list" id="quote-list"><div class="state-box"><span class="state-icon">📋</span><p>No items yet.<br>Add from Products, Bundles or Labour.</p></div></div>
             <div id="quote-totals" class="totals-box" style="display:none">
-              <div class="total-row gi-hide"><span>Subtotal (ex GST)</span><span id="t-sub">$0.00</span></div>
+              <div class="total-row"><span>Subtotal (ex GST)</span><span id="t-sub">$0.00</span></div>
               <div class="total-row"><span>GST (10%)</span><span id="t-gst">$0.00</span></div>
               <div class="total-row grand"><span>Total inc GST</span><span id="t-total">$0.00</span></div>
             </div>
@@ -2200,7 +2200,7 @@ body.sm-simple #gq-more-price,body.sm-simple #gq-more-send,body.sm-simple label:
             <div class="k-card">
               <div class="k-h">Calculator</div>
               <label class="k-label">Cost<input class="k-input" id="g-cost" inputmode="decimal" placeholder="e.g. 45.00" autocomplete="off"></label>
-              <div class="g-seg gi-hide"><button data-ginc="1">Cost is inc GST</button><button data-ginc="0">Cost is ex GST</button></div>
+              <div class="g-seg"><button data-ginc="1">Cost is inc GST</button><button data-ginc="0">Cost is ex GST</button></div>
               <div id="g-result"></div>
             </div>
             <div class="k-card">
@@ -16547,12 +16547,14 @@ function giBox(real) {
 let giObs = null;
 function giApply() {
   const on = giOn(); document.body.classList.toggle('gi-on', on);
-  if (!document.getElementById('gi-style')) { const st = document.createElement('style'); st.id = 'gi-style';
+  if (on && !document.getElementById('gi-style')) {   // off (and the PIN app): nothing added to the page const st = document.createElement('style'); st.id = 'gi-style';
     st.textContent = '.gi-on .gi-hide{display:none!important}.gi-on #screen-quote::before,.gi-on #screen-search::before,.gi-on #screen-guide::before,.gi-on #screen-labour::before,.gi-on #screen-stock::before,.gi-on #hub-sheet .hub-sheet-in::before,.gi-on #bb-back .bb-body::before,.gi-on #bcy-in::before'
       + '{content:"All prices include GST";display:block;width:max-content;max-width:calc(100% - 16px);margin:4px auto;font-size:13px;font-weight:700;color:#1f2937;background:#fff;border:1px solid #cbd5e1;border-radius:10px;padding:2px 10px;text-align:center}';
     document.head.appendChild(st); }
   if (!on) { if (giObs) { giObs.disconnect(); giObs = null; } return; }
   matInc = true; guideInc = true;   // inc GST is the only way to type a cost
+  for (const e of document.querySelectorAll('#t-sub')) e.closest('.total-row').classList.add('gi-hide');   // the subtotal ex GST row (marked here: the static page stays exactly as before)
+  for (const k of ['matinc', 'ginc']) for (const e of document.querySelectorAll('[data-' + k + ']')) e.closest('.g-seg').classList.add('gi-hide');
   giText(document.body); document.querySelectorAll('input[data-gix]').forEach(giBox);
   if (!giObs) { giObs = new MutationObserver(ms => { if (!giOn()) return; for (const m of ms) { if (m.type === 'characterData') giText(m.target); else for (const n of m.addedNodes) { giText(n); if (n.nodeType === 1) { if (n.matches && n.matches('input[data-gix]')) giBox(n); if (n.querySelectorAll) n.querySelectorAll('input[data-gix]').forEach(giBox); } } } });
     giObs.observe(document.body, { childList: true, subtree: true, characterData: true }); }
