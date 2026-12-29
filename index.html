@@ -1709,7 +1709,7 @@ body.sm-simple #gq-more-price,body.sm-simple #gq-more-send,body.sm-simple label:
         </div>
         <div class="quote-list" id="quote-list"><div class="state-box"><span class="state-icon">📋</span><p>No items yet.<br>Add from Search or AI tab.</p></div></div>
         <div id="quote-totals" class="totals-box" style="display:none">
-          <div class="total-row"><span>Subtotal (ex GST)</span><span id="t-sub">$0.00</span></div>
+          <div class="total-row gi-hide"><span>Subtotal (ex GST)</span><span id="t-sub">$0.00</span></div>
           <div class="total-row"><span>GST (10%)</span><span id="t-gst">$0.00</span></div>
           <div class="total-row grand"><span>Total inc GST</span><span id="t-total">$0.00</span></div>
         </div>
@@ -1749,7 +1749,7 @@ body.sm-simple #gq-more-price,body.sm-simple #gq-more-send,body.sm-simple label:
               <div class="mat-h">Materials allowance</div>
               <label class="k-label">Line name (the client sees this)<input class="k-input" id="mat-name" value="Materials" maxlength="80" autocomplete="off"></label>
               <label class="k-label">Materials cost<input class="k-input" id="mat-cost" inputmode="decimal" placeholder="e.g. 550" autocomplete="off"></label>
-              <div class="g-seg"><button data-matinc="0">Cost is ex GST</button><button data-matinc="1">Cost is inc GST</button></div>
+              <div class="g-seg gi-hide"><button data-matinc="0">Cost is ex GST</button><button data-matinc="1">Cost is inc GST</button></div>
               <div class="g-seg"><button data-matmode="pct">Markup %</button><button data-matmode="dollar">Markup $</button></div>
               <label class="k-label" id="mat-mk-label">Markup %<input class="k-input" id="mat-mk" inputmode="decimal" autocomplete="off"></label>
               <div class="k-sub" id="mat-guide"></div>
@@ -1785,7 +1785,7 @@ body.sm-simple #gq-more-price,body.sm-simple #gq-more-send,body.sm-simple label:
             <div class="qhint">Swipe a line left, or tap Edit / Delete.</div>
             <div class="quote-list" id="quote-list"><div class="state-box"><span class="state-icon">📋</span><p>No items yet.<br>Add from Products, Bundles or Labour.</p></div></div>
             <div id="quote-totals" class="totals-box" style="display:none">
-              <div class="total-row"><span>Subtotal (ex GST)</span><span id="t-sub">$0.00</span></div>
+              <div class="total-row gi-hide"><span>Subtotal (ex GST)</span><span id="t-sub">$0.00</span></div>
               <div class="total-row"><span>GST (10%)</span><span id="t-gst">$0.00</span></div>
               <div class="total-row grand"><span>Total inc GST</span><span id="t-total">$0.00</span></div>
             </div>
@@ -2200,7 +2200,7 @@ body.sm-simple #gq-more-price,body.sm-simple #gq-more-send,body.sm-simple label:
             <div class="k-card">
               <div class="k-h">Calculator</div>
               <label class="k-label">Cost<input class="k-input" id="g-cost" inputmode="decimal" placeholder="e.g. 45.00" autocomplete="off"></label>
-              <div class="g-seg"><button data-ginc="1">Cost is inc GST</button><button data-ginc="0">Cost is ex GST</button></div>
+              <div class="g-seg gi-hide"><button data-ginc="1">Cost is inc GST</button><button data-ginc="0">Cost is ex GST</button></div>
               <div id="g-result"></div>
             </div>
             <div class="k-card">
@@ -3041,6 +3041,27 @@ const GP_SETTINGS = {
 
 // GP_FIX (Matt 29 Dec): the ONE GP function, the way Xero works it out: (sale ex GST − cost ex GST) ÷ sale ex GST
 function ipdGp(saleEx, costEx) { const s = Number(saleEx) || 0; return s > 0 ? (s - (Number(costEx) || 0)) / s : null; }
+// GST_INC (Matt 29 Dec 2026): the business works in prices INCLUDING GST only. On (logged in; the PIN app is unchanged): every
+// dollar figure staff and owners see is inc GST (costs too: cost ex × 1.1, labour as it is: no GST on wages), the words
+// "ex GST" never show, the per-figure "inc GST" words go and each price screen carries one "All prices include GST" note.
+// Boxes that used to take ex GST take inc GST and convert behind the scenes (saved data keeps its old meaning, so drafts and
+// versions load with the same totals). GP maths is unchanged (worked out ex GST behind the scenes, as Xero does). Off = as before.
+function giOn() { return !!(typeof cqFeat !== 'undefined' && cqFeat && cqFeat.gstInc && typeof CURRENT_USER !== 'undefined' && CURRENT_USER); }
+const giT = (on, off) => (giOn() ? on : off);
+function giNoGst(l) { if (!l) return false; if (l.labour || l.source === 'rule' || l.gstFree) return true; const t = (l.code || '') + ' ' + (l.name || ''); return typeof BR_LAB !== 'undefined' ? BR_LAB.test(t) : /labou?r|apprentice|tech ?min/i.test(t); }
+const giC = l => (giOn() && !giNoGst(l) ? 1.1 : 1);   // a line's cost as shown: inc GST, labour as it is
+const giEq = () => Math.round((typeof eqMin === 'function' ? eqMin() : 550) * (giOn() ? 1.1 : 1));
+// the GST share of one quote line's counted cost (0 labour, 1 products, a bundle its parts' share)
+function giRatio(i, one) {
+  if (i.type === 'labour') return i.kind === 'materials' || /bx-sun|bxs_/.test(String(i.id)) ? 1 : 0;
+  if (i.type === 'bundle') { const bc = typeof bundleCosts !== 'undefined' && bundleCosts && bundleCosts[bUid(i)]; if (!bc || !(bc.cost > 0) || bc.gstCost == null) return 1; const q = Number(i.qty) || 1, e = one && one.eCost ? one.eCost / q : 0; return Math.max(0, Math.min(1, (bc.gstCost - e) / Math.max(1e-9, bc.cost - e))); }
+  return typeof isGstFreeLine === 'function' && isGstFreeLine(i) ? 0 : 1;
+}
+function giQuoteGst() {   // {costGst, rows}: the GST in the costs counted in the Job GP (set-aside equipment apart)
+  let costGst = 0; const rows = [];
+  for (const i of quote) { if (i.id === 'discount' || (typeof usCur === 'function' && usCur() && i.id === 'uplift')) continue; const one = gpOf(x => x === i, { noDisc: true }), r = giRatio(i, one), cg = 0.1 * r * one.cost; costGst += cg; rows.push({ i, one, r, cg }); }
+  return { costGst, rows };
+}
 // Cost sent to ServiceM8 per unit, ex GST. Labour and uplift keep theirs in gpCost (hours × the rates above,
 // or $0.01 per uplift unit); Reece items in cost. Matt 2026-11-12: labour cost must reach ServiceM8.
 function quoteLineCost(i) { return i.type === 'labour' ? (parseFloat(i.gpCost) || 0) : (parseFloat(i.cost) || 0); }
@@ -3775,7 +3796,7 @@ function renderQuotePilot() {
   list.innerHTML = quote.map(item => {
     if (item.id === 'discount') return `<div class="qline" data-id="discount"><div class="qline-actions"><button class="qa-del" data-del="discount">Delete</button></div><div class="quote-item qline-front"><div class="qi-top"><div class="qi-name">${esc(item.name)}</div><div class="qi-line" style="color:var(--red)">−$${Math.abs(item.price).toFixed(2)}</div></div><div class="qi-bot"><div class="qi-meta">On the whole quote</div><span class="qi-btns"><button class="qi-btn del" data-del="discount">Delete</button></span></div></div></div>`;
     const P = typeof usCur === 'function' ? usCur() : null, fp = qpP(P, item), line = fp*item.qty, isB = item.type==='bundle', isUp = !!P && item.id === 'uplift', sh = P && !isUp ? usShare(item) : 0;
-    const usb = sh ? `<div class="us-br">Base $${(parseFloat(item.price)||0).toFixed(2)} + uplift $${sh.toFixed(2)} = $${fp.toFixed(2)} each (staff only)</div>` : isUp ? `<div class="us-br">$${(item.qty*UPLIFT.sellIncGst/1.1).toFixed(0)} ex GST, shared into the line prices above (each option carries its own). The client never sees this line.</div>` : '';
+    const usb = sh ? `<div class="us-br">Base $${(parseFloat(item.price)||0).toFixed(2)} + uplift $${sh.toFixed(2)} = $${fp.toFixed(2)} each (staff only)</div>` : isUp ? `<div class="us-br">$${(item.qty*UPLIFT.sellIncGst/(giOn()?1:1.1)).toFixed(0)}${giOn()?'':' ex GST'}, shared into the line prices above (each option carries its own). The client never sees this line.</div>` : '';
     const secb = item.sec && typeof secName === 'function' ? ` <span class="type-badge s">${esc(secName(item.sec))}</span>` : '';
     return `<div class="qline" data-id="${esc(item.id)}"><div class="qline-actions"><button class="qa-edit" data-edit="${esc(item.id)}">Edit</button><button class="qa-del" data-del="${esc(item.id)}">Delete</button></div><div class="quote-item qline-front"><div class="qi-top">${item.type==='reece'&&item.code?qImgTag(item.code):''}<div class="qi-name">${esc(item.name)} <span class="type-badge ${isB?'b':item.type==='labour'?'l':'r'}">${isB?'Bundle':item.type==='labour'?(item.kind==='materials'?'Materials':'Labour'):'Reece'}</span>${secb}${usb}</div><div class="qi-line">${isUp ? 'in the prices' : '$' + line.toFixed(2)}</div></div><div class="qi-bot"><div class="qty-ctrl"><button class="qty-btn" onclick="chQty('${item.id}',-1)">−</button><span class="qty-num">${item.qty}</span><button class="qty-btn" onclick="chQty('${item.id}',1)">+</button></div><div class="qi-meta">${isUp ? item.qty + ' units' : '$' + fp.toFixed(2) + ' ea'}</div><span class="qi-btns"><button class="qi-btn" data-edit="${esc(item.id)}">Edit</button><button class="qi-btn del" data-del="${esc(item.id)}">Delete</button></span></div></div></div>`;
   }).join('');
@@ -3881,10 +3902,10 @@ async function eqLimitsSave() {
 }
 async function eqChange() {
   if (!eqSet || !eqSet.canChange) return;
-  const v = prompt('Major equipment: items costing this much or more (per item, ex GST) are set aside from the Job GP.', String(eqMin()));
-  if (v == null) return; const n = parseFloat(String(v).replace(/[$,\s]/g, ''));
+  const v = prompt(giOn() ? 'Major equipment: items costing this much or more (per item, cost with GST) are set aside from the Job GP.' : 'Major equipment: items costing this much or more (per item, ex GST) are set aside from the Job GP.', String(giEq()));
+  if (v == null) return; const n0 = parseFloat(String(v).replace(/[$,\s]/g, '')), n = giOn() ? Math.round(n0 / 1.1 * 100) / 100 : n0;
   if (!(n >= 50 && n <= 100000)) return showToast('Use an amount from $50 to $100,000');
-  try { eqSet = await authFetch('/gp-settings', { method: 'POST', body: JSON.stringify({ equipMin: n }) }); showToast('Major equipment is now $' + eqMin().toFixed(0) + ' or more'); updateQuoteUI(); renderGP(); } catch (e) { showToast('Not saved: ' + e.message); }
+  try { eqSet = await authFetch('/gp-settings', { method: 'POST', body: JSON.stringify({ equipMin: n }) }); showToast('Major equipment is now $' + giEq().toFixed(0) + ' or more'); updateQuoteUI(); renderGP(); } catch (e) { showToast('Not saved: ' + e.message); }
 }
 function eqToggle(id) {
   const bar = String(id).indexOf('|');
@@ -3906,6 +3927,7 @@ function eqPanelHtml(g) {
   // how this was worked out: the whole job, never one line alone
   if (g.sellEx > 0) {
     const tgt = quoteJobType ? jobT(g) : null;
+    if (giOn()) { const q = giQuoteGst(), ci = g.cost + q.costGst, ato = (g.sellInc - g.sellEx) - q.costGst; out.push('<div class="eq-how">How this was worked out: job price ' + m2(g.sellInc) + (discountFraction() > 0 ? ' (after the discount)' : '') + ' − job cost ' + m2(ci) + ' − GST to the ATO ' + m2(ato) + ' = profit ' + m2(g.sellEx - g.cost) + ' (GP ' + ((g.sellEx - g.cost) / g.sellEx * 100).toFixed(1) + '%)' + (g.equip.length ? '. Set aside: sell ' + m2(g.eSellInc) + ', cost ' + m2(g.eCost * 1.1) : '') + (tgt != null ? '. Target ' + Math.round(tgt * 100) + '% (' + (JT_LONG[quoteJobType] || 'building / reno / hot water') + ')' : '') + '. All prices include GST; labour cost has no GST (wages).</div>'); } else
     out.push('<div class="eq-how">How this was worked out: job sell ' + m2(g.sellEx) + ' ex GST' + (discountFraction() > 0 ? ' (after the discount)' : '') + ' − job cost ' + m2(g.cost) + ' = GP ' + m2(g.sellEx - g.cost) + ' (' + ((g.sellEx - g.cost) / g.sellEx * 100).toFixed(1) + '%)'
       + (g.equip.length ? '. Set aside: sell ' + m2(g.eSellEx) + ' ex GST, cost ' + m2(g.eCost) : '') + (tgt != null ? '. Target ' + Math.round(tgt * 100) + '% (' + (JT_LONG[quoteJobType] || 'building / reno / hot water') + ')' : '') + '. Sell is ex GST; costs are ex GST.</div>');
   }
@@ -3916,9 +3938,9 @@ function eqPanelHtml(g) {
   const offB = []; for (const i of quote) if (i.type === 'bundle' && (i.eqOff || []).length) { const bc = bundleCosts && bundleCosts[bUid(i)]; for (const c of i.eqOff) { const p = bc && (bc.eq || []).find(x => x.code === c); if (p) offB.push({ id: i.id + '|' + c, name: p.name + ' (from ' + i.name.slice(0, 40) + ')', on: false, cost: p.unit * p.qty * i.qty }); } }
   const prods = quote.filter(i => i.id !== 'discount' && i.type !== 'labour' && i.type !== 'bundle' && !eqIsSet(i)).map(i => ({ id: String(i.id), name: i.name, on: false, cost: (parseFloat(i.cost) || 0) * i.qty }));
   const all = rows.concat(offB, prods);
-  if (all.length) out.push('<details class="eq-list"><summary>Major equipment: ' + money(eqMin()) + ' or more each (cost ex GST), set aside by itself' + (eqSet && eqSet.canChange ? '' : ' · set by the owners') + '</summary>'
-    + all.map(r => '<label class="eq-row"><input type="checkbox" data-eqid="' + escHtml(r.id) + '"' + (r.on ? ' checked' : '') + '> <span>' + escHtml(r.name.slice(0, 90)) + (r.cost > 0 ? ' <small>cost $' + r.cost.toFixed(0) + '</small>' : '') + '</span></label>').join('')
-    + (eqSet && eqSet.canChange ? '<button type="button" class="eq-chg" onclick="eqChange()">Change the $' + eqMin().toFixed(0) + ' (owners)</button>' : '') + '</details>');
+  if (all.length) out.push('<details class="eq-list"><summary>Major equipment: ' + money(giEq()) + giT(' or more each (cost), set aside by itself', ' or more each (cost ex GST), set aside by itself') + (eqSet && eqSet.canChange ? '' : ' · set by the owners') + '</summary>'
+    + all.map(r => '<label class="eq-row"><input type="checkbox" data-eqid="' + escHtml(r.id) + '"' + (r.on ? ' checked' : '') + '> <span>' + escHtml(r.name.slice(0, 90)) + (r.cost > 0 ? ' <small>cost $' + (r.cost * (giOn() ? 1.1 : 1)).toFixed(0) + '</small>' : '') + '</span></label>').join('')
+    + (eqSet && eqSet.canChange ? '<button type="button" class="eq-chg" onclick="eqChange()">Change the $' + giEq().toFixed(0) + ' (owners)</button>' : '') + '</details>');
   const jts = jtList(), p3 = fn => jts.map(t => Math.round(fn(t) * 100) + '%').join(' / ');
   if (eqSet && eqSet.floor) out.push('<details class="eq-list"><summary>GP base rate: ' + p3(gpBase) + ' (' + jts.map(t => JT_LONG[t]).join(' / ') + ')</summary>'
     + '<div class="eq-small">One number per job type. 🎯 Add uplift to reach target prices up to it and no further. A discount (yours, or the client discount ladder) is offered only when the Job GP is above it, and never takes it below.</div>' + (eqSet.canChange ? '<button type="button" class="eq-chg" onclick="eqLimits()">Change the base rate (owners)</button>'
@@ -4034,7 +4056,7 @@ function renderGP() {
       + `<div class="gp-row"><span>Room to discount</span><b class="${room < 0 ? 'neg' : ''}">${money(room)}</b></div>`
       // Below target only: same action as the Labour screen's button (same uplift line, units rounded up).
       + ((typeof usOn === 'function' && usOn() ? usUnitsToTarget() > 0 : gp < target - 1e-9) ? `<button class="gp-max-btn gp-uplift-btn" onclick="addUpliftToTarget()">🎯 Add uplift to reach target${typeof usOn === 'function' && usOn() ? ' ' + pctTxt(gpPriceTarget(quoteJobType)) + ' (shared into the prices, every option)' : ''}</button>` : '')
-      + (typeof usCur === 'function' && usCur() ? `<div class="eq-small us-note">Uplift $${usCur().U.toFixed(0)} (ex GST) is shared into the line prices (each option carries its own). The client sees only the line prices.</div>` : '');
+      + (typeof usCur === 'function' && usCur() ? `<div class="eq-small us-note">Uplift $${(usCur().U*(giOn()?1.1:1)).toFixed(0)}${giOn()?'':' (ex GST)'} is shared into the line prices (each option carries its own). The client sees only the line prices.</div>` : '');
   }
   const notes = [];
   if (g.bundlesNoCost) notes.push(`GP excludes ${g.bundlesNoCost} bundle${g.bundlesNoCost === 1 ? '' : 's'} with no cost`);
@@ -7147,7 +7169,7 @@ async function hubReport() {
     + (fuOn() && T.followedUp != null ? card('Followed up', T.followedUp) + card('Won after a follow-up', T.wonAfterFollowUp) + card('Won $ after a follow-up', hubMoney(T.valueWonAfterFollowUp)) : '') + '</div>'
     + '<div class="hub-note">Win rate = won out of the quotes with a result (won + lost). One job counts once, however many times it was revised. Results come from ServiceM8 first (Work Order or Completed = won, Unsuccessful = lost), then the client accepting or saying no thanks online.</div>'
     + hubChart(r.series)
-    + (Array.isArray(r.byType) && r.byType.length ? '<div class="k-sub">By work type (from each scope&#39;s type; a mixed quote counts under each)</div><div class="hub-table-wrap"><table class="hub-table"><thead><tr><th>Work type</th><th>Sent</th><th>Won</th><th>Lost</th><th>Win %</th><th>Quoted ex GST</th><th>GP %</th></tr></thead><tbody>' + r.byType.map(x => '<tr><td>' + escHtml(JT_NAME[x.type] || x.type) + '</td><td>' + x.sent + '</td><td>' + x.won + '</td><td>' + x.lost + '</td><td>' + (x.winRate == null ? '—' : x.winRate + '%') + '</td><td>' + hubMoney(x.sellEx) + '</td><td>' + (x.gp == null ? '—' : x.gp + '%') + '</td></tr>').join('') + '</tbody></table></div>' : '')
+    + (Array.isArray(r.byType) && r.byType.length ? '<div class="k-sub">By work type (from each scope&#39;s type; a mixed quote counts under each)</div><div class="hub-table-wrap"><table class="hub-table"><thead><tr><th>Work type</th><th>Sent</th><th>Won</th><th>Lost</th><th>Win %</th><th>' + giT('Quoted', 'Quoted ex GST') + '</th><th>GP %</th></tr></thead><tbody>' + r.byType.map(x => '<tr><td>' + escHtml(JT_NAME[x.type] || x.type) + '</td><td>' + x.sent + '</td><td>' + x.won + '</td><td>' + x.lost + '</td><td>' + (x.winRate == null ? '—' : x.winRate + '%') + '</td><td>' + hubMoney(giOn() ? x.sellEx * 1.1 : x.sellEx) + '</td><td>' + (x.gp == null ? '—' : x.gp + '%') + '</td></tr>').join('') + '</tbody></table></div>' : '')
     + (!r.own && r.people.length ? '<div class="k-sub">By person (tap to see their quotes)</div><div class="hub-table-wrap"><table class="hub-table"><thead><tr><th>Person</th><th>Sent</th><th>Won</th><th>Lost</th><th>Open</th><th>Win %</th><th>Quoted</th><th>Won $</th><th>Avg GP</th></tr></thead><tbody>'
       + r.people.map(p => '<tr data-who="' + p.id + '"' + (p.id === hubRep.who ? ' class="on"' : '') + '><td>' + escHtml(p.name) + '</td><td>' + p.sent + '</td><td>' + p.won + '</td><td>' + p.lost + '</td><td>' + p.open + '</td><td>' + (p.winRate == null ? '—' : p.winRate + '%') + '</td><td>' + hubMoney(p.valueQuoted) + '</td><td>' + hubMoney(p.valueWon) + '</td><td>' + (p.avgGp == null ? '—' : p.avgGp + '%') + '</td></tr>').join('') + '</tbody></table></div>' : '')
     + '<div class="k-sub">' + (who || r.own ? 'Quotes' : 'All quotes') + ' (' + r.quotes.length + ')</div>'
@@ -8216,7 +8238,7 @@ document.addEventListener('input', e => {
 // ── REPORT A PROBLEM ─────────────────────────────────────────────────────────
 // Logged-in staff only. Their words plus what the app knows (screen, version, phone, recent errors and — if
 // ticked — the job number and quote lines). Saved on our server and emailed to Matt. Never to ServiceM8.
-const APP_VERSION = '2026-12-29a pilot';   // bump on every release: logged-in phones see the change and refresh (nvCheck)
+const APP_VERSION = '2026-12-29g pilot';   // bump on every release: logged-in phones see the change and refresh (nvCheck)
 const RP_ERRORS = [];
 window.addEventListener('error', e => { RP_ERRORS.push(new Date().toISOString().slice(11, 19) + ' ' + String(e.message || 'error').slice(0, 200) + (e.filename ? ' @' + String(e.filename).split('/').pop() + ':' + e.lineno : '')); if (RP_ERRORS.length > 20) RP_ERRORS.shift(); });
 window.addEventListener('unhandledrejection', e => { RP_ERRORS.push(new Date().toISOString().slice(11, 19) + ' ' + String((e.reason && e.reason.message) || e.reason || 'rejected').slice(0, 200)); if (RP_ERRORS.length > 20) RP_ERRORS.shift(); });
@@ -8784,6 +8806,7 @@ async function cqRefresh() {
   if (typeof sgSchedule === 'function') sgSchedule();
   if (typeof bsApply === 'function') bsApply();
   if (typeof accApply === 'function') accApply();
+  if (typeof giApply === 'function') giApply();   // GST_INC
   if (cqFeat && cqFeat.bundleSm8 && !bsLive && typeof dataLoaded !== 'undefined' && dataLoaded && typeof loadQuoteData === 'function') loadQuoteData();   // switch seen after the Sheet loaded
 }
 // shrink onto a white background (a see-through PNG mock-up would otherwise turn black), JPEG
@@ -9597,7 +9620,7 @@ function bbBuildHtml() {
 function bbCalc() {
   const f = bbForm; if (!f) return;
   const pb = document.getElementById('bb-parts');
-  if (pb) pb.innerHTML = f.parts.map((p, i) => '<div class="bb-part"><div class="bb-rt"><b>' + escHtml(p.name) + '</b><small>' + escHtml(p.code) + ' · cost ' + bbMoney(p.costEx) + ' ex · sell ' + bbMoney(p.sellInc) + '</small></div>'
+  if (pb) pb.innerHTML = f.parts.map((p, i) => '<div class="bb-part"><div class="bb-rt"><b>' + escHtml(p.name) + '</b><small>' + escHtml(p.code) + ' · cost ' + bbMoney((Number(p.costEx) || 0) * giC(p)) + giT(' · sell ', ' ex · sell ') + bbMoney(p.sellInc) + '</small></div>'
     + '<button type="button" class="qty-btn" data-bbq="' + i + '" data-d="-1" aria-label="Less">−</button><span class="bb-qty">' + p.qty + '</span><button type="button" class="qty-btn" data-bbq="' + i + '" data-d="1" aria-label="More">+</button></div>').join('') || '<div class="rp-small">No products yet.</div>';
   const g = bbGp(f), pct = v => (v == null ? '—' : (v * 100).toFixed(1) + '%'), low = g.job != null && g.job < g.target - 1e-9;
   const gp = document.getElementById('bb-gp');
@@ -9605,7 +9628,7 @@ function bbCalc() {
     + (g.set.length ? '<div class="eq-set">Set aside: ' + g.set.map(p => escHtml(p.name.slice(0, 40)) + ' ' + bbMoney(p.sellInc * p.qty)).join(', ') + '</div>' : '')
     + '<div class="eq-small">Overall GP with everything included: ' + pct(g.all) + '</div>'
     + (g.perHour != null ? '<div class="eq-small">GP per labour hour: ' + bbMoney(g.perHour) + ' an hour</div>' : '')
-    + '<div class="eq-small">Products and labour at today’s prices: ' + bbMoney(g.sellSum) + ' · cost ' + bbMoney(g.cost) + ' ex GST · price used: <b>' + bbMoney(g.price) + '</b></div>';
+    + '<div class="eq-small">Products and labour at today’s prices: ' + bbMoney(g.sellSum) + ' · cost ' + bbMoney(giOn() ? (f.parts || []).reduce((t, p) => t + (Number(p.costEx) || 0) * p.qty * giC(p), 0) + (f.labour || []).reduce((t, l) => t + l.hours * BB_RATE[l.kind].cost(), 0) : g.cost) + giT(' · price used: <b>', ' ex GST · price used: <b>') + bbMoney(g.price) + '</b></div>';
 }
 function bbReadForm() {
   const f = bbForm, v = id => (document.getElementById(id) || {}).value;
@@ -9786,9 +9809,9 @@ function bxRenderLab() {
     return '<div class="bx-card"><label class="bb-f">Type of labour<select data-bxl="kind" data-i="' + i + '">' + all.map(t => '<option value="' + escHtml(t.id) + '"' + (t.id === l.kind ? ' selected' : '') + '>' + escHtml(t.name) + '</option>').join('') + (all.some(t => t.id === l.kind) ? '' : '<option selected value="' + escHtml(l.kind) + '">' + escHtml(l.name || l.kind) + '</option>') + '</select></label>'
       + '<div class="bx-grid">' + (fixed
         ? '<label class="bb-f">Fixed charge ex GST<input type="number" inputmode="decimal" min="0" step="0.01" data-bxl="fixedEx" data-i="' + i + '" value="' + l.fixedEx + '"></label><label class="bb-f">Hours it takes<input type="number" inputmode="decimal" min="0" step="0.25" data-bxl="workHours" data-i="' + i + '" value="' + l.workHours + '"></label>'
-        : '<label class="bb-f">Hours<input type="number" inputmode="decimal" min="0" step="0.25" data-bxl="hours" data-i="' + i + '" value="' + (l0.hours == null ? '' : l0.hours) + '"></label><label class="bb-f">Rate ex GST an hour<input type="number" inputmode="decimal" min="0" step="0.01" data-bxl="rateEx" data-i="' + i + '" value="' + l.rateEx + '"></label>')
+        : '<label class="bb-f">Hours<input type="number" inputmode="decimal" min="0" step="0.25" data-bxl="hours" data-i="' + i + '" value="' + (l0.hours == null ? '' : l0.hours) + '"></label><label class="bb-f">' + giT('Rate an hour', 'Rate ex GST an hour') + '<input' + giT(' data-gix="1"', '') + ' type="number" inputmode="decimal" min="0" step="0.01" data-bxl="rateEx" data-i="' + i + '" value="' + l.rateEx + '"></label>')
       + '<label class="bb-f">Uplift %<input type="number" inputmode="decimal" min="0" step="5" data-bxl="upliftPct" data-i="' + i + '" value="' + l.upliftPct + '"></label></div>'
-      + '<div class="bx-live">' + (fixed ? 'Fixed charge' : l.hours + ' h' + (l.minHours > 0 ? ' (minimum ' + l.minHours + ' h)' : '')) + ' · sell ' + bbMoney(l.sellEx * l.hours) + ' ex (' + bbMoney(l.sellInc * l.hours) + ' inc) · cost ' + bbMoney(l.costEx * l.hours) + ' · GP per labour hour <b>' + (gpH == null ? '—' : bbMoney(gpH)) + '</b></div>'
+      + '<div class="bx-live">' + (fixed ? 'Fixed charge' : l.hours + ' h' + (l.minHours > 0 ? ' (minimum ' + l.minHours + ' h)' : '')) + (giOn() ? ' · sell ' + bbMoney(l.sellInc * l.hours) + ' · cost ' : ' · sell ' + bbMoney(l.sellEx * l.hours) + ' ex (' + bbMoney(l.sellInc * l.hours) + ' inc) · cost ') + bbMoney(l.costEx * l.hours) + ' · GP per labour hour <b>' + (gpH == null ? '—' : bbMoney(gpH)) + '</b></div>'
       + '<button type="button" class="bb-link" data-bxdel="lab" data-i="' + i + '">Remove</button></div>';
   }).join('') || '<div class="rp-small">No labour yet.</div>';
   if (bxTypesErr) box.innerHTML += '<div class="cq-warn">' + escHtml(bxTypesErr) + '</div>';
@@ -9796,7 +9819,7 @@ function bxRenderLab() {
 function bxRenderSun() {
   const box = document.getElementById('bx-sun'), f = bbForm; if (!box || !f) return;
   box.innerHTML = (f.sundries || []).map((s, i) => '<div class="bx-card"><label class="bb-f">Name<input data-bxs="name" data-i="' + i + '" maxlength="80" value="' + escHtml(s.name) + '"></label>'
-    + '<div class="bx-grid"><label class="bb-f">Amount ex GST<input type="number" inputmode="decimal" min="0" step="0.01" data-bxs="amountEx" data-i="' + i + '" value="' + (s.amountEx == null ? '' : s.amountEx) + '"></label><label class="bb-f">Cost ex GST (optional, for GP)<input type="number" inputmode="decimal" min="0" step="0.01" data-bxs="costEx" data-i="' + i + '" value="' + (s.costEx == null ? '' : s.costEx) + '"></label></div>'
+    + '<div class="bx-grid"><label class="bb-f">' + giT('Amount', 'Amount ex GST') + '<input' + giT(' data-gix="1"', '') + ' type="number" inputmode="decimal" min="0" step="0.01" data-bxs="amountEx" data-i="' + i + '" value="' + (s.amountEx == null ? '' : s.amountEx) + '"></label><label class="bb-f">' + giT('Cost (optional, for GP)', 'Cost ex GST (optional, for GP)') + '<input' + giT(' data-gix="1"', '') + ' type="number" inputmode="decimal" min="0" step="0.01" data-bxs="costEx" data-i="' + i + '" value="' + (s.costEx == null ? '' : s.costEx) + '"></label></div>'
     + '<label class="bx-tick"><input type="checkbox" data-bxs="showLine" data-i="' + i + '"' + (s.showLine ? ' checked' : '') + '> Show it as its own line on the quote (otherwise it is inside the bundle price)</label>'
     + '<div class="bx-live">' + bbMoney(bxR2((Number(s.amountEx) || 0) * 1.1)) + ' inc GST' + (Number(s.costEx) > 0 ? ' · GP ' + bxPct(((Number(s.amountEx) || 0) - Number(s.costEx)) / (Number(s.amountEx) || 1)) : '') + '</div>'
     + '<button type="button" class="bb-link" data-bxdel="sun" data-i="' + i + '">Remove</button></div>').join('') || '<div class="rp-small">No sundries.</div>';
@@ -9806,19 +9829,19 @@ function bxRenderHand() {
   if (!bxHand) { box.innerHTML = ''; return; }
   const h = bxHand, c = bxHandCalc(h), inp = (k, label, type, extra) => '<label class="bb-f">' + label + '<input data-bxh="' + k + '"' + (type ? ' type="' + type + '" inputmode="decimal" min="0" step="0.01"' : '') + ' value="' + escHtml(h[k] == null ? '' : String(h[k])) + '"' + (extra || '') + '></label>';
   box.innerHTML = '<div class="bx-card">' + inp('name', 'Name', '', ' maxlength="160"') + '<div class="bx-grid">' + inp('supplier', 'Supplier', '', ' maxlength="60"') + inp('supplierCode', 'Supplier code', '', ' maxlength="40" autocapitalize="characters"') + inp('unit', 'Unit (each, m, box)', '', ' maxlength="12"') + '</div>'
-    + '<div class="bx-grid">' + inp('costEx', 'Cost ex GST', 'number') + inp('markupPct', 'Markup %', 'number') + inp('sellEx', 'or sell price ex GST', 'number') + inp('qty', 'Quantity', 'number') + '</div>'
+    + '<div class="bx-grid">' + inp('costEx', giT('Cost', 'Cost ex GST'), 'number', giOn() && !h.gstFree ? ' data-gix="1"' : '') + inp('markupPct', 'Markup %', 'number') + inp('sellEx', giT('or sell price', 'or sell price ex GST'), 'number', giOn() && !h.gstFree ? ' data-gix="1"' : '') + inp('qty', 'Quantity', 'number') + '</div>'
     + '<label class="bx-tick"><input type="checkbox" data-bxh="gstFree"' + (h.gstFree ? ' checked' : '') + '> GST free</label>'
-    + '<div class="bx-live" id="bx-hlive">Sell ' + bbMoney(c.sellEx) + ' ex (' + bbMoney(c.sellInc) + ' inc) each · GP ' + bxPct(c.gp) + '</div>'
+    + '<div class="bx-live" id="bx-hlive">' + (giOn() ? 'Sell ' + bbMoney(c.sellInc) + ' each · GP ' : 'Sell ' + bbMoney(c.sellEx) + ' ex (' + bbMoney(c.sellInc) + ' inc) each · GP ') + bxPct(c.gp) + '</div>'
     + '<div class="bx-row"><button type="button" class="bb-b" data-bx="handadd">Add to the bundle</button><button type="button" class="bb-link" data-bx="handx">Cancel</button></div></div>';
 }
 function bxRenderTypes() {
   const box = document.getElementById('bx-types'); if (!box) return;
   if (!bxEdTypes) { box.innerHTML = ''; return; }
   const n = (k, i, v, st) => '<input type="number" inputmode="decimal" min="0" step="' + (st || '0.01') + '" data-bxt="' + k + '" data-i="' + i + '" value="' + (v == null ? '' : v) + '">';
-  box.innerHTML = '<div class="bx-card"><b>Labour types and rates</b><div class="rp-small">One list for every bundle. Rates are ex GST. Bundles already made keep their own rates; new labour lines use these.</div>'
+  box.innerHTML = '<div class="bx-card"><b>Labour types and rates</b><div class="rp-small">One list for every bundle. ' + giT('Rates include GST; the cost to us has no GST (wages).', 'Rates are ex GST.') + ' Bundles already made keep their own rates; new labour lines use these.</div>'
     + bxEdTypes.map((t, i) => '<div class="bx-tcard"><div class="bx-grid"><label class="bb-f">Name<input data-bxt="name" data-i="' + i + '" maxlength="60" value="' + escHtml(t.name) + '"></label><label class="bb-f">Charged<select data-bxt="mode" data-i="' + i + '"><option value="hourly"' + (t.mode !== 'fixed' ? ' selected' : '') + '>by the hour</option><option value="fixed"' + (t.mode === 'fixed' ? ' selected' : '') + '>fixed charge</option></select></label></div>'
-      + '<div class="bx-grid">' + (t.mode === 'fixed' ? '<label class="bb-f">Fixed charge ex GST' + n('fixedEx', i, t.fixedEx) + '</label><label class="bb-f">Hours it takes' + n('workHours', i, t.workHours, '0.25') + '</label>' : '<label class="bb-f">Rate ex GST an hour' + n('rateEx', i, t.rateEx) + '</label><label class="bb-f">Minimum hours' + n('minHours', i, t.minHours, '0.25') + '</label>')
-      + '<label class="bb-f">Uplift %' + n('upliftPct', i, t.upliftPct, '5') + '</label><label class="bb-f">Cost to us an hour ex GST' + n('costPerHour', i, t.costPerHour) + '</label></div>'
+      + '<div class="bx-grid">' + (t.mode === 'fixed' ? '<label class="bb-f">' + giT('Fixed charge', 'Fixed charge ex GST') + n('fixedEx', i, t.fixedEx).replace('<input ', giT('<input data-gix="1" ', '<input ')) + '</label><label class="bb-f">Hours it takes' + n('workHours', i, t.workHours, '0.25') + '</label>' : '<label class="bb-f">' + giT('Rate an hour', 'Rate ex GST an hour') + n('rateEx', i, t.rateEx).replace('<input ', giT('<input data-gix="1" ', '<input ')) + '</label><label class="bb-f">Minimum hours' + n('minHours', i, t.minHours, '0.25') + '</label>')
+      + '<label class="bb-f">Uplift %' + n('upliftPct', i, t.upliftPct, '5') + '</label><label class="bb-f">' + giT('Cost to us an hour (wages, no GST)', 'Cost to us an hour ex GST') + n('costPerHour', i, t.costPerHour) + '</label></div>'
       + '<label class="bb-f">ServiceM8 product (optional)<select data-bxt="code" data-i="' + i + '"><option value="">A new ServiceM8 product is made on Publish</option>' + bxSm8Lab.map(m => '<option value="' + escHtml(m.code) + '"' + (m.code === t.code ? ' selected' : '') + '>' + escHtml(m.code + ' ' + m.name) + '</option>').join('') + '</select></label>'
       + '<label class="bx-tick"><input type="checkbox" data-bxt="active" data-i="' + i + '"' + (t.active !== false ? ' checked' : '') + '> Offered in the builder</label></div>').join('')
     + '<div class="bx-row"><button type="button" class="bb-b2" data-bx="typeadd">➕ Add a labour type</button><button type="button" class="bb-b bb-go" data-bx="typesave">Save labour types</button><button type="button" class="bb-link" data-bx="typex">Close</button></div><div id="bx-tmsg" class="rp-small"></div></div>';
@@ -9838,7 +9861,7 @@ bbCalc = function () {
 // update only the live text under each labour / sundries card (never redraw the box being typed in)
 function bxLive() {
   const f = bbForm;
-  document.querySelectorAll('#bx-lab .bx-card').forEach((c, i) => { const l0 = f.labour[i]; if (!l0) return; const l = bxLab(l0), gpH = l.workHours > 0 ? (l.sellEx - l.costEx) * l.hours / l.workHours : null; const el = c.querySelector('.bx-live'); if (el) el.innerHTML = (l.mode === 'fixed' ? 'Fixed charge' : l.hours + ' h' + (l.minHours > 0 ? ' (minimum ' + l.minHours + ' h)' : '')) + ' · sell ' + bbMoney(l.sellEx * l.hours) + ' ex (' + bbMoney(l.sellInc * l.hours) + ' inc) · cost ' + bbMoney(l.costEx * l.hours) + ' · GP per labour hour <b>' + (gpH == null ? '—' : bbMoney(gpH)) + '</b>'; });
+  document.querySelectorAll('#bx-lab .bx-card').forEach((c, i) => { const l0 = f.labour[i]; if (!l0) return; const l = bxLab(l0), gpH = l.workHours > 0 ? (l.sellEx - l.costEx) * l.hours / l.workHours : null; const el = c.querySelector('.bx-live'); if (el) el.innerHTML = (l.mode === 'fixed' ? 'Fixed charge' : l.hours + ' h' + (l.minHours > 0 ? ' (minimum ' + l.minHours + ' h)' : '')) + (giOn() ? ' · sell ' + bbMoney(l.sellInc * l.hours) + ' · cost ' : ' · sell ' + bbMoney(l.sellEx * l.hours) + ' ex (' + bbMoney(l.sellInc * l.hours) + ' inc) · cost ') + bbMoney(l.costEx * l.hours) + ' · GP per labour hour <b>' + (gpH == null ? '—' : bbMoney(gpH)) + '</b>'; });
   document.querySelectorAll('#bx-sun .bx-card').forEach((c, i) => { const s = f.sundries[i]; if (!s) return; const el = c.querySelector('.bx-live'); if (el) el.textContent = bbMoney(bxR2((Number(s.amountEx) || 0) * 1.1)) + ' inc GST' + (Number(s.costEx) > 0 ? ' · GP ' + bxPct(((Number(s.amountEx) || 0) - Number(s.costEx)) / (Number(s.amountEx) || 1)) : ''); });
 }
 const bxRead0 = bbReadForm;
@@ -9878,7 +9901,7 @@ bbPublish = async function () {
   await bxPub0(); if (!bxOn()) return;
   const out = document.getElementById('bb-would'); if (!out || !bbForm || !bbForm.id) return;
   try { const j = await authFetch('/bundle-builder/drafts/' + bbForm.id + '/publish', { method: 'POST', body: '{}' }); const cr = j.would.servicem8.create || [], box = out.querySelector('.bb-would');
-    if (box && cr.length) box.insertAdjacentHTML('afterbegin', '<div class="bx-new"><b>New ServiceM8 products made first (' + cr.length + ')</b><ul>' + cr.map(c => '<li>' + escHtml(c.body.item_number + ' ' + c.body.name + ': $' + c.body.price + ' ex GST' + (c.body.tax_rate_uuid ? ', GST free' : ', GST')) + '</li>').join('') + '</ul><div class="rp-small">Existing product prices are never changed. Undo switches these off (never deleted).</div></div>'); } catch (e) {}
+    if (box && cr.length) box.insertAdjacentHTML('afterbegin', '<div class="bx-new"><b>New ServiceM8 products made first (' + cr.length + ')</b><ul>' + cr.map(c => '<li>' + escHtml(c.body.item_number + ' ' + c.body.name + ': $' + (giOn() ? (c.body.tax_rate_uuid ? Number(c.body.price) : Number(c.body.price) * 1.1).toFixed(2) + (c.body.tax_rate_uuid ? ', GST free' : '') : c.body.price + ' ex GST' + (c.body.tax_rate_uuid ? ', GST free' : ', GST'))) + '</li>').join('') + '</ul><div class="rp-small">Existing product prices are never changed. Undo switches these off (never deleted).</div></div>'); } catch (e) {}
 };
 // Test this bundle: the bundle on a test quote, priced by the Quote screen (major equipment set aside); nothing saved or sent
 function bxTest() {
@@ -9910,7 +9933,7 @@ async function bxSearch(q) {
     const w = q.toLowerCase().split(/\s+/).filter(Boolean);   // Stock edits not yet in ServiceM8 (their own list), not Reece
     if (typeof seItems !== 'undefined' && Array.isArray(seItems)) for (const it of seItems) { const code = String(it.code || it.item_number || ''); if (!code || /^REC/i.test(code) || /^[0-9]{4,8}(-[0-9]+)?$/.test(code) || r.some(x => x.code === code)) continue; const t = (code + ' ' + (it.name || '')).toLowerCase(); if (w.every(x => t.includes(x))) r.push({ code, name: String(it.name || code), sellEx: Number(it.priceEx || it.sellEx || 0), costEx: Number(it.costEx || 0), gstFree: !!it.gstFree, stock: true }); }
     bxPick = r.slice(0, 20);
-    box.innerHTML = bxPick.map((p, i) => '<div class="bb-part"><div class="bb-rt"><b>' + escHtml(p.name) + '</b><small>' + escHtml(p.code) + ' · sell ' + bbMoney(p.sellEx) + ' ex · cost ' + bbMoney(p.costEx) + (p.stock ? ' · Stock' : ' · ServiceM8') + '</small></div><button type="button" class="bb-b" data-bxpick="' + i + '">Add</button></div>').join('') || '<div class="rp-small">No non-Reece product found. Use “Add another material” to type it in.</div>';
+    box.innerHTML = bxPick.map((p, i) => '<div class="bb-part"><div class="bb-rt"><b>' + escHtml(p.name) + '</b><small>' + escHtml(p.code) + (giOn() ? ' · sell ' + bbMoney(p.gstFree ? p.sellEx : p.sellEx * 1.1) + ' · cost ' + bbMoney(p.costEx * giC(p)) : ' · sell ' + bbMoney(p.sellEx) + ' ex · cost ' + bbMoney(p.costEx)) + (p.stock ? ' · Stock' : ' · ServiceM8') + '</small></div><button type="button" class="bb-b" data-bxpick="' + i + '">Add</button></div>').join('') || '<div class="rp-small">No non-Reece product found. Use “Add another material” to type it in.</div>';
   }, 350);
 }
 document.addEventListener('click', e => {
@@ -9945,7 +9968,7 @@ document.addEventListener('click', e => {
 document.addEventListener('input', e => {
   const t = e.target; if (!t.closest || !t.closest('#bb-back') || !bxOn()) return;
   if (t.id === 'bx-ps') return bxSearch(t.value);
-  if (t.matches('[data-bxh]') && bxHand) { bxHand[t.dataset.bxh] = t.type === 'checkbox' ? t.checked : t.value; if (t.dataset.bxh === 'markupPct' && t.value !== '') { bxHand.sellEx = ''; const s = document.querySelector('[data-bxh="sellEx"]'); if (s) s.value = ''; } if (t.dataset.bxh === 'sellEx' && t.value !== '') { bxHand.markupPct = ''; const m = document.querySelector('[data-bxh="markupPct"]'); if (m) m.value = ''; } const c = bxHandCalc(bxHand), l = document.getElementById('bx-hlive'); if (l) l.textContent = 'Sell ' + bbMoney(c.sellEx) + ' ex (' + bbMoney(c.sellInc) + ' inc) each · GP ' + bxPct(c.gp); return; }
+  if (t.matches('[data-bxh]') && bxHand) { bxHand[t.dataset.bxh] = t.type === 'checkbox' ? t.checked : t.value; if (t.dataset.bxh === 'markupPct' && t.value !== '') { bxHand.sellEx = ''; const s = document.querySelector('[data-bxh="sellEx"]'); if (s) s.value = ''; } if (t.dataset.bxh === 'sellEx' && t.value !== '') { bxHand.markupPct = ''; const m = document.querySelector('[data-bxh="markupPct"]'); if (m) m.value = ''; } const c = bxHandCalc(bxHand), l = document.getElementById('bx-hlive'); if (l) l.textContent = (giOn() ? 'Sell ' + bbMoney(c.sellInc) + ' each · GP ' : 'Sell ' + bbMoney(c.sellEx) + ' ex (' + bbMoney(c.sellInc) + ' inc) each · GP ') + bxPct(c.gp); return; }
   if (t.matches('[data-bxt]') && bxEdTypes) { const x = bxEdTypes[+t.dataset.i], k = t.dataset.bxt; if (!x) return; x[k] = k === 'active' ? t.checked : (k === 'name' || k === 'mode' || k === 'code') ? t.value : (t.value === '' ? 0 : Number(t.value)); if (k === 'mode') bxRenderTypes(); return; }
   if (t.matches('[data-bxl], [data-bxs]')) { bbReadForm(); if (t.dataset.bxl === 'kind' || t.type === 'checkbox') { bxRenderLab(); bxRenderSun(); } return bbCalc(); }
 });
@@ -12453,7 +12476,7 @@ function guideCalc() {
   const costInc = guideInc ? v : v * 1.1, r = guidePrice(costInc);
   const row = document.querySelector('[data-gband="' + r.band + '"]'); if (row) row.classList.add('hit');
   out.innerHTML = '<div class="g-sell">' + gMoney(r.sellInc) + ' <span>sell inc GST</span></div>' +
-    '<div class="g-kv"><span>Sell ex GST</span><b>' + gMoney(r.sellEx) + '</b><span>Cost inc GST</span><b>' + gMoney(costInc) + '</b>' +
+    '<div class="g-kv">' + giT('', '<span>Sell ex GST</span><b>' + gMoney(r.sellEx) + '</b>') + '<span>Cost inc GST</span><b>' + gMoney(costInc) + '</b>' +
     '<span>Markup</span><b>' + r.markupPct + '% · ' + gMoney(r.markupInc) + '</b><span>GP on this item</span><b>' + r.gpPct + '%</b></div>' +
     (r.smoothed ? '<div class="k-sub">Raised to the top of the band below, so the price doesn\'t drop at the band edge (band markup ' + r.markup + '%).</div>' : '<div class="k-sub">Band: ' + guideBandLabel(guideCfg.bands, r.band) + ' at ' + r.markup + '%.</div>');
 }
@@ -12488,7 +12511,7 @@ function setupGuide() {
 let matEdit = null, matInc = false, matMode = 'pct', matTouched = false;
 const mr2 = n => Math.round(n * 100) / 100;
 function matCalc() {
-  const c = parseFloat(document.getElementById('mat-cost').value), v = parseFloat(document.getElementById('mat-mk').value);
+  const c = parseFloat(document.getElementById('mat-cost').value), v0 = parseFloat(document.getElementById('mat-mk').value), v = giOn() && matMode !== 'pct' ? v0 / 1.1 : v0;   // GST_INC: the $ markup box takes inc GST
   if (!(c > 0)) return null;
   const costEx = matInc ? c / 1.1 : c, costInc = costEx * 1.1;
   let sellEx;
@@ -12501,12 +12524,13 @@ function matRender() {
   const box = document.getElementById('mat-box'); if (!box) return;
   document.querySelectorAll('[data-matinc]').forEach(b => b.classList.toggle('on', (b.dataset.matinc === '1') === matInc));
   document.querySelectorAll('[data-matmode]').forEach(b => b.classList.toggle('on', b.dataset.matmode === matMode));
-  document.getElementById('mat-mk-label').firstChild.textContent = matMode === 'pct' ? 'Markup %' : 'Markup $ (ex GST)';
+  document.getElementById('mat-mk-label').firstChild.textContent = matMode === 'pct' ? 'Markup %' : giT('Markup $', 'Markup $ (ex GST)');
   const c = parseFloat(document.getElementById('mat-cost').value);
   const g = c > 0 && typeof markupSuggest === 'function' ? markupSuggest(matInc ? c : c * 1.1, true) : null;
   const gOwn = !guideOwnersOn() || realRole() === 'owner';   // GUIDE_OWNERS: staff see the suggested sell price only, not the guide or its %
   document.getElementById('mat-guide').innerHTML = g ? (gOwn ? 'Markup guide suggests <b>' + g.markupPct + '%</b> (sell $' + g.sellInc.toFixed(2) + ' inc GST)' : 'Suggested sell <b>$' + g.sellInc.toFixed(2) + '</b> inc GST') + ' <button class="qrow-add ghost" id="mat-use-guide">Use it</button>' : '';
   const r = matCalc();
+  if (giOn() && r) document.getElementById('mat-result').innerHTML = '<div class="g-sell">$' + r.sellInc.toFixed(2) + ' <span>sell</span></div><div class="g-kv"><span>Cost</span><b>$' + r.costInc.toFixed(2) + '</b><span>Markup</span><b>' + r.markupPct + '% · $' + r.markupInc.toFixed(2) + '</b><span>GP on this line</span><b>' + r.gpPct + '%</b></div>'; else
   document.getElementById('mat-result').innerHTML = r ? '<div class="g-sell">$' + r.sellInc.toFixed(2) + ' <span>sell inc GST</span></div><div class="g-kv">' +
     '<span>Sell ex GST</span><b>$' + r.sellEx.toFixed(2) + '</b><span>Cost ex GST</span><b>$' + r.costEx.toFixed(2) + '</b>' +
     '<span>Markup</span><b>' + r.markupPct + '% · $' + r.markupEx.toFixed(2) + ' ex ($' + r.markupInc.toFixed(2) + ' inc)</b><span>GP on this line</span><b>' + r.gpPct + '%</b></div>' : '<div class="k-sub">Type the materials cost.</div>';
@@ -12515,15 +12539,15 @@ function matRender() {
 }
 function matReset() { matEdit = null; matTouched = false; ['mat-cost', 'mat-mk'].forEach(id => (document.getElementById(id).value = '')); document.getElementById('mat-name').value = 'Materials'; matRender(); }
 function matLoad(it) {
-  setQTab('labour'); matEdit = it.id; matTouched = true; matInc = !!it.mat.inc; matMode = it.mat.mode;
-  document.getElementById('mat-name').value = it.name; document.getElementById('mat-cost').value = it.mat.cost; document.getElementById('mat-mk').value = it.mat.value;
+  setQTab('labour'); matEdit = it.id; matTouched = true; matInc = !!it.mat.inc; matMode = it.mat.mode; const giOld = giOn() && !matInc;   // GST_INC: an ex GST cost is shown inc GST
+  document.getElementById('mat-name').value = it.name; document.getElementById('mat-cost').value = giOld ? Math.round(it.mat.cost * 110) / 100 : it.mat.cost; if (giOld) matInc = true; document.getElementById('mat-mk').value = giOn() && matMode !== 'pct' ? Math.round((Number(it.mat.value) || 0) * 110) / 100 : it.mat.value;
   matRender(); document.getElementById('mat-box').scrollIntoView({ block: 'start' });
 }
 function matSave() {
   const r = matCalc(); if (!r) return showToast('Type the materials cost first');
   const name = (document.getElementById('mat-name').value || '').trim() || 'Materials';
   const line = { id: matEdit || 'mat_' + Date.now(), type: 'labour', kind: 'materials', name, price: r.sellInc, qty: 1, gpCost: r.costEx,
-    mat: { cost: parseFloat(document.getElementById('mat-cost').value), inc: matInc, mode: matMode, value: parseFloat(document.getElementById('mat-mk').value) || 0 } };
+    mat: { cost: parseFloat(document.getElementById('mat-cost').value), inc: matInc, mode: matMode, value: (parseFloat(document.getElementById('mat-mk').value) || 0) / (giOn() && matMode !== 'pct' ? 1.1 : 1) } };
   const ex = quote.find(i => i.id === line.id);
   if (ex) Object.assign(ex, line); else quote.push(line);
   showToast(matEdit ? 'Materials line updated' : 'Materials added: $' + r.sellInc.toFixed(2));
@@ -13334,7 +13358,7 @@ function seFind() {
   if (q.length < 2) { box.innerHTML = ''; return; }
   seFindT = setTimeout(async () => { box.innerHTML = '<div class="se-small">Searching ServiceM8…</div>';
     try { const r = await authFetch('/stock-edit/find?q=' + encodeURIComponent(q)); seFind.res = r.items || [];
-      box.innerHTML = seFind.res.length ? seFind.res.map((m, i) => '<div class="se-card" data-sei="' + i + '" style="cursor:pointer"><b>' + escHtml(m.name) + '</b><div class="se-small">' + escHtml(m.code) + ' · sell ' + seMoney(m.sellEx) + ' ex GST · cost ' + seMoney(m.costEx) + ' ex GST' + (m.active ? '' : ' · <b>switched off</b>') + (m.mine ? ' · changed here' : '') + '</div></div>').join('') : '<div class="se-small">Nothing found.</div>';
+      box.innerHTML = seFind.res.length ? seFind.res.map((m, i) => '<div class="se-card" data-sei="' + i + '" style="cursor:pointer"><b>' + escHtml(m.name) + '</b><div class="se-small">' + escHtml(m.code) + (giOn() ? ' · sell ' + seMoney(m.gstFree ? m.sellEx : m.sellEx * 1.1) + ' · cost ' + seMoney(m.gstFree ? m.costEx : m.costEx * 1.1) : ' · sell ' + seMoney(m.sellEx) + ' ex GST · cost ' + seMoney(m.costEx) + ' ex GST') + (m.active ? '' : ' · <b>switched off</b>') + (m.mine ? ' · changed here' : '') + '</div></div>').join('') : '<div class="se-small">Nothing found.</div>';
       box.querySelectorAll('[data-sei]').forEach(x => x.onclick = () => { const m = seFind.res[+x.dataset.sei]; box.innerHTML = ''; seForm(m, 'edit'); });
     } catch (e) { box.innerHTML = '<div class="se-err">' + escHtml(e.message) + '</div>'; } }, 350);
 }
@@ -13348,7 +13372,7 @@ function seForm(v, mode, dups) {
     + inp('name', 'Name') + inp('desc', 'Description (optional)')
     + '<div class="se-row2"><div>' + inp('supplier', 'Supplier') + '</div><div>' + inp('supplierCode', 'Supplier code') + '</div></div>'
     + (mode === 'add' ? inp('code', 'ServiceM8 code (blank = made from the supplier and its code)') : '')
-    + '<div class="se-row2"><div>' + inp('costEx', 'Cost ex GST ($)', 'inputmode="decimal"') + '</div><div>' + inp('sellEx', 'Sell ex GST ($)', 'inputmode="decimal" oninput="seCalc()"') + '</div></div>'
+    + '<div class="se-row2"><div>' + inp('costEx', giT('Cost ($)', 'Cost ex GST ($)'), 'inputmode="decimal"' + giT(' data-gix="1"', '')) + '</div><div>' + inp('sellEx', giT('Sell ($)', 'Sell ex GST ($)'), 'inputmode="decimal" oninput="seCalc()"' + giT(' data-gix="1"', '')) + '</div></div>'
     + '<div class="se-row2"><div><label>or markup % on cost</label><input id="se-markup" inputmode="decimal" placeholder="e.g. 40" oninput="seCalc(1)"></div><div><label>GST</label><select id="se-gstFree"><option value="">GST applies</option><option value="1"' + (v.gstFree ? ' selected' : '') + '>GST free</option></select></div></div>'
     + '<div class="se-small" id="se-calc"></div>'
     + '<div class="se-row2"><div>' + inp('unit', 'Unit', 'placeholder="EA"') + '</div><div>' + inp('category', 'Category') + '</div></div>'
@@ -13379,7 +13403,7 @@ function seWhat(c) {
   const f = c.fields || {}, n = escHtml(f.name || (c.base && c.base.name) || (c.before && c.before.sm8 && c.before.sm8.name) || ''), code = escHtml(f.code || (c.base && c.base.code) || '');
   if (c.kind === 'off') return 'Switch off <b>' + n + '</b> (' + code + ')';
   if (c.kind === 'on') return 'Switch back on <b>' + n + '</b> (' + code + ')';
-  const price = f.sellEx != null ? ' · sell ' + seMoney(f.sellEx) + ' ex GST (' + seMoney(f.gstFree ? f.sellEx : f.sellEx * 1.1) + (f.gstFree ? ' GST free' : ' inc GST') + ')' : '', cost = f.costEx != null ? ' · cost ' + seMoney(f.costEx) + ' ex GST' : '';
+  const price = f.sellEx != null ? (giOn() ? ' · sell ' + seMoney(f.gstFree ? f.sellEx : f.sellEx * 1.1) + (f.gstFree ? ' (GST free)' : '') : ' · sell ' + seMoney(f.sellEx) + ' ex GST (' + seMoney(f.gstFree ? f.sellEx : f.sellEx * 1.1) + (f.gstFree ? ' GST free' : ' inc GST') + ')') : '', cost = f.costEx != null ? (giOn() ? ' · cost ' + seMoney(f.gstFree ? f.costEx : f.costEx * 1.1) : ' · cost ' + seMoney(f.costEx) + ' ex GST') : '';
   const van = f.vanQty != null ? ' · van ' + f.vanQty + (f.minLevel != null ? ', minimum ' + f.minLevel : '') : '';
   return (c.kind === 'add' ? 'Add ' : 'Change ') + '<b>' + n + '</b> (' + code + ')' + price + cost + van + (f.supplier ? ' · ' + escHtml(f.supplier) : '');
 }
@@ -14799,11 +14823,11 @@ async function brLoadInside(i, force) {
   const c = brCur(); if (c && c.id === i.id && !(brEd && brEd.id === i.id)) brRender();
 }
 function brSums(lines, hw) {
-  const s = { all: { cost: 0, sell: 0 }, rest: { cost: 0, sell: 0 }, by: {} };
+  const s = { all: { cost: 0, sell: 0, ci: 0 }, rest: { cost: 0, sell: 0, ci: 0 }, by: {} };   // ci: the cost as shown (GST_INC)
   for (const l of lines) {
-    if (l.removed) continue; const k = brKind(l, hw), c = l.cost * l.qty, v = l.sell * l.qty;
-    s.all.cost += c; s.all.sell += v; if (k !== 'equip') { s.rest.cost += c; s.rest.sell += v; }
-    (s.by[k] = s.by[k] || { cost: 0, sell: 0 }); s.by[k].cost += c; s.by[k].sell += v;
+    if (l.removed) continue; const k = brKind(l, hw), c = l.cost * l.qty, v = l.sell * l.qty, ci = c * giC(l);
+    s.all.cost += c; s.all.sell += v; s.all.ci += ci; if (k !== 'equip') { s.rest.cost += c; s.rest.sell += v; s.rest.ci += ci; }
+    (s.by[k] = s.by[k] || { cost: 0, sell: 0, ci: 0 }); s.by[k].cost += c; s.by[k].sell += v; s.by[k].ci += ci;
   }
   return s;
 }
@@ -14814,13 +14838,13 @@ function brInsideHtml(i) {
   if (!lines) return h + '<div class="br-line">' + (x && x.err ? 'Could not load the lines: ' + escHtml(x.err) : 'Loading the lines…') + '</div></details>';
   for (const [k, t] of BR_SECT) {
     const L = lines.filter(l => brKind(l, hw) === k); if (!L.length) continue;
-    h += '<div class="br-sec"><div class="br-sech">' + t + '</div>';
+    h += '<div class="br-sec"><div class="br-sech">' + (giOn() && k === 'equip' ? 'Major equipment ($' + giEq() + '+ cost, set aside)' : t) + '</div>';
     for (const l of L) {
       if (typeof bsOn === 'function' && bsOn()) { h += bsRowBr(l, ed); continue; }   // BUNDLE_SIMPLE: name, code, qty, sell price only
       const g = brGp(l.sell * l.qty, l.cost * l.qty);
       h += '<div class="br-row' + (l.removed ? ' br-gone' : '') + '" data-brline="' + l.key + '"><div class="br-rn">' + escHtml(l.name || '(no name)') + '</div><div class="br-rc">' + escHtml(l.code || 'no code') + (l.added ? ' · <b>added</b>' : '') + (l.removed ? ' · <b>removed</b>' : '') + '</div>';
       if (ed && !l.removed) h += '<div class="br-edit"><label>Qty<input type="number" inputmode="decimal" min="0" step="any" data-bred="qty" value="' + l.qty + '"></label><label>Sell each (inc GST)<input type="number" inputmode="decimal" min="0" step="0.01" data-bred="sell" value="' + brR2(l.sell) + '"></label></div>';
-      h += '<div class="br-rv">' + (ed && !l.removed ? '' : 'Qty ' + l.qty + ' · ') + 'cost ' + brCash(l.cost) + (ed && !l.removed ? '' : ' · sell ' + brCash(l.sell)) + ' each · line <span data-brlt>' + brCash(l.sell * l.qty) + '</span> · GP <b data-brlg>' + brPct(g) + '</b></div>';
+      h += '<div class="br-rv">' + (ed && !l.removed ? '' : 'Qty ' + l.qty + ' · ') + 'cost ' + brCash(l.cost * giC(l)) + (ed && !l.removed ? '' : ' · sell ' + brCash(l.sell)) + ' each · line <span data-brlt>' + brCash(l.sell * l.qty) + '</span> · GP <b data-brlg>' + brPct(g) + '</b></div>';
       if (ed) h += '<button type="button" class="br-small" data-brrm="' + l.key + '">' + (l.removed ? '↩ Put it back' : '🗑 Remove from this bundle') + '</button>';
       h += '</div>';
     }
@@ -14836,8 +14860,8 @@ function brInsideHtml(i) {
 function brHasDraft(i) { try { return !!localStorage.getItem('brEd:' + i.id); } catch (e) { return false; } }
 function brTotals(i) {   // section totals and bundle totals; called on every edit so GP updates at once
   const lines = brLines(i), root = document.getElementById('br-root'); if (!lines || !root) return; const hw = brIsHW(i), s = brSums(lines, hw);
-  const line = (lbl, v, tgt) => { const g = brGp(v.sell, v.cost); return '<div class="br-tl"><span>' + lbl + '</span><span>cost ' + brCash(v.cost) + ' ex GST · sell ' + brCash(v.sell) + ' inc GST · GP <b class="' + (tgt == null || g == null ? '' : g >= tgt - 1e-9 ? 'br-good' : 'br-bad') + '">' + brPct(g) + '</b>' + (tgt != null ? ' (target ' + brPct(tgt) + ')' : '') + '</span></div>'; };
-  for (const el of root.querySelectorAll('[data-brst]')) { const v = s.by[el.dataset.brst]; el.innerHTML = v ? 'Total: cost ' + brCash(v.cost) + ' · sell ' + brCash(v.sell) + ' · GP ' + brPct(brGp(v.sell, v.cost)) : ''; }
+  const line = (lbl, v, tgt) => { const g = brGp(v.sell, v.cost); return '<div class="br-tl"><span>' + lbl + '</span><span>cost ' + brCash(giOn() ? v.ci : v.cost) + giT(' · sell ', ' ex GST · sell ') + brCash(v.sell) + giT(' · GP <b class="', ' inc GST · GP <b class="') + (tgt == null || g == null ? '' : g >= tgt - 1e-9 ? 'br-good' : 'br-bad') + '">' + brPct(g) + '</b>' + (tgt != null ? ' (target ' + brPct(tgt) + ')' : '') + '</span></div>'; };
+  for (const el of root.querySelectorAll('[data-brst]')) { const v = s.by[el.dataset.brst]; el.innerHTML = v ? 'Total: cost ' + brCash(giOn() ? v.ci : v.cost) + ' · sell ' + brCash(v.sell) + ' · GP ' + brPct(brGp(v.sell, v.cost)) : ''; }
   const tgt = hw ? BR_HW_TARGET : i.target, hasEq = !!s.by.equip, t = document.getElementById('br-tot');
   if (t) t.innerHTML = line('Whole bundle', s.all, hw && hasEq ? null : tgt) + (hw && hasEq ? line('The rest, unit set aside', s.rest, tgt) : '')
     + (brEd && brEd.id === i.id ? '<div class="br-tl"><span>Bundle price after your changes</span><b>' + brCash(s.all.sell) + ' inc GST</b></div>' : '');
@@ -15000,7 +15024,7 @@ function brInput(e) {
       const b = () => document.getElementById('br-addres');
       try {
         const [d, own] = await Promise.all([(await fetch(PROXY + '/reece-search?q=' + encodeURIComponent(typeof normaliseTerm === 'function' ? normaliseTerm(q) : q))).json(), blabSearch(q)]); brAddRes = own.concat((d.products || []).slice(0, 10));   // BUNDLE_LABOUR_ADD: our own ServiceM8 items first
-        if (b()) b().innerHTML = brAddRes.length ? brAddRes.map((r, k) => '<button type="button" data-bradd="' + k + '"><b>＋ ' + blabResLabel(r) + escHtml(r.name) + '</b><br><small>' + escHtml(r.code) + ' · cost ' + brCash(parseFloat(r.cost)) + ' ex GST · sell ' + brCash(parseFloat(r.retail)) + ' inc GST</small></button>').join('') : '<div class="br-line">Nothing found.</div>';
+        if (b()) b().innerHTML = brAddRes.length ? brAddRes.map((r, k) => '<button type="button" data-bradd="' + k + '"><b>＋ ' + blabResLabel(r) + escHtml(r.name) + '</b><br><small>' + escHtml(r.code) + ' · cost ' + brCash((parseFloat(r.cost) || 0) * giC(r)) + giT(' · sell ', ' ex GST · sell ') + brCash(parseFloat(r.retail)) + giT('', ' inc GST') + '</small></button>').join('') : '<div class="br-line">Nothing found.</div>';
       } catch (err) { if (b()) b().textContent = 'Search failed: ' + err.message; }
     }, 300);
     return;
@@ -15110,7 +15134,7 @@ function blabAdd(s, it, qty) {
 }
 function blabBtnHtml(s) { return blabCfg ? '<button type="button" class="blab-btn" data-blabopen="' + s + '">＋ Labour</button>' + (blabOpen === s ? blabPickHtml(s) : '') : ''; }
 function blabPickHtml(s) {
-  const row = (it, label, note, warn, k) => '<button type="button" class="blab-item" data-blabpick="' + k + '" data-blabs="' + s + '"><b>＋ ' + escHtml(label) + '</b> ' + brCash(it.sellInc) + (note ? ' <small>' + escHtml(note) + '</small>' : '') + '<br><small>' + escHtml(it.code) + ' · ' + escHtml(it.name) + ' · cost ' + brCash(it.costEx) + ' ex GST</small>' + (warn ? '<br><small class="blab-bad">⚠️ ' + escHtml(warn) + '</small>' : '') + '</button>';
+  const row = (it, label, note, warn, k) => '<button type="button" class="blab-item" data-blabpick="' + k + '" data-blabs="' + s + '"><b>＋ ' + escHtml(label) + '</b> ' + brCash(it.sellInc) + (note ? ' <small>' + escHtml(note) + '</small>' : '') + '<br><small>' + escHtml(it.code) + ' · ' + escHtml(it.name) + ' · cost ' + brCash((Number(it.costEx) || 0) * giC(it)) + giT('', ' ex GST') + '</small>' + (warn ? '<br><small class="blab-bad">⚠️ ' + escHtml(warn) + '</small>' : '') + '</button>';
   let h = '<div class="blab-pick" id="blab-pick-' + s + '"><div class="blab-h">Tap the labour to add (1 each; change the qty after)</div>';
   for (const r of blabCfg.rule) h += r.item ? row(r.item, r.label, r.note + (r.per ? ' · ' + brCash(r.ruleInc) + r.per : ''), r.matchesRule ? '' : 'ServiceM8 has ' + brCash(r.item.sellInc) + '; the rule is ' + brCash(r.ruleInc) + r.per + '. Not changed here.', 'r' + r.role) : '<div class="blab-bad">⚠️ No ' + escHtml(r.label) + ' item found in ServiceM8.</div>';
   if (blabCfg.other.length) h += '<div class="blab-h">Other labour in ServiceM8</div>' + blabCfg.other.map((o, k) => row(o, o.name, '', '', 'o' + k)).join('');
@@ -15188,8 +15212,8 @@ function bcyLabourCheck(lines) {
 function bcySums() { return brSums(bcyEd.lines, bcyIsHW(bcyEd)); }
 function bcyTotalsHtml() {
   const hw = bcyIsHW(bcyEd), s = bcySums(), tgt = bcyTarget(bcyEd), hasEq = !!s.by.equip;
-  const line = (lbl, v, t) => { const g = brGp(v.sell, v.cost); return '<div class="bcy-tl"><span>' + lbl + '</span><span>cost ' + brCash(v.cost) + ' ex · sell ' + brCash(v.sell) + ' inc · GP <b class="' + (t == null || g == null ? '' : g >= t - 1e-9 ? 'bcy-good' : 'bcy-bad') + '">' + brPct(g) + '</b>' + (t != null ? ' (target ' + brPct(t) + ')' : '') + '</span></div>'; };
-  return line('Whole bundle', s.all, hw && hasEq ? null : tgt) + (hw && hasEq ? line('Judged with the unit ($550+ cost) set aside', s.rest, tgt) : '')
+  const line = (lbl, v, t) => { const g = brGp(v.sell, v.cost); return '<div class="bcy-tl"><span>' + lbl + '</span><span>cost ' + brCash(giOn() ? v.ci : v.cost) + giT(' · sell ', ' ex · sell ') + brCash(v.sell) + giT(' · GP <b class="', ' inc · GP <b class="') + (t == null || g == null ? '' : g >= t - 1e-9 ? 'bcy-good' : 'bcy-bad') + '">' + brPct(g) + '</b>' + (t != null ? ' (target ' + brPct(t) + ')' : '') + '</span></div>'; };
+  return line('Whole bundle', s.all, hw && hasEq ? null : tgt) + (hw && hasEq ? line('Judged with the unit ($' + giEq() + '+ cost) set aside', s.rest, tgt) : '')
     + (s.by.allow ? '<div class="bcy-tl"><span>Materials allowance</span><span>included in the GP ✓</span></div>' : '')
     + '<div class="bcy-tl"><span><b>Bundle price</b></span><b>' + brCash(s.all.sell) + ' inc GST</b></div>';
 }
@@ -15300,7 +15324,7 @@ function bcySearch(q, boxId, swap) {
   clearTimeout(bcyT); const box = () => document.getElementById(boxId); if (q.trim().length < 2) { if (box()) box().innerHTML = ''; return; }
   bcyT = setTimeout(async () => {
     try { const [d, own] = await Promise.all([(await fetch(PROXY + '/reece-search?q=' + encodeURIComponent(typeof normaliseTerm === 'function' ? normaliseTerm(q) : q))).json(), blabSearch(q)]); bcyRes = own.concat((d.products || []).slice(0, 10));   // BUNDLE_LABOUR_ADD: our own items first
-      if (box()) box().innerHTML = bcyRes.length ? bcyRes.map((r, k) => '<button type="button" data-' + (swap ? 'bcyswapto' : 'bcyadd') + '="' + k + '"><b>' + (swap ? '🔁 ' : '＋ ') + blabResLabel(r) + escHtml(r.name) + '</b><br><small>' + escHtml(r.code) + ' · cost ' + brCash(parseFloat(r.cost)) + ' ex GST · sell ' + brCash(parseFloat(r.retail)) + ' inc GST</small></button>').join('') : '<div class="bcy-hint">Nothing found.</div>';
+      if (box()) box().innerHTML = bcyRes.length ? bcyRes.map((r, k) => '<button type="button" data-' + (swap ? 'bcyswapto' : 'bcyadd') + '="' + k + '"><b>' + (swap ? '🔁 ' : '＋ ') + blabResLabel(r) + escHtml(r.name) + '</b><br><small>' + escHtml(r.code) + ' · cost ' + brCash((parseFloat(r.cost) || 0) * giC(r)) + giT(' · sell ', ' ex GST · sell ') + brCash(parseFloat(r.retail)) + giT('', ' inc GST') + '</small></button>').join('') : '<div class="bcy-hint">Nothing found.</div>';
     } catch (e) { if (box()) box().textContent = 'Search failed: ' + e.message; }
   }, 300);
 }
@@ -15946,7 +15970,7 @@ bcyRender = function () {
     const ok = back.querySelector('#bcy-in > .bcy-ok'); if (ok) ok.innerHTML = 'Part <b>' + bcyEd.splitPart + ' of ' + bcyEd.splitCount + '</b> of the split of <b>' + bspE(bcyEd.origName) + '</b> (' + bspE(bcyEd.splitOfCode || '') + '). The original is not changed now: it is switched off only after every part is created and you tap ⛔ Switch off the original on its Bundle review card.' + (bcyEd.splitCodeNote ? '<br>⚠️ ' + bspE(bcyEd.splitCodeNote) + ', so another free code is filled in.' : '');
     for (const row of back.querySelectorAll('[data-bcyline]')) {
       const l = bcyEd.lines.find(x => x.key === row.dataset.bcyline), n = l && !l.removed && bcyEd.splitNotes[String(l.code || '').trim().toUpperCase()]; if (!n || !n.costNote || row.querySelector('.bsp-cost')) continue;
-      row.insertAdjacentHTML('beforeend', '<div class="bsp-cost">' + (n.estimate ? '<span class="bsp-est">estimate – edit me</span> ' : '') + bspE(n.costNote) + (n.costed ? '<label>Cost each, ex GST<input type="number" inputmode="decimal" min="0" step="0.01" data-bspcost="' + bspE(l.key) + '" value="' + brR2(l.cost) + '"></label>' : '') + '</div>');
+      row.insertAdjacentHTML('beforeend', '<div class="bsp-cost">' + (n.estimate ? '<span class="bsp-est">estimate – edit me</span> ' : '') + bspE(n.costNote) + (n.costed ? '<label>' + giT('Cost each', 'Cost each, ex GST') + '<input type="number" inputmode="decimal" min="0" step="0.01" data-bspcost="' + bspE(l.key) + '" value="' + brR2(l.cost) + '"></label>' : '') + '</div>');
     }
   }
   if (bcdOn()) bcdBox('bcy');
@@ -16365,6 +16389,7 @@ function gpxWork(x) {   // the same sums as the figure (bsJudge / bbGp), line by
   return { hw, eq, rows, sale, saleEx, eqInc, saleJ, cost, profit: saleJ - cost, gp, T, want };
 }
 function gpxHtml(s) {
+  if (giOn()) return giGpxHtml(s);
   const x = gpxCtx(s); if (!x) return ''; const w = gpxWork(x), own = realRole() === 'owner' || (CURRENT_USER && CURRENT_USER.canManageUsers);
   let h = '<div class="gpx" id="gpx-' + s + '"><h4>How this is worked out</h4>'
     + '<div class="r"><span>Price inc GST</span><span>' + gpxM(w.sale) + '</span></div><div class="r"><span>÷ 1.1 = sale ex GST</span><span>' + gpxM(w.saleEx) + '</span></div>';
@@ -16418,6 +16443,7 @@ bcyLabourCheck = function (lines) {
 };
 // the quote GP panel: the same, from calcGP itself, line by line
 function gpxQuoteHtml() {
+  if (giOn()) return giGpxQuoteHtml();
   const g = calcGP(), rows = [];
   for (const i of quote) { if (i.id === 'discount' || (typeof usCur === 'function' && usCur() && i.id === 'uplift')) continue; const one = gpOf(x => x === i, { noDisc: true });
     const ex = one.sellExFull + (one.eSellEx || 0), c = one.cost + (one.eCost || 0), why = i.type === 'bundle' ? 'bundle: the cost of its parts' + (one.eCost ? ' (unit set aside: ' + gpxM(one.eCost) + ')' : '') : i.type === 'labour' ? (i.kind === 'materials' ? 'materials allowance at its own cost' : 'labour at cost, no GST') : 'product cost ex GST';
@@ -16441,20 +16467,96 @@ document.addEventListener('click', async e => {
   const redo = s => { if (s === 'card' || s === 'br') brRender(); };
   if (d.gpxcost) {
     const [s, uuid] = d.gpxcost.split(':'), x = gpxCtx(s), l = x && x.lines.find(y => y.uuid === uuid); if (!l) return;
-    const v = prompt('The real cost of ONE, ex GST, for:\n' + l.name + ' (' + l.code + ')\n\nNow: ' + gpxM(l.cost) + (l.from ? ' (' + l.from + ')' : '') + '\nKept in the app for every bundle and quote. ServiceM8 is not changed.', brR2(l.cost)); if (v == null) return;
-    const n = parseFloat(String(v).replace(/[$,\s]/g, '')); if (!(n >= 0)) return showToast('Not changed: type a cost like 145.60');
+    const gi = giOn(), v = prompt((gi ? 'The real cost of ONE, with GST (as on the invoice), for:\n' : 'The real cost of ONE, ex GST, for:\n') + l.name + ' (' + l.code + ')\n\nNow: ' + gpxM(gi ? l.cost * 1.1 : l.cost) + (l.from ? ' (' + l.from + ')' : '') + '\nKept in the app for every bundle and quote. ServiceM8 is not changed.', brR2(gi ? l.cost * 1.1 : l.cost)); if (v == null) return;
+    const n0 = parseFloat(String(v).replace(/[$,\s]/g, '')), n = gi && n0 >= 0 ? Math.round(n0 / 1.1 * 100) / 100 : n0; if (!(n >= 0)) return showToast('Not changed: type a cost like 145.60');
     try { const j = await authFetch('/bundle-builder/item-cost', { method: 'POST', body: JSON.stringify({ uuid, costEx: n }) }), w = j.would;
-      gpxMsgS = s; gpxMsg = '<b>Check:</b> ' + escHtml(w.name) + ' (' + escHtml(w.code) + '): cost ' + gpxM(w.before != null ? w.before : l.cost) + ' → <b>' + gpxM(w.costEx) + '</b> ex GST, in every bundle and quote that uses it. ServiceM8 is not changed.<button type="button" class="gpx-yes" data-gpxyes="' + s + ':' + escHtml(uuid) + ':' + w.costEx + '">✅ Yes, keep this cost</button>'; } catch (err) { gpxMsgS = s; gpxMsg = '⚠️ ' + escHtml(err.message); }
+      gpxMsgS = s; gpxMsg = '<b>Check:</b> ' + escHtml(w.name) + ' (' + escHtml(w.code) + '): cost ' + gpxM((w.before != null ? w.before : l.cost) * (giOn() ? 1.1 : 1)) + ' → <b>' + gpxM(w.costEx * (giOn() ? 1.1 : 1)) + '</b>' + giT('', ' ex GST') + ', in every bundle and quote that uses it. ServiceM8 is not changed.<button type="button" class="gpx-yes" data-gpxyes="' + s + ':' + escHtml(uuid) + ':' + w.costEx + '">✅ Yes, keep this cost</button>'; } catch (err) { gpxMsgS = s; gpxMsg = '⚠️ ' + escHtml(err.message); }
     gpxOpen[s] = true; return redo(s);
   }
   if (d.gpxyes) {
     const [s, uuid, v] = d.gpxyes.split(':'); t.disabled = true; gpxMsgS = s; gpxMsg = '⏳ Keeping it and working the costs out again (about 10 seconds)…'; redo(s);
     try { const j = await authFetch('/bundle-builder/item-cost', { method: 'POST', body: JSON.stringify({ uuid, costEx: Number(v), confirm: true }) });
-      gpxMsg = '✓ Cost kept: ' + gpxM(Number(v)) + ' ex GST. <button type="button" class="gpx-cost" data-gpxundo="' + s + ':' + j.eventId + '">↩ Undo</button>'; await gpxReload(uuid, Number(v)); } catch (err) { gpxMsg = '⚠️ ' + escHtml(err.message); }
+      gpxMsg = '✓ Cost kept: ' + gpxM(Number(v) * (giOn() ? 1.1 : 1)) + giT('.', ' ex GST.') + ' <button type="button" class="gpx-cost" data-gpxundo="' + s + ':' + j.eventId + '">↩ Undo</button>'; await gpxReload(uuid, Number(v)); } catch (err) { gpxMsg = '⚠️ ' + escHtml(err.message); }
     gpxMsgS = s; return redo(s);
   }
   if (d.gpxundo) { const [s, id] = d.gpxundo.split(':'); gpxMsgS = s; gpxMsg = '⏳ Undoing and working the costs out again…'; redo(s); try { await authFetch('/bundle-builder/item-cost/undo', { method: 'POST', body: JSON.stringify({ eventId: id }) }); gpxMsg = '✓ Undone: the cost before is back.'; await gpxReload(null); } catch (err) { gpxMsg = '⚠️ ' + escHtml(err.message); } gpxMsgS = s; return redo(s); }
 }, true);
+// ── GST_INC (Matt 29 Dec 2026): How this is worked out, in prices INCLUDING GST (the GP is the same number: worked out ex
+// GST behind the scenes). Sale and costs inc GST, labour as it is (no GST on wages); the GST passed to the ATO (the GST in
+// the sale less the GST in the costs) comes off, so profit = sale − costs − GST to the ATO (the same profit as Xero's).
+function giFrom(t) { return String(t || '').replace(/\s*cost ex GST/i, ' cost').replace(/\s*inc GST ÷ 1\.1/i, '').replace(/\s*\bex GST\b/gi, ''); }
+function giGpxHtml(s) {
+  const x = gpxCtx(s); if (!x) return ''; const w = gpxWork(x);
+  const rows = w.rows.map(r => ({ l: r.l, f: giC(r.l), total: r.total })).map(r => ({ ...r, inc: brR2(r.total * r.f) }));   // every figure to the cent, so it adds up on paper
+  const costInc = brR2(rows.reduce((t, r) => t + r.inc, 0)), costGst = brR2(costInc - brR2(w.cost)), saleInc = brR2(w.sale - w.eqInc), saleGst = brR2(saleInc - brR2(w.saleJ)), ato = brR2(saleGst - costGst), profit = brR2(saleInc - costInc - ato);
+  let h = '<div class="gpx" id="gpx-' + s + '"><h4>How this is worked out</h4><div class="f">All prices include GST. Labour has no GST (wages).</div>'
+    + '<div class="r"><span>Price</span><span>' + gpxM(w.sale) + '</span></div>';
+  if (w.eq.length) h += '<div class="eq">Hot water: the unit is set aside (its sale and cost are left out): ' + w.eq.map(l => escHtml(l.name) + ' sale ' + gpxM(gpxEqInc(l)) + ' (its Reece sell price), cost ' + gpxM(l.cost * l.qty * 1.1)).join('; ') + '</div><div class="r"><span>Sale counted (the price less the unit ' + gpxM(w.eqInc) + ')</span><span>' + gpxM(saleInc) + '</span></div>';
+  h += '<h4>Costs</h4>';
+  for (const r of rows) { const l = r.l, ck = l.check && !(l.source === 'set'), own = realRole() === 'owner' || (CURRENT_USER && CURRENT_USER.canManageUsers);
+    h += '<div class="r"><span>' + escHtml(l.name || l.code || '(no name)') + (l.code ? ' <span class="f">' + escHtml(l.code) + '</span>' : '') + '<br><span class="f">' + brR2(l.qty) + ' × ' + gpxM(l.cost * r.f) + (r.f === 1 ? ' (no GST on wages)' : '') + (l.from ? ' · ' + escHtml(giFrom(l.from)) : '') + '</span>'
+      + (ck ? '<br><span class="ck">⚠️ check this cost: not in the Reece price file</span>' : '') + (own && l.uuid && (s === 'card' || s === 'br') && !l.labour && !brKind(l, false).startsWith('lab') ? '<br><button type="button" class="gpx-cost" data-gpxcost="' + s + ':' + escHtml(l.uuid) + '">✏️ Set the real cost</button>' : '') + '</span><span>' + gpxM(r.inc) + '</span></div>'; }
+  h += '<div class="r t"><span>Total cost</span><span>' + gpxM(costInc) + '</span></div>'
+    + '<div class="r"><span>GST to the ATO = GST in the sale ' + gpxM(saleGst) + ' − GST in the costs ' + gpxM(costGst) + '</span><span>' + gpxM(ato) + '</span></div>'
+    + '<div class="r t"><span>Profit = ' + gpxM(saleInc) + ' − ' + gpxM(costInc) + ' − ' + gpxM(ato) + '</span><span>' + gpxM(profit) + '</span></div>'
+    + '<div class="r t"><span>GP = profit ÷ (sale − its GST) = ' + gpxM(profit) + ' ÷ (' + gpxM(saleInc) + ' − ' + gpxM(saleGst) + ')</span><span>' + gpxP(w.gp) + '</span></div>'
+    + '<div class="f">Target ' + Math.round(w.T * 100) + '%.' + (w.want != null && w.gp != null && w.gp < w.T - 1e-9 ? ' The price that gives ' + Math.round(w.T * 100) + '%: ' + gpxM(w.want) + ' (rounded up to $5 for the raise).' : '') + '</div>';
+  if (gpxMsg && gpxMsgS === s) h += '<div class="gpx-msg">' + gpxMsg + '</div>';
+  return h + '</div>';
+}
+function giGpxQuoteHtml() {
+  const g = calcGP(), q = giQuoteGst(), rows = [];
+  for (const { i, one, r } of q.rows) {
+    const sale = (one.sellInc || 0) + (one.eSellInc || 0), c = one.cost * (1 + 0.1 * r) + (one.eCost || 0) * 1.1;
+    const why = i.type === 'bundle' ? 'bundle: the cost of its parts' + (one.eCost ? ' (unit set aside: ' + gpxM(one.eCost * 1.1) + ')' : '') : i.type === 'labour' ? (r > 0 ? 'materials at their own cost' : 'labour at cost (no GST on wages)') : r > 0 ? 'product cost' : 'product cost (GST free)';
+    rows.push('<div class="r"><span>' + escHtml(String(i.name || '').slice(0, 70)) + '<br><span class="f">sale ' + gpxM(sale) + ' · ' + why + (!(one.cost + (one.eCost || 0) > 0) && i.type !== 'labour' ? ' · <b class="ck">no cost known: left out</b>' : '') + '</span></span><span>' + gpxM(c) + '</span></div>'); }
+  const costInc = brR2(g.cost + q.costGst), cg = brR2(costInc - brR2(g.cost)), saleGst = brR2(brR2(g.sellInc) - brR2(g.sellEx)), ato = brR2(saleGst - cg), profit = brR2(brR2(g.sellInc) - costInc - ato), d = (g.sellExFull - g.sellEx) * 1.1;
+  return '<div class="gpx" id="gpx-quote"><h4>How this is worked out</h4><div class="f">All prices include GST. Labour has no GST (wages).</div>' + rows.join('')
+    + (g.eSellEx ? '<div class="eq">Major equipment set aside: sale ' + gpxM(g.eSellInc) + ', cost ' + gpxM(g.eCost * 1.1) + ' (left out of the Job GP)</div>' : '')
+    + '<div class="r t"><span>Sale' + (d > 0.005 ? ', less the discount ' + gpxM(d) : '') + '</span><span>' + gpxM(g.sellInc) + '</span></div><div class="r t"><span>Total cost</span><span>' + gpxM(costInc) + '</span></div>'
+    + '<div class="r"><span>GST to the ATO = GST in the sale ' + gpxM(saleGst) + ' − GST in the costs ' + gpxM(cg) + '</span><span>' + gpxM(ato) + '</span></div>'
+    + '<div class="r t"><span>Profit = ' + gpxM(g.sellInc) + ' − ' + gpxM(costInc) + ' − ' + gpxM(ato) + '</span><span>' + gpxM(profit) + '</span></div>'
+    + '<div class="r t"><span>GP = profit ÷ (sale − its GST)</span><span>' + gpxP(ipdGp(g.sellEx, g.cost)) + '</span></div>'
+    + (g.hasBundle ? '<div class="f ck">⚠️ ' + g.bundlesNoCost + ' bundle(s) with a part that has no cost are left out.</div>' : '') + '</div>';
+}
+// the words: "inc GST" after a figure goes (every figure is inc GST); the $550 major equipment line shows its inc GST $605
+const GI_SKIP = /^(SCRIPT|STYLE|TEXTAREA|INPUT|SELECT|OPTION|PRE|CODE)$/;
+function giWords(t) {
+  let o = t.replace(/\s*\((?:inc|incl\.?|including) GST\)/gi, '').replace(/\s*\binc(?:l\.)? GST\b/gi, '');
+  const e = typeof eqMin === 'function' ? eqMin() : 550; if (o.indexOf('$' + e + '+') >= 0) o = o.split('$' + e + '+').join('$' + Math.round(e * 1.1) + '+');
+  return o;
+}
+function giText(root) {
+  if (!root) return; if (root.nodeType === 3) { const p = root.parentNode; if (p && !GI_SKIP.test(p.nodeName) && !(p.closest && p.closest('.gi-keep,[contenteditable="true"]')) && /GST|\$\d+\+/.test(root.nodeValue)) { const n = giWords(root.nodeValue); if (n !== root.nodeValue) root.nodeValue = n; } return; }
+  if (root.nodeType !== 1 || GI_SKIP.test(root.nodeName) || (root.closest && root.closest('.gi-keep'))) return;
+  const tw = document.createTreeWalker(root, NodeFilter.SHOW_TEXT); let n; const L = []; while ((n = tw.nextNode())) L.push(n); for (const x of L) giText(x);
+  if (root.title && /GST/.test(root.title)) root.title = giWords(root.title);
+}
+// a box that keeps ex GST (data-gix): a twin box shows and takes inc GST; the real box (hidden) gets the ex GST amount
+function giBox(real) {
+  if (!real || real.dataset.gixDone) return; real.dataset.gixDone = '1';
+  const tw = document.createElement('input'); tw.type = 'number'; tw.setAttribute('inputmode', 'decimal'); tw.min = '0'; tw.step = '0.01'; tw.className = real.className; tw.setAttribute('data-gitwin', '1');
+  if (real.placeholder) tw.placeholder = real.placeholder; tw.setAttribute('aria-label', (real.closest('label') ? real.closest('label').textContent : '').trim() || 'Amount');
+  const show = () => { const v = String(Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').get.call(real)).trim(); tw.value = v === '' || !isFinite(Number(v)) ? '' : String(Math.round(Number(v) * 110) / 100); };
+  show(); real.style.display = 'none'; real.after(tw);
+  tw.addEventListener('input', e => { e.stopPropagation(); const v = String(tw.value).trim(); real.value = v === '' || !isFinite(Number(v)) ? '' : String(Math.round(Number(v) / 1.1 * 10000) / 10000); real.dispatchEvent(new Event('input', { bubbles: true })); });
+  tw.addEventListener('change', e => { e.stopPropagation(); real.dispatchEvent(new Event('change', { bubbles: true })); });
+  const d = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value');   // the code sets the real box: the twin follows
+  Object.defineProperty(real, 'value', { configurable: true, get() { return d.get.call(this); }, set(v) { d.set.call(this, v); if (document.activeElement !== tw) show(); } });
+}
+let giObs = null;
+function giApply() {
+  const on = giOn(); document.body.classList.toggle('gi-on', on);
+  if (!document.getElementById('gi-style')) { const st = document.createElement('style'); st.id = 'gi-style';
+    st.textContent = '.gi-on .gi-hide{display:none!important}.gi-on #screen-quote::before,.gi-on #screen-search::before,.gi-on #screen-guide::before,.gi-on #screen-labour::before,.gi-on #screen-stock::before,.gi-on #hub-sheet .hub-sheet-in::before,.gi-on #bb-back .bb-body::before,.gi-on #bcy-in::before'
+      + '{content:"All prices include GST";display:block;width:max-content;max-width:calc(100% - 16px);margin:4px auto;font-size:13px;font-weight:700;color:#1f2937;background:#fff;border:1px solid #cbd5e1;border-radius:10px;padding:2px 10px;text-align:center}';
+    document.head.appendChild(st); }
+  if (!on) { if (giObs) { giObs.disconnect(); giObs = null; } return; }
+  matInc = true; guideInc = true;   // inc GST is the only way to type a cost
+  giText(document.body); document.querySelectorAll('input[data-gix]').forEach(giBox);
+  if (!giObs) { giObs = new MutationObserver(ms => { if (!giOn()) return; for (const m of ms) { if (m.type === 'characterData') giText(m.target); else for (const n of m.addedNodes) { giText(n); if (n.nodeType === 1) { if (n.matches && n.matches('input[data-gix]')) giBox(n); if (n.querySelectorAll) n.querySelectorAll('input[data-gix]').forEach(giBox); } } } });
+    giObs.observe(document.body, { childList: true, subtree: true, characterData: true }); }
+}
 async function gpxReload(uuid, v) {   // the bundle costs again (the server worked them out again), and the open edit's lines
   const i = brCur(); for (const k of Object.keys(brInside)) delete brInside[k]; if (i) await brLoadInside(i, true);
   if (brEd && i && brEd.id === i.id && brInside[i.id] && brInside[i.id].parts) for (const l of brEd.lines) { const p = brInside[i.id].parts.find(x => x.uuid && x.uuid === l.uuid); if (p) { l.cost = p.cost; l.from = p.from; l.check = p.check; l.source = p.source; } }
