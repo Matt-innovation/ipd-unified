@@ -6522,6 +6522,7 @@ const HOME_ACTIONS = [
     red: true, badge: () => (typeof tkFull === 'function' && tkFull() && tkData.counts.overdue ? tkData.counts.overdue + ' overdue' : '') },   // TASKS_FULL: red overdue count
   { id: 'bundlereview', icon: '🧾', label: 'Bundle review', desc: 'One bundle at a time: Keep, Switch off, Split it up, Fix labour', roles: ['owner'], needsBR: true, go: () => brOpen(),
     badge: () => (typeof brCfg !== 'undefined' && brCfg && brCfg.waiting ? brCfg.waiting + ' to decide' : '') },   // BUNDLE_REVIEW (Matt 14 Dec)
+  { id: 'reeceupdate', icon: '🔄', label: 'Reece price update', desc: 'Load Reece\'s new price file, check, then the green Yes', roles: ['owner'], needsRU: true, go: () => ruOpen() },   // REECE_UPDATE (Matt 30 Dec)
   { id: 'users', icon: '👥', label: 'Manage users', desc: 'Add, change or remove people', roles: ['owner'], needsManage: true, go: () => openUsers() },
   { id: 'preports', icon: '📝', label: 'Reports', desc: 'Plumbing reports: what we found, photos, PDF', roles: ['owner'], needsPR: true, go: () => prOpen() },
   { id: 'quotes', icon: '🗂', label: 'Quotes', desc: 'Find any quote, its versions and status', roles: ALL_ROLES, needsQuotes: true, go: () => qpOpen() },
@@ -6546,6 +6547,7 @@ function homeAllowed(a) {
   if (a.needsHub && !(typeof hubOn === 'function' && hubOn())) return false;
   if (typeof hubTileOk === 'function' && !hubTileOk(a.id)) return false;   // STAFF_HUB: only what their access ticks allow
   if (!a.roles.includes(homeRole() === 'admin' ? 'owner' : homeRole())) return false;
+  if (a.needsRU) return !homeViewAs && typeof ruOn === 'function' && ruOn();   // REECE_UPDATE: owners on the switch
   if (a.needsBR) return typeof brOn === 'function' && brOn();   // BUNDLE_REVIEW: owners on the switch
   if (a.needsPR) return !homeViewAs && typeof prOn === 'function' && prOn();   // REPORTS (owners)
   if (a.needsManage) return canManage() && !homeViewAs;
@@ -14765,6 +14767,95 @@ function prQeLine(body) {
 // ── BUNDLE REVIEW (Matt 14 Dec) ── one bundle at a time, big buttons. Owners on the BUNDLE_REVIEW switch only.
 // Each tap only RECORDS the decision (server /bundle-review/decide). Nothing changes in ServiceM8 or in our bundles here.
 let brCfg = null, brData = null, brPos = 0, brShowDone = false;
+// ── REECE_UPDATE (Matt 30 Dec 2026; off = no tile, as before) ─────────────────────────────────────────────────────
+// 🔄 Reece price update (owners): load Reece's new account price file, see every product whose cost and guide price
+// would change (before and after), then the green Yes. A backup is kept first, each write is read back, and Undo puts
+// the old values back. Nothing changes in ServiceM8 before the green Yes. Labour, our own items, other suppliers, the
+// flagged and protected products and major equipment are never in the list (the server applies the hard rules).
+let ruSt = null, ruPlan = null, ruMsg = '', ruBusy = false, ruConfirm = '', ruAll = false, ruPoll = null;
+function ruOn() { return !!(CURRENT_USER && CURRENT_USER.role === 'owner' && typeof cqFeat !== 'undefined' && cqFeat && cqFeat.reeceUpdate); }
+const ruM = v => '$' + Number(v || 0).toLocaleString('en-AU', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+function ruStyle() {
+  if (document.getElementById('ru-style')) return; const st = document.createElement('style'); st.id = 'ru-style';
+  st.textContent = '#ru-root{font-size:17px;color:#111827;max-width:100%;overflow-wrap:anywhere}.ru-card{border:2px solid #e5e7eb;border-radius:14px;padding:12px;margin:0 0 12px;background:#fff}'
+    + '.ru-big{display:block;width:100%;min-height:56px;border:0;border-radius:14px;font:800 18px inherit;font-family:inherit;cursor:pointer;margin:8px 0 0;background:#1d4ed8;color:#fff}.ru-yes{background:#15803d}.ru-ghost{background:#fff;color:#111827;border:2px solid #9ca3af}'
+    + '.ru-file{display:block;width:100%;min-height:56px;font-size:17px;margin:8px 0 0}.ru-note{font-size:15px;color:#4b5563;margin:6px 0 0}.ru-msg{background:#eff6ff;border:2px solid #93c5fd;border-radius:12px;padding:10px 12px;margin:0 0 12px}'
+    + '.ru-row{border-bottom:1px solid #e5e7eb;padding:8px 0}.ru-row b{display:block}.ru-row small{color:#4b5563}.ru-ba{display:grid;grid-template-columns:auto 1fr 1fr;gap:2px 10px;font-size:16px;margin-top:4px}.ru-up{color:#b91c1c}.ru-dn{color:#15803d}'
+    + '.ru-steps{margin:6px 0 0 20px;padding:0}.ru-steps li{margin:4px 0}';
+  document.head.appendChild(st);
+}
+async function ruOpen() {
+  ruStyle(); ruPlan = null; ruMsg = ''; ruConfirm = ''; ruAll = false;
+  hubSheet('<div class="hub-sh-head"><button class="k-btn ghost" data-close>✕ Close</button><b>🔄 Reece price update</b></div><div id="ru-root"><div class="ru-note">Loading…</div></div>');
+  const sh = document.getElementById('hub-sheet'); if (sh && !sh.dataset.ru) { sh.dataset.ru = '1'; sh.addEventListener('click', ruClick); sh.addEventListener('change', ruChange); }
+  await ruLoad();
+}
+async function ruLoad() {
+  try { ruSt = await authFetch('/reece-update/status'); } catch (e) { ruSt = { error: e.message }; }
+  if (ruSt && ruSt.upload && !ruPlan && !(ruSt.run && ruSt.run.running)) { try { ruPlan = await authFetch('/reece-update/plan'); } catch (e) { ruPlan = { error: e.message }; } }
+  if (ruSt && ruSt.run && ruSt.run.running) ruWatch();
+  ruRender();
+}
+function ruStepsHtml() {
+  return '<ol class="ru-steps"><li>On your phone or computer, sign in to your Reece trade account (reece.com.au, maX).</li><li>Find the <b>price file</b> download (in maX it is with your account pricing). Choose <b>CSV</b> and <b>all products</b>.</li>'
+    + '<li>Keep Reece\'s own file name (it has the month and year, for example <b>…_January_2027.csv</b>).</li><li>Come back here and tap <b>📂 Choose the new Reece file</b>.</li></ol>'
+    + '<div class="ru-note">If you can\'t find it, ask your Reece branch or maX support for "my account price file as a CSV". Your Reece login is never asked for or kept here.</div>';
+}
+function ruRender() {
+  const root = document.getElementById('ru-root'); if (!root) return; const s = ruSt || {};
+  if (s.error) { root.innerHTML = '<div class="ru-msg">Could not load: ' + escHtml(s.error) + '</div>'; return; }
+  let h = ruMsg ? '<div class="ru-msg">' + ruMsg + '</div>' : '';
+  h += '<div class="ru-card"><b>Reece file in use: ' + escHtml((s.current && s.current.month) || '?') + '</b>'
+    + (s.upload ? '<div class="ru-note">New file loaded: <b>' + escHtml(s.upload.month) + '</b> (' + s.upload.count + ' products), ' + new Date(s.upload.at).toLocaleString('en-AU', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' }) + '</div>' : '<div class="ru-note">No new file loaded yet.</div>')
+    + '<label class="ru-big ru-ghost" style="text-align:center;line-height:52px;margin-top:10px">📂 Choose the new Reece file<input type="file" accept=".csv,text/csv" id="ru-file" style="display:none"></label>'
+    + '<details style="margin-top:8px"><summary style="min-height:44px;font-weight:700;cursor:pointer">How to get the file from Reece</summary>' + ruStepsHtml() + '</details></div>';
+  const run = s.run;
+  if (run && run.running) h += '<div class="ru-card"><b>' + (run.kind === 'update' ? 'Updating' : 'Putting back') + ': ' + run.done + ' of ' + run.total + '</b><div class="ru-note">Each product is read back after it is written. You can close this; it carries on.</div></div>';
+  else if (run) h += '<div class="ru-card"><b>Last ' + (run.kind === 'update' ? 'update' : escHtml(run.kind)) + ': ' + run.done + ' of ' + run.total + ' done</b>' + (run.failed ? '<div class="ru-note ru-up">' + run.failed + ' failed</div>' : '') + (run.skippedChanged ? '<div class="ru-note">' + run.skippedChanged + ' not changed: someone changed them since</div>' : '') + (run.stopped ? '<div class="ru-note ru-up">' + escHtml(run.stopped) + '</div>' : '')
+    + (run.kind === 'update' ? (ruConfirm === 'undo' ? '<div class="ru-note"><b>Put the old cost and price back on these products?</b> Only products nobody changed since are put back.</div><button class="ru-big ru-yes" data-ru="undo-yes">✅ Yes, put the old prices back</button><button class="ru-big ru-ghost" data-ru="cancel">Cancel</button>' : '<button class="ru-big ru-ghost" data-ru="undo">↩ Undo this update</button>') : '') + '</div>';
+  const p = ruPlan;
+  if (p && p.error) h += '<div class="ru-msg">' + escHtml(p.error) + '</div>';
+  else if (p && !(run && run.running)) {
+    const sk = p.skipped || {}, n = p.items.length;
+    h += '<div class="ru-card"><b>' + (n ? n + ' product' + (n === 1 ? '' : 's') + ' would change' : 'Nothing would change: ServiceM8 already matches this file') + '</b><div class="ru-note">From the ' + escHtml(p.file.month) + ' file. All prices include GST. Cost = Reece cost; sell = markup guide on that cost.</div>'
+      + '<div class="ru-note">Left as they are: ' + [[sk.protected, 'flagged or protected'], [sk.major, 'major equipment ($605+)'], [sk.labour, 'labour'], [sk.notInFile, 'not in the file'], [sk.same, 'already right']].filter(x => x[0]).map(x => x[0] + ' ' + x[1]).join(' · ') + '. Our own and other suppliers\' items are never included.</div>';
+    if (p.bundles && p.bundles.length) h += '<details style="margin-top:8px"><summary style="min-height:44px;font-weight:700;cursor:pointer">Bundles with these parts (' + p.bundles.length + ')</summary>' + p.bundles.slice(0, 60).map(b => '<div class="ru-row">' + escHtml(b.code) + ' · ' + b.parts + ' part' + (b.parts === 1 ? '' : 's') + ' · parts total ' + (b.change >= 0 ? '+' : '−') + ruM(Math.abs(b.change)) + '</div>').join('') + '<div class="ru-note">Bundle prices are not changed here; check them in Bundle review.</div></details>';
+    const L = ruAll ? p.items : p.items.slice(0, 40);
+    h += L.map(i => '<div class="ru-row"><b>' + escHtml(i.name) + '</b><small>' + escHtml(i.code) + ' · guide ' + escHtml(i.band) + '</small><div class="ru-ba"><span></span><span>Now</span><span>New</span><span>Cost</span><span>' + ruM(i.costIncOld) + '</span><span class="' + (i.costIncNew > i.costIncOld ? 'ru-up' : 'ru-dn') + '">' + ruM(i.costIncNew) + '</span><span>Sell</span><span>' + ruM(i.priceIncOld) + '</span><span class="' + (i.new.price > i.priceIncOld ? 'ru-up' : 'ru-dn') + '">' + ruM(i.new.price) + '</span></div></div>').join('');
+    if (!ruAll && n > 40) h += '<button class="ru-big ru-ghost" data-ru="all">Show all ' + n + '</button>';
+    if (n) h += ruConfirm === 'apply' ? '<div class="ru-msg"><b>Update ' + n + ' products in ServiceM8 now?</b> A backup of the old cost and price is kept first, each one is read back, and ↩ Undo puts them back.</div><button class="ru-big ru-yes" data-ru="apply-yes">✅ Yes, update ' + n + ' products</button><button class="ru-big ru-ghost" data-ru="cancel">Cancel</button>'
+      : '<button class="ru-big ru-yes" data-ru="apply">Update these ' + n + ' products…</button>';
+    h += '</div>';
+  }
+  root.innerHTML = h;
+}
+async function ruChange(e) {
+  if (e.target.id !== 'ru-file' || !e.target.files || !e.target.files[0] || ruBusy) return;
+  const f = e.target.files[0]; ruBusy = true; ruMsg = 'Reading ' + escHtml(f.name) + '…'; ruRender();
+  try { const csv = await f.text(); const j = await authFetch('/reece-update/upload', { method: 'POST', body: JSON.stringify({ name: f.name, csv }) });
+    ruMsg = '✓ Loaded the ' + escHtml(j.month) + ' file (' + j.count + ' products). Nothing has changed yet.'; ruPlan = null; ruConfirm = ''; }
+  catch (err) { ruMsg = '⚠️ ' + escHtml(err.message); }
+  ruBusy = false; await ruLoad();
+}
+async function ruClick(e) {
+  const b = e.target.closest('[data-ru]'); if (!b || ruBusy) return; const k = b.dataset.ru;
+  if (k === 'all') { ruAll = true; return ruRender(); }
+  if (k === 'apply' || k === 'undo') { ruConfirm = k; return ruRender(); }
+  if (k === 'cancel') { ruConfirm = ''; return ruRender(); }
+  ruBusy = true;
+  try {
+    if (k === 'apply-yes') { const j = await authFetch('/reece-update/apply', { method: 'POST', body: JSON.stringify({ planId: ruPlan.planId, confirm: true }) }); ruMsg = j.nothing ? 'Nothing to change.' : 'Started: ' + j.total + ' products.'; }
+    if (k === 'undo-yes') { const j = await authFetch('/reece-update/undo', { method: 'POST', body: JSON.stringify({ runId: ruSt.run.runId, confirm: true }) }); ruMsg = 'Putting back ' + j.total + ' products.'; }
+  } catch (err) { ruMsg = '⚠️ ' + escHtml(err.message); }
+  ruBusy = false; ruConfirm = ''; ruPlan = null; await ruLoad();
+}
+function ruWatch() {
+  if (ruPoll) return;
+  ruPoll = setInterval(async () => {
+    if (!document.getElementById('ru-root')) { clearInterval(ruPoll); ruPoll = null; return; }
+    try { const j = await authFetch('/reece-update/run'); if (j.run && ruSt) ruSt.run = j.run; if (!j.run || !j.run.running) { clearInterval(ruPoll); ruPoll = null; ruPlan = null; return ruLoad(); } ruRender(); } catch (e) {}
+  }, 2000);
+}
 function brOn() { return !!(CURRENT_USER && brCfg && brCfg.on && (typeof homeViewAs === 'undefined' || !homeViewAs)); }
 async function brLoadCfg() {
   brCfg = null;
