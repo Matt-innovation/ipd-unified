@@ -8250,7 +8250,7 @@ document.addEventListener('input', e => {
 // ── REPORT A PROBLEM ─────────────────────────────────────────────────────────
 // Logged-in staff only. Their words plus what the app knows (screen, version, phone, recent errors and — if
 // ticked — the job number and quote lines). Saved on our server and emailed to Matt. Never to ServiceM8.
-const APP_VERSION = '2026-12-30d pilot';   // bump on every release: logged-in phones see the change and refresh (nvCheck)
+const APP_VERSION = '2026-12-30e pilot';   // bump on every release: logged-in phones see the change and refresh (nvCheck)
 const RP_ERRORS = [];
 window.addEventListener('error', e => { RP_ERRORS.push(new Date().toISOString().slice(11, 19) + ' ' + String(e.message || 'error').slice(0, 200) + (e.filename ? ' @' + String(e.filename).split('/').pop() + ':' + e.lineno : '')); if (RP_ERRORS.length > 20) RP_ERRORS.shift(); });
 window.addEventListener('unhandledrejection', e => { RP_ERRORS.push(new Date().toISOString().slice(11, 19) + ' ' + String((e.reason && e.reason.message) || e.reason || 'rejected').slice(0, 200)); if (RP_ERRORS.length > 20) RP_ERRORS.shift(); });
@@ -16830,6 +16830,223 @@ async function ppKeep(i, keepX) {
   for (const n of notes) ppNote(i, n);
   await ppReload(i);
 }
+// ── PARTS_EDIT, second release (Matt 30 Dec 2026): the same Parts layout in 📄 Copy this bundle (also each ✂️ split part,
+// which opens in the Copy screen) and the Bundle builder. Every line: Qty, Cost each, Markup %, Sell each (inc GST; labour no
+// GST), the line's cost and sell; cost → sell at the markup, markup → sell, sell → markup; 🎯 Use guide (Reece price-file
+// products only, never labour / own / other suppliers / the protected list); 🔎 Check Reece price (a line, or the whole
+// bundle). The bundle's price and GP stay pinned at the top. A cost changed here is kept for THIS bundle only, after Create /
+// Publish and the green Yes. "Also update this product's cost and price everywhere" (per edited product line) is listed in
+// the green Yes check and only then written (backup, read back, Undo). Off = everything as before.
+const pqLines = s => (s === 'bcy' ? (bcyEd ? bcyEd.lines : []) : (typeof bbForm !== 'undefined' && bbForm ? bbForm.parts.map(pqView) : []));
+const pqRootSel = { bcy: '#bcy-back', bb: '#bb-back' }, pqAttr = { bcy: 'bcyline', bb: 'pqpart' }, pqI = s => ({ id: 'pq-' + s });
+// a Bundle builder part seen as a line (cost ex GST / sell inc GST, as the other screens): the same object underneath
+const pqViews = new WeakMap();
+function pqView(p) {
+  let v = pqViews.get(p); if (v) return v;
+  v = { get key() { return 'p' + bbForm.parts.indexOf(p); }, get code() { return p.code; }, get name() { return p.name; }, get uuid() { return p.uuid || ''; }, set uuid(x) { p.uuid = x; },
+    get qty() { return Number(p.qty) || 0; }, set qty(x) { p.qty = x; }, get cost() { return Number(p.costEx) || 0; }, set cost(x) { p.costEx = x; }, get sell() { return Number(p.sellInc) || 0; }, set sell(x) { p.sellInc = x; },
+    get gstFree() { return !!p.gstFree; }, set gstFree(x) { p.gstFree = x; }, get edited() { return !!p.edited; }, set edited(x) { p.edited = x; }, get ppAll() { return !!p.ppAll; }, set ppAll(x) { p.ppAll = x; },
+    get ppTouched() { return !!p.ppTouched; }, set ppTouched(x) { p.ppTouched = x; }, get ppCost() { return !!p.ppCost; }, set ppCost(x) { p.ppCost = x; }, get src() { return p.src; }, get source() { return p.from === 'cost set for this bundle' ? 'bundle' : ''; }, removed: false, added: false };
+  pqViews.set(p, v); return v;
+}
+// the check (Reece file, product in ServiceM8, guide), per screen; again when a line with a new code turns up
+const pqAsked = { bcy: new Set(), bb: new Set() };
+function pqReset(s) { delete ppChk[pqI(s).id]; delete ppAll[pqI(s).id]; pqAsked[s] = new Set(); for (const k of Object.keys(ppShow)) if (k.startsWith(pqI(s).id + '|')) delete ppShow[k]; }
+async function pqLoad(s, fresh) {
+  if (!ppOn()) return; const id = pqI(s).id, L = pqLines(s).filter(l => !l.removed && (l.code || l.uuid)); if (!L.length) return;
+  const cur = ppChk[id]; if (cur && cur.loading) return;
+  if (!fresh && cur && cur.data && L.every(l => pqAsked[s].has(String(l.code || '').trim() + '|' + (l.uuid || '')))) return;
+  ppChk[id] = { ...(cur || {}), loading: true };
+  for (const l of L) pqAsked[s].add(String(l.code || '').trim() + '|' + (l.uuid || ''));
+  try { const j = await authFetch('/parts-edit/check', { method: 'POST', body: JSON.stringify({ fresh: !!fresh, lines: L.map(l => ({ uuid: l.uuid || '', code: l.code || '', name: l.name || '' })) }) });
+    ppChk[id] = { data: j, at: Date.now() };
+    for (const l of pqLines(s)) { const x = ppInfo(pqI(s), l); if (!x) continue; if (!l.uuid && x.uuid) { l.uuid = x.uuid; pqAsked[s].add(String(l.code || '').trim() + '|' + x.uuid); } if (x.gstFree === true && !l.gstFree) l.gstFree = true; }
+  } catch (e) { ppChk[id] = { err: e.message }; }
+  pqRedraw(s);
+}
+function pqRedraw(s) { if (s === 'bcy') { if (bcyEd) { bcyKeep(); bcyRender(); } } else if (typeof bbForm !== 'undefined' && bbForm && bbTab === 'build') bbCalc(); }
+const pqBoxOk = l => !!l.uuid && !ppIsLab(l) && !ppIsAllow(l) && l.src !== 'hand' && ppOwner();
+function pqBoxHtml(s, l) {
+  if (l.removed || !pqBoxOk(l) || !l.ppTouched) return '';
+  const x = ppInfo(pqI(s), l), warn = x && (x.protected || x.kind === 'own' || x.active === false) ? '<br><span class="pp-flag">⚠️ ' + (x.protected ? 'On the protected / keep-as-is list.' : x.kind === 'own' ? 'Our own or another supplier\'s item.' : 'Switched off in ServiceM8.') + ' Tick only if you are sure.</span>' : '';
+  return '<label class="pp-box"><input type="checkbox" data-ppall="' + escHtml(l.key) + '"' + (l.ppAll ? ' checked' : '') + '><span>Also update this product\'s cost and price everywhere (in ServiceM8, for every bundle and quote). Only after the green Yes.' + warn + '</span></label>';
+}
+function pqRowHtml(s, l, tail) {
+  ppStyle(); const i = pqI(s), lab = ppIsLab(l), k = escHtml(l.key), dis = l.removed ? ' disabled' : '', mk = ppMk(l), cls = s === 'bcy' ? 'bcy-row' : 'bb-prow';
+  const box = (f, lbl, v) => '<label class="pp-f"><span class="pp-lt">' + lbl + '</span><input type="text" inputmode="decimal" autocomplete="off" data-pp="' + f + '" value="' + (v == null ? '' : v) + '" aria-label="' + lbl + ' for ' + escHtml(l.name || l.code || '') + '"' + dis + '></label>';
+  const src = l.src === 'hand' ? ' · typed in' : l.src === 'sm8' ? ' · from ServiceM8' : '';
+  let h = '<div class="' + cls + ' bs-row pp-row' + (l.removed ? ' br-gone gone' : '') + '" data-' + pqAttr[s] + '="' + k + '"><div class="pp-nm"><div class="br-rn"><b>' + escHtml(l.name || '(no name)') + '</b></div><div class="br-rc">' + escHtml(l.code || 'no code') + src + (l.swappedFrom ? ' · <b>swapped</b> (was ' + escHtml(l.swappedFrom) + ')' : '') + (l.added ? ' · <b>added</b>' : '') + (l.removed ? ' · <b>removed</b>' : '') + ' <span data-pptag>' + ppTags(i, l) + '</span></div>' + ppFlags(i, l) + '</div>';
+  h += '<label class="pp-f pp-q"><span class="pp-lt">' + (lab ? 'Hours' : 'Qty') + '</span><input type="text" inputmode="decimal" autocomplete="off" data-pp="qty" value="' + ppR2(l.qty) + '" aria-label="' + (lab ? 'Hours' : 'Quantity') + ' for ' + escHtml(l.name || l.code || '') + '"' + dis + '></label>';
+  h += '<div class="pp-fs">' + box('cost', lab ? 'Cost each (no GST)' : 'Cost each', ppCost(l).toFixed(2)) + box('mk', 'Markup %', mk == null ? '' : (Math.round(mk * 10) / 10)) + box('sell', 'Sell each', ppR2(l.sell).toFixed(2)) + '</div>';
+  h += '<div class="pp-tot" data-pplt>Line: cost <b>' + ppM(ppCost(l) * l.qty) + '</b> · sell <b>' + ppM(l.sell * l.qty) + '</b></div><div class="pp-wide">';
+  if (!l.removed) {
+    const x = ppInfo(i, l), acts = (x && x.guideOk ? '<button type="button" class="pp-b g" data-ppguide="' + k + '">🎯 Use guide</button>' : '') + (x && x.kind === 'reece' || (!x && /^(REC)?\d{3,9}(-\d+)?$/i.test(String(l.code || ''))) ? '<button type="button" class="pp-b" data-ppchk="' + k + '">🔎 Check Reece price</button>' : '');
+    const showCmp = ppShow[i.id + '|' + l.key] || ppAll[i.id];
+    h += (acts ? '<div class="pp-act">' + acts + '</div>' : '') + (showCmp && (!x || x.kind === 'reece') ? ppCmp(i, l).html : '') + '<div data-ppbox>' + pqBoxHtml(s, l) + '</div>';
+  }
+  return h + (tail || '') + '</div></div>';
+}
+function pqBarHtml(s) {
+  const i = pqI(s), c = ppChk[i.id], d = c && c.data, fl = d && d.file ? d.file.label : '';
+  let h = '<div class="pp-bar" id="pp-bar-' + s + '"><b>Parts: cost, markup and sell' + (typeof giOn === 'function' && giOn() ? ', all including GST</b> (labour has no GST).' : '</b> (cost ex GST, sell inc GST).') + ' Type in any box: the bundle price and GP at the top change as you type. A cost changed here is kept for this bundle only, after ' + (s === 'bcy' ? 'Create this bundle' : 'Publish / Update') + ' and the green Yes.'
+    + '<button type="button" class="pp-b" data-ppwhole="1">🔎 Check Reece prices for the whole bundle</button>';
+  if (c && c.err) h += '<div class="pp-flag">⚠️ Could not check: ' + escHtml(c.err) + '</div>';
+  if (ppAll[i.id] && d) {
+    const bad = [];
+    for (const l of pqLines(s).filter(l => !l.removed && l.qty > 0)) { const x = ppInfo(i, l); if (!x) continue; if (x.kind === 'reece') { const r = ppCmp(i, l); if (r.bad) bad.push('<div>' + escHtml(l.name) + ' (' + escHtml(l.code) + '): ' + (x.inFile ? 'cost differs from the file' : 'not in the file') + '</div>'); } if (x.active === false) bad.push('<div>' + escHtml(l.name) + ' (' + escHtml(l.code) + '): switched off in ServiceM8</div>'); }
+    h += '<div class="pp-sum">Reece price file used: <b>' + escHtml(fl || '?') + '</b>' + (d.file && d.file.date ? ' (' + escHtml(d.file.date) + ')' : '') + '. ' + (bad.length ? '<b>' + bad.length + ' to look at:</b>' + bad.join('') : '✓ Every Reece line matches the file (within 1%).') + '</div>';
+  } else if (fl) h += '<div class="pp-sum">Reece price file: ' + escHtml(fl) + '.</div>';
+  return h + '</div>';
+}
+function pqRefreshRow(s, row, l, skip) {
+  const i = pqI(s), mk = ppMk(l), set = (f, v) => { const n = row.querySelector('[data-pp="' + f + '"]'); if (n && f !== skip && document.activeElement !== n) n.value = v; };
+  set('cost', ppCost(l).toFixed(2)); set('mk', mk == null ? '' : Math.round(mk * 10) / 10); set('sell', ppR2(l.sell).toFixed(2)); set('qty', ppR2(l.qty));
+  const t = row.querySelector('[data-pplt]'); if (t) t.innerHTML = 'Line: cost <b>' + ppM(ppCost(l) * l.qty) + '</b> · sell <b>' + ppM(l.sell * l.qty) + '</b>';
+  const g = row.querySelector('[data-pptag]'); if (g) g.innerHTML = ppTags(i, l);
+  const b = row.querySelector('[data-ppbox]'); if (b) { const h = pqBoxHtml(s, l); if (b.innerHTML !== h) b.innerHTML = h; }
+}
+// keep the box being typed in across a redraw (a check or a guide price landing)
+function pqFocusKeep(s) { const a = document.activeElement, root = document.querySelector(pqRootSel[s]); if (!a || !root || !root.contains(a) || !a.dataset || !a.dataset.pp) return null; const row = a.closest('[data-' + pqAttr[s] + ']'); return row ? { k: row.getAttribute('data-' + pqAttr[s]), f: a.dataset.pp, v: a.value, st: a.selectionStart, en: a.selectionEnd } : null; }
+function pqFocusBack(s, keep) { if (!keep) return; const n = document.querySelector(pqRootSel[s] + ' [data-' + pqAttr[s] + '="' + CSS.escape(keep.k) + '"] [data-pp="' + keep.f + '"]'); if (!n) return; if (ppNum(n.value) === ppNum(keep.v)) n.value = keep.v; n.focus({ preventScroll: true }); try { n.setSelectionRange(keep.st, keep.en); } catch (e) {} }
+// ── 📄 Copy this bundle (and ✂️ split parts)
+const pqRowBcy0 = bsRowBcy;
+bsRowBcy = function (l) {
+  if (!ppOn()) return pqRowBcy0(l);
+  const o = pqRowBcy0(l), k = o.indexOf('<div class="bcy-btns">');   // its own Swap / Remove buttons and the swap search, unchanged
+  return pqRowHtml('bcy', l, k >= 0 ? o.slice(k, o.length - 6) : '');
+};
+const pqBcyLines0 = bcyLinesHtml;
+bcyLinesHtml = function () {
+  const h = pqBcyLines0(); if (!ppOn() || !bcyEd) return h; ppStyle();
+  return pqBarHtml('bcy') + h.replace(/(<div class="bcy-sec">[^<]*<\/div>)/g, '$1' + ppHead);
+};
+const pqBcyOpen0 = bcyOpen;
+bcyOpen = function () {
+  if (ppOn() && bcyEd) { pqReset('bcy'); for (const l of bcyEd.lines) if (!l.orig) l.orig = { qty: l.qty, sell: l.sell, cost: l.cost }; }
+  pqBcyOpen0();
+};
+const pqBcyRender0 = bcyRender;
+bcyRender = function () {
+  if (!ppOn()) return pqBcyRender0();
+  const keep = pqFocusKeep('bcy'); pqBcyRender0();
+  const back = document.getElementById('bcy-back'); if (!back || back.hidden || !bcyEd) return;
+  for (const x of back.querySelectorAll('.bsp-cost label')) x.remove();   // a split part's cost is typed in the line's own Cost box
+  if (bcyView !== 'check') { pqLoad('bcy'); pqFocusBack('bcy', keep); }
+};
+// the check screen lists the costs for this bundle and the products ticked "everywhere"; the green Yes keeps them
+function pqExtras(s) {
+  const i = pqI(s), costs = [], prods = [];
+  for (const l of pqLines(s)) { if (l.removed || !(l.qty > 0)) continue; const x = ppInfo(i, l);
+    if (l.ppAll && pqBoxOk(l) && l.ppTouched) { prods.push(l); continue; }
+    const def = x && x.defCostEx;   // a cost typed or taken here, or one the copied bundle had for itself
+    if (l.ppCost || (l.source === 'bundle' && !(def != null && Math.abs(ppR2(l.cost) - def) <= 0.005))) costs.push({ l, def }); }
+  return { costs, prods };
+}
+function pqCheckList(s, prev) {
+  const { costs, prods } = pqExtras(s), out = [];
+  for (const { l, def } of costs) out.push(l.name + ': cost ' + (def != null ? ppM(ppR2(def * ppF(l))) + ' → ' : '') + ppM(ppCost(l)) + ' each, for this bundle only (the product is not changed)' + (l.uuid ? '' : ' (not a ServiceM8 product yet: not kept)'));
+  for (const l of prods) { const w = (prev || {})[l.key]; out.push('ALSO IN SERVICEM8, everywhere: ' + l.name + ' (' + l.code + '): cost ' + (w && w.before ? ppM(w.before.costInc) : '') + ' → ' + ppM(ppCost(l)) + ', sell ' + (w && w.before ? ppM(w.before.sellInc) : '') + ' → ' + ppM(l.sell) + ' each. A backup of the old values is kept; Undo puts them back.' + (w && w.warn && w.warn.length ? ' ⚠️ ' + w.warn.join(' ') : '')); }
+  return out.length ? '<div class="pp-bar" id="pp-chk-' + s + '"><b>Costs and products</b><ul>' + out.map(x => '<li>' + escHtml(x) + '</li>').join('') + '</ul>These are kept only after the green Yes.</div>' : '';
+}
+async function pqPreview(s) {
+  const prev = {}; for (const l of pqExtras(s).prods) { try { const j = await authFetch('/parts-edit/product', { method: 'POST', body: JSON.stringify({ uuid: l.uuid, costEx: ppR2(l.cost), sellInc: ppR2(l.sell) }) }); prev[l.key] = j.would; } catch (err) { prev[l.key] = { before: null, warn: ['Could not check it: ' + err.message] }; } }
+  return prev;
+}
+const pqKeepX = s => { const x = pqExtras(s); return { costs: x.costs.filter(c => c.l.uuid).map(c => ({ uuid: c.l.uuid, code: c.l.code, name: c.l.name, costEx: ppR2(c.l.cost) })), prods: x.prods.map(l => ({ uuid: l.uuid, code: l.code, name: l.name, costEx: ppR2(l.cost), sellInc: ppR2(l.sell) })) }; };
+async function pqKeep(bundle, keepX) {
+  const notes = [];
+  if (keepX.costs.length && bundle) { try { const j = await authFetch('/parts-edit/bundle-costs', { method: 'POST', body: JSON.stringify({ bundle, costs: keepX.costs, confirm: true }) }); notes.push('✓ Cost' + (keepX.costs.length === 1 ? '' : 's') + ' kept for this bundle only: ' + keepX.costs.map(c => escHtml(c.name)).join(', ') + '. <button type="button" class="pp-b" data-ppundoc="' + escHtml(j.eventId) + '">↩ Undo the costs</button>'); } catch (err) { notes.push('⚠️ The costs were not kept: ' + escHtml(err.message)); } }
+  for (const p of keepX.prods) { try { const j = await authFetch('/parts-edit/product', { method: 'POST', body: JSON.stringify({ uuid: p.uuid, costEx: p.costEx, sellInc: p.sellInc, confirm: true }) }); notes.push('✓ ' + escHtml(p.name) + ' (' + escHtml(p.code) + ') updated in ServiceM8 and read back: cost ' + ppM(j.would.after.costInc) + ', sell ' + ppM(j.would.after.sellInc) + '. Backup kept. <button type="button" class="pp-b" data-ppundop="' + escHtml(j.eventId) + '">↩ Undo ' + escHtml(p.code) + '</button>'); } catch (err) { notes.push('⚠️ ' + escHtml(p.name) + ' was not changed in ServiceM8: ' + escHtml(err.message)); } }
+  return notes.length ? '<div class="pp-bar" id="pp-done">' + notes.join('<br>') + '</div>' : '';
+}
+const pqCreate0 = bcyCreate;
+bcyCreate = async function () { if (ppOn() && bcyEd) bcyEd.ppPrev = await pqPreview('bcy'); return pqCreate0(); };
+const pqCheck0 = bcyCheckHtml;
+bcyCheckHtml = function () {
+  const h = pqCheck0(); if (!ppOn() || !bcyEd) return h; const x = pqCheckList('bcy', bcyEd.ppPrev); if (!x) return h;
+  const k = h.indexOf('<button type="button" class="bcy-big go"'), k2 = k >= 0 ? k : h.indexOf('<button type="button" class="bcy-big ghost" data-bcyback'); return k2 >= 0 ? h.slice(0, k2) + x + h.slice(k2) : h + x;
+};
+// the green Yes (the same as before) and then the costs and products, only once the bundle is created and read back
+const pqYes0 = bcyYes;
+bcyYes = async function (btn) {
+  if (!ppOn() || !bcyEd) return pqYes0(btn);
+  const keepX = pqKeepX('bcy'); if (!keepX.costs.length && !keepX.prods.length) return pqYes0(btn);
+  btn.disabled = true; let j = null;
+  try { j = await authFetch('/bundle-builder/drafts/' + bcyEd.draftId + '/publish', { method: 'POST', body: JSON.stringify({ confirm: true }) });
+    if (j.waiting) bcyMsg = '<div class="bcy-warn">⏳ <b>Ready; waiting for Matt’s OK to create in ServiceM8.</b> Nothing was written. The draft is saved in the app. The costs and products were not changed.</div>';
+    else if (j.live) { bcyMsg = '<div class="bcy-ok">✓ Created in ServiceM8 as ' + escHtml(bcyEd.code.toUpperCase()) + ' and checked. Backup kept. Only new quotes use it.<button type="button" class="bcy-small" data-bcyundo="' + escHtml(j.eventId) + '">↩ Undo (switch it off)</button></div>'; try { localStorage.removeItem('bcyEd'); } catch (e) {} }
+    else bcyMsg = '<div class="bcy-ok">✓ Saved to the test copy only (live bundle updates are off). ' + escHtml(j.note || '') + ' The costs and products were not changed.</div>';
+  } catch (e) { bcyMsg = '<div class="bcy-warn">⚠️ Not created: ' + escHtml(e.message) + '</div>'; }
+  if (j && j.live) { bcyMsg += '<div class="bcy-ok">⏳ Keeping the costs and products…</div>'; bcyRender(); const n = await pqKeep(j.uuid, keepX); bcyMsg = bcyMsg.replace('<div class="bcy-ok">⏳ Keeping the costs and products…</div>', '') + n; }
+  bcyRender();
+};
+// ── Bundle builder
+const pqBbCalc0 = bbCalc;
+bbCalc = function () {
+  if (!ppOn() || !bbForm) return pqBbCalc0();
+  const keep = pqFocusKeep('bb'); if (pqBbForm !== bbForm) { pqBbForm = bbForm; pqReset('bb'); }
+  pqBbCalc0(); ppStyle();
+  const pb = document.getElementById('bb-parts'); if (!pb) return;
+  const V = bbForm.parts.map(pqView);
+  pb.innerHTML = V.length ? pqBarHtml('bb') + ppHead + V.map((l, k) => pqRowHtml('bb', l, '<button type="button" class="br-small" data-bbq="' + k + '" data-d="-' + ppR2(l.qty) + '">🗑 Remove from this bundle</button>')).join('') : '<div class="rp-small">No products yet.</div>';
+  pqLoad('bb'); pqFocusBack('bb', keep);
+};
+let pqBbForm = null;
+const pqPub0 = bbPublish;
+bbPublish = async function () {
+  if (!ppOn() || !bbForm) return pqPub0();
+  const prev = await pqPreview('bb'); await pqPub0();
+  const out = document.getElementById('bb-would'), x = pqCheckList('bb', prev); if (!out || !x) return;
+  const b = out.querySelector('[data-bb="confirm"]'); if (b) b.insertAdjacentHTML('beforebegin', x); else out.insertAdjacentHTML('beforeend', x);
+};
+const pqConfirm0 = bbConfirm;
+bbConfirm = async function () {
+  if (!ppOn() || !bbForm) return pqConfirm0();
+  const keepX = pqKeepX('bb'); if (!keepX.costs.length && !keepX.prods.length) return pqConfirm0();
+  const f = bbForm, out = document.getElementById('bb-would'); let j = null;
+  try { j = await authFetch('/bundle-builder/drafts/' + f.id + '/publish', { method: 'POST', body: JSON.stringify({ confirm: true }) }); bbLast = j;
+    out.innerHTML = '<div class="bb-would ok"><b>✓ ' + (j.would.kind === 'update' ? 'Updated' : 'Published') + (j.live ? ' in ServiceM8.' : ' on the test copy.') + '</b><div class="rp-small">' + escHtml(j.note) + ' Backup kept (' + j.backup.count + ' bundles).</div><button type="button" class="bb-b2" data-bbundo="' + j.eventId + '">Undo</button></div>';
+  } catch (e) { out.innerHTML = '<div class="cq-warn">' + escHtml(e.message) + '</div>'; return; }
+  const bu = j.uuid || (f.editOf && bbData && bbData.bundles ? (bbData.bundles.find(x => x.key === f.editOf) || {}).uuid : '');
+  if (j.live) out.insertAdjacentHTML('beforeend', await pqKeep(bu, keepX)); else out.insertAdjacentHTML('beforeend', '<div class="rp-small">Test copy only: the costs and products were not changed.</div>');
+  bbLoad();
+};
+// ── typing and taps in the Copy screen and the Bundle builder (capture: before the screens' own handlers)
+function pqWhere(t) { if (!ppOn() || !t || !t.closest) return null; if (bcyEd && t.closest('#bcy-back')) return 'bcy'; if (typeof bbForm !== 'undefined' && bbForm && t.closest('#bb-back')) return 'bb'; return null; }
+function pqLineOf(s, row) { if (!row) return null; const k = row.getAttribute('data-' + pqAttr[s]); return pqLines(s).find(l => l.key === k) || null; }
+function pqLive(s) { if (s === 'bcy') { bcyKeep(); bcyLive(); } else { bsBarRefresh('bb'); } }
+document.addEventListener('focusin', e => {
+  const t = e.target, s = pqWhere(t); if (!s || !t.dataset || !t.dataset.pp) return;
+  const l = pqLineOf(s, t.closest('[data-' + pqAttr[s] + ']')); ppFocus = l ? { k: l.key, f: t.dataset.pp, mk: ppMk(l) } : null; try { t.select(); } catch (x) {}
+});
+document.addEventListener('input', e => {
+  const t = e.target, s = pqWhere(t); if (!s || !t.dataset || !t.dataset.pp) return;
+  e.stopPropagation(); const row = t.closest('[data-' + pqAttr[s] + ']'), l = pqLineOf(s, row); if (!l) return;
+  const v = ppNum(t.value); if (v == null) return; ppApply(l, t.dataset.pp, v); if (t.dataset.pp !== 'qty') l.ppTouched = true; if (t.dataset.pp === 'cost') l.ppCost = true;
+  pqRefreshRow(s, row, l, t.dataset.pp); pqLive(s);
+}, true);
+document.addEventListener('focusout', e => {
+  const t = e.target, s = pqWhere(t); if (!s || !t.dataset || !t.dataset.pp) return;
+  const row = t.closest('[data-' + pqAttr[s] + ']'), l = pqLineOf(s, row); if (l) setTimeout(() => { if (row.isConnected) pqRefreshRow(s, row, l, null); }, 0);
+  if (ppFocus && l && ppFocus.k === l.key) ppFocus = null;
+});
+document.addEventListener('change', e => {
+  const t = e.target, s = pqWhere(t); if (!s || !t.dataset) return; if (t.dataset.pp) return e.stopPropagation();   // a box losing focus: no redraw (the tap that moved focus still lands)
+  if (t.dataset.ppall == null) return;
+  e.stopPropagation(); const l = pqLines(s).find(x => x.key === t.dataset.ppall); if (l) { l.ppAll = !!t.checked; if (s === 'bcy') bcyKeep(); }
+}, true);
+document.addEventListener('click', async e => {
+  const s = pqWhere(e.target); if (!s) return;
+  const t = e.target.closest('[data-ppguide],[data-ppchk],[data-ppwhole],[data-ppreece],[data-ppundoc],[data-ppundop]'); if (!t || t.disabled) return;
+  e.preventDefault(); e.stopPropagation(); const d = t.dataset, i = pqI(s), line = k => pqLines(s).find(x => x.key === k);
+  const done = (h, ok) => { const box = t.closest('#pp-done') || t.parentElement; t.disabled = true; box.insertAdjacentHTML('beforeend', '<div class="' + (ok ? 'bcy-ok' : 'pp-flag') + '">' + h + '</div>'); };
+  if (d.ppwhole) { ppAll[i.id] = true; pqLoad(s, true); return pqRedraw(s); }
+  if (d.ppchk) { const k = i.id + '|' + d.ppchk; ppShow[k] = !ppShow[k]; if (ppShow[k]) pqLoad(s, true); return pqRedraw(s); }
+  if (d.ppguide) { const l = line(d.ppguide); if (!l) return; const g = ppGuideFor(i, l); if (g == null) return showToast('No guide price for this line'); l.sell = g; l.edited = false; l.ppTouched = true; return pqRedraw(s); }
+  if (d.ppreece) { const l = line(d.ppreece), x = l && ppInfo(i, l); if (!l || !x || !x.reece) return; const mk = ppMk(l), rc = ppR2(x.reece.costEx * ppF(l)); l.cost = x.reece.costEx; if (mk != null) l.sell = ppR2(rc * (1 + mk / 100)); l.edited = true; l.ppTouched = true; l.ppCost = true; showToast('Reece cost ' + ppM(rc) + ' taken (sell at the same markup).'); return pqRedraw(s); }
+  if (d.ppundoc) { t.disabled = true; try { await authFetch('/parts-edit/bundle-costs/undo', { method: 'POST', body: JSON.stringify({ eventId: d.ppundoc }) }); done('✓ Undone: the costs for this bundle are back as they were.', true); } catch (err) { done('⚠️ Undo failed: ' + escHtml(err.message)); } return; }
+  if (d.ppundop) { t.disabled = true; try { await authFetch('/parts-edit/product/undo', { method: 'POST', body: JSON.stringify({ eventId: d.ppundop }) }); done('✓ Undone: the product\'s old cost and price are back in ServiceM8 (read back).', true); } catch (err) { done('⚠️ Undo failed: ' + escHtml(err.message)); } return; }
+}, true);
 </script>
 </body>
 </html>
