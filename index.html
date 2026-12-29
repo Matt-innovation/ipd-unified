@@ -3039,6 +3039,8 @@ const GP_SETTINGS = {
   },
 };
 
+// GP_FIX (Matt 29 Dec): the ONE GP function, the way Xero works it out: (sale ex GST − cost ex GST) ÷ sale ex GST
+function ipdGp(saleEx, costEx) { const s = Number(saleEx) || 0; return s > 0 ? (s - (Number(costEx) || 0)) / s : null; }
 // Cost sent to ServiceM8 per unit, ex GST. Labour and uplift keep theirs in gpCost (hours × the rates above,
 // or $0.01 per uplift unit); Reece items in cost. Matt 2026-11-12: labour cost must reach ServiceM8.
 function quoteLineCost(i) { return i.type === 'labour' ? (parseFloat(i.gpCost) || 0) : (parseFloat(i.cost) || 0); }
@@ -3899,7 +3901,7 @@ function eqToggle(id) {
 function eqPanelHtml(g) {
   if (!eqOn()) return '';
   const money = v => '$' + Math.round(v).toLocaleString('en-AU'), m2 = v => '$' + v.toLocaleString('en-AU', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-  const ga = calcGP({ all: true }), allGp = ga.sellEx > 0 ? (ga.sellEx - ga.cost) / ga.sellEx : null, out = [];
+  const ga = calcGP({ all: true }), allGp = ipdGp(ga.sellEx, ga.cost), out = [];
   if (g.equip.length) out.push('<div class="eq-set">Set aside: ' + g.equip.map(e => escHtml(e.name.slice(0, 44)) + (e.from ? ' (from ' + escHtml(e.from.length > 70 ? e.from.slice(0, 68).replace(/\s+\S*$/, '') + '…' : e.from) + ')' : '') + ' ' + money(e.inc)).join(', ') + '</div>');
   // how this was worked out: the whole job, never one line alone
   if (g.sellEx > 0) {
@@ -4021,7 +4023,7 @@ function renderGP() {
   if (g.sellEx <= 0) {
     body = `<div class="gp-bar none"><span class="gp-pct">GP —</span><span class="gp-target">Target ${pctTxt(target)}</span></div>`;
   } else {
-    const gp = (g.sellEx - g.cost) / g.sellEx;
+    const gp = ipdGp(g.sellEx, g.cost);
     // A discount that takes GP below target always shows red (no amber band).
     const cls = gp >= target - 1e-9 ? 'ok' : (discountFraction() > 0 ? 'bad' : (gp >= target - GP_SETTINGS.amberBand - 1e-9 ? 'warn' : 'bad'));
     const lowestInc = stMin(g, target) * 1.1;   // lowest sell (inc GST) that still hits target
@@ -5339,7 +5341,7 @@ function scoGp(mem) {
     if (eq && i.type !== 'bundle' && typeof eqIsSet === 'function' && eqIsSet(i)) continue;
     sellEx += isGstFreeLine(i) ? inc : inc / 1.1; cost += c;
   }
-  return sellEx > 0 ? { gp: (sellEx - cost) / sellEx, unknown } : null;
+  return sellEx > 0 ? { gp: ipdGp(sellEx, cost), unknown } : null;
 }
 const SCO_NAMES = ['Replace hot water system', 'Replace toilet suite', 'Replace vanity and tapware', 'Clear blocked drain', 'Repair leak', 'Replace tapware', 'Bathroom rough-in and fit-off', 'Gas fit-off', 'Install water filter', 'Replace tempering valve'];
 function scoHint() {
@@ -5790,7 +5792,7 @@ function gqGpRender0() {
   if (scr) scr.classList.toggle('gq-gpall', gqGpOn());
   const show = gqGpOn() && GQ_GP_PAGES.includes(gqPage) && lines.length > 0;
   if (el.hidden !== !show) el.hidden = !show; if (!show) return;
-  const total = quote.reduce((t, i) => t + qp(i) * i.qty, 0), g = calcGP(), gp = g.sellEx > 0 ? (g.sellEx - g.cost) / g.sellEx : null;
+  const total = quote.reduce((t, i) => t + qp(i) * i.qty, 0), g = calcGP(), gp = ipdGp(g.sellEx, g.cost);
   const ty = quoteJobType, floor = ty ? jobT(g) : null;
   const chip = document.getElementById('gq-gpchip'), cls = 'qs-chip-gp ' + (gp == null || floor == null ? 'none' : gp >= floor - 1e-9 ? 'ok' : 'low');
   const ct = (gp == null ? 'GP —' : 'GP ' + Math.floor(gp * 100 + 1e-6) + '%') + ' · $' + Math.round(total).toLocaleString('en-AU');
@@ -8214,7 +8216,7 @@ document.addEventListener('input', e => {
 // ── REPORT A PROBLEM ─────────────────────────────────────────────────────────
 // Logged-in staff only. Their words plus what the app knows (screen, version, phone, recent errors and — if
 // ticked — the job number and quote lines). Saved on our server and emailed to Matt. Never to ServiceM8.
-const APP_VERSION = '2026-12-25a pilot';   // bump on every release: logged-in phones see the change and refresh (nvCheck)
+const APP_VERSION = '2026-12-29a pilot';   // bump on every release: logged-in phones see the change and refresh (nvCheck)
 const RP_ERRORS = [];
 window.addEventListener('error', e => { RP_ERRORS.push(new Date().toISOString().slice(11, 19) + ' ' + String(e.message || 'error').slice(0, 200) + (e.filename ? ' @' + String(e.filename).split('/').pop() + ':' + e.lineno : '')); if (RP_ERRORS.length > 20) RP_ERRORS.shift(); });
 window.addEventListener('unhandledrejection', e => { RP_ERRORS.push(new Date().toISOString().slice(11, 19) + ' ' + String((e.reason && e.reason.message) || e.reason || 'rejected').slice(0, 200)); if (RP_ERRORS.length > 20) RP_ERRORS.shift(); });
@@ -9537,10 +9539,10 @@ async function bbLoad(fresh) {
 function bbGp(f) {   // price and GP of the form, with major equipment set aside
   const parts = f.parts || [], lab = f.labour || [], minE = typeof eqMin === 'function' ? eqMin() : 550;
   let cost = 0, sellSum = 0, eCost = 0, eSellEx = 0, hours = 0; const set = [];
-  for (const p of parts) { const c = (Number(p.costEx) || 0) * p.qty, sx = (Number(p.sellInc) || 0) * p.qty; cost += c; sellSum += sx; if (p.equip === true || (p.equip !== false && (Number(p.costEx) || 0) >= minE)) { eCost += c; eSellEx += sx / 1.1; set.push(p); } }
+  for (const p of parts) { const c = (Number(p.costEx) || 0) * p.qty, sx = (Number(p.sellInc) || 0) * p.qty; cost += c; sellSum += sx; if (p.equip === true || (p.equip !== false && (Number(p.costEx) || 0) >= minE)) { eCost += c; eSellEx += (gpxOn() ? gpxEqInc({ code: p.code, cost: Number(p.costEx) || 0, qty: p.qty, retail: p.retail }) : sx) / 1.1; set.push(p); } }
   for (const l of lab) { cost += l.hours * BB_RATE[l.kind].cost(); sellSum += l.hours * BB_RATE[l.kind].sell(); hours += l.hours; }
   const price = f.priceTouched ? Number(f.priceInc) || 0 : Math.round(sellSum * 100) / 100, ex = price / 1.1;
-  const all = ex > 0 ? (ex - cost) / ex : null, jobEx = ex - eSellEx, job = jobEx > 0 ? (jobEx - (cost - eCost)) / jobEx : null;
+  const all = ipdGp(ex, cost), jobEx = ex - eSellEx, job = ipdGp(jobEx, cost - eCost);
   const target = f.category === 'Hot water' ? GP_SETTINGS.targets.hotwater : BB_45.includes(f.category) ? GP_SETTINGS.targets.construction : GP_SETTINGS.targets.maintenance;
   return { price, sellSum, cost, all, job, set, hours, perHour: hours > 0 ? (ex - cost) / hours : null, target };
 }
@@ -9625,7 +9627,7 @@ async function bbEditBundle(key) {
   bbForm = dr ? { ...dr, id: dr.draftId, priceTouched: true, origName: b.name } : { id: null, editOf: key, origName: b.name, name: b.name, code: b.code, description: b.description || '', category: b.category, labour: [], priceInc: b.priceInc || 0, priceTouched: b.priceInc != null,
     parts: b.parts.filter(p => p.code).map(p => ({ code: p.code, name: p.name, qty: p.qty, costEx: 0, sellInc: 0 })) };
   bbTab = 'build'; bbRender();
-  if (!dr && b.uuid) { try { const c = await (await fetch(PROXY + '/bundle-costs?bundle=' + encodeURIComponent(b.uuid))).json(); for (const p of bbForm.parts) { const x = (c.parts || []).find(y => y.code === p.code); if (x && x.unit != null) p.costEx = x.unit; } } catch (e) {} }
+  if (!dr && b.uuid) { try { const c = await (await fetch(PROXY + '/bundle-costs?bundle=' + encodeURIComponent(b.uuid))).json(); for (const p of bbForm.parts) { const x = (c.parts || []).find(y => y.code === p.code); if (x && x.unit != null) p.costEx = x.unit; if (x && x.from) { p.from = x.from; p.check = !!x.check; p.uuid = x.uuid; } const e = x && ((c.bundle && c.bundle.eq) || []).find(y => y.code === p.code); if (e && e.retail > 0) p.retail = e.retail; } } catch (e) {} }
   await bbPriceParts(bbForm.parts); if (bbTab === 'build') bbCalc();
 }
 function bbDraftBody(f) { return { id: f.id || undefined, editOf: f.editOf || undefined, name: f.name, code: f.code, description: f.description, category: f.category, priceInc: bbGp(f).price,
@@ -9743,7 +9745,7 @@ function bxLab(l) {
 }
 function bxHandCalc(h) {
   const cost = bxN(h.costEx) || 0, mk = bxN(h.markupPct), sellEx = bxR2(mk != null ? cost * (1 + mk / 100) : (bxN(h.sellEx) || 0));
-  return { sellEx, sellInc: bxR2(h.gstFree ? sellEx : sellEx * 1.1), gp: sellEx > 0 ? (sellEx - cost) / sellEx : null };
+  return { sellEx, sellInc: bxR2(h.gstFree ? sellEx : sellEx * 1.1), gp: ipdGp(sellEx, cost) };
 }
 const bxPct = v => (v == null || !Number.isFinite(v) ? '—' : (v * 100).toFixed(1) + '%');
 // price and GP of the form (major equipment set aside), with the new line types
@@ -9752,11 +9754,11 @@ bbGp = function (f) {
   if (!bxOn()) return bxGp0(f);
   const parts = f.parts || [], lab = (f.labour || []).map(bxLab), sun = (f.sundries || []).filter(s => !s.showLine), minE = typeof eqMin === 'function' ? eqMin() : 550;
   let cost = 0, sellSum = 0, eCost = 0, eSellEx = 0, hours = 0, labEx = 0, labCost = 0; const set = [];
-  for (const p of parts) { const c = (Number(p.costEx) || 0) * p.qty, sx = (Number(p.sellInc) || 0) * p.qty; cost += c; sellSum += sx; if (p.equip === true || (p.equip !== false && (Number(p.costEx) || 0) >= minE)) { eCost += c; eSellEx += p.gstFree ? sx : sx / 1.1; set.push(p); } }
+  for (const p of parts) { const c = (Number(p.costEx) || 0) * p.qty, sx = (Number(p.sellInc) || 0) * p.qty; cost += c; sellSum += sx; if (p.equip === true || (p.equip !== false && (Number(p.costEx) || 0) >= minE)) { eCost += c; eSellEx += gpxOn() ? gpxEqInc({ code: p.code, cost: Number(p.costEx) || 0, qty: p.qty, retail: p.retail }) / (p.gstFree ? 1 : 1.1) : p.gstFree ? sx : sx / 1.1; set.push(p); } }   // GP_FIX: the unit at its Reece sell price, as everywhere
   for (const l of lab) { cost += l.costEx * l.hours; sellSum += l.sellInc * l.hours; hours += l.workHours; labEx += l.sellEx * l.hours; labCost += l.costEx * l.hours; }
   for (const s of sun) { cost += Number(s.costEx) || 0; sellSum += bxR2((Number(s.amountEx) || 0) * 1.1); }
   const price = f.priceTouched ? Number(f.priceInc) || 0 : Math.round(sellSum * 100) / 100, ex = price / 1.1;
-  const all = ex > 0 ? (ex - cost) / ex : null, jobEx = ex - eSellEx, job = jobEx > 0 ? (jobEx - (cost - eCost)) / jobEx : null;
+  const all = ipdGp(ex, cost), jobEx = ex - eSellEx, job = ipdGp(jobEx, cost - eCost);
   const target = f.category === 'Hot water' ? GP_SETTINGS.targets.hotwater : BB_45.includes(f.category) ? GP_SETTINGS.targets.construction : GP_SETTINGS.targets.maintenance;
   return { price, sellSum, cost, all, job, set, hours, perHour: hours > 0 ? (ex - cost) / hours : null, target, labPerHour: hours > 0 ? (labEx - labCost) / hours : null };
 };
@@ -9892,7 +9894,7 @@ function bxTest() {
     g = calcGP();
   } catch (e) { err = e.message; } finally { quote.length = 0; saveQ.forEach(i => quote.push(i)); bundleCosts = saveBC; }
   if (!g) { box.innerHTML = '<div class="cq-warn">Could not price it: ' + escHtml(err) + '</div>'; return; }
-  const total = g0.price + own.reduce((t, s) => t + bxR2(s.amountEx * 1.1), 0), job = g.sellEx > 0 ? (g.sellEx - g.cost) / g.sellEx : null, low = job != null && job < g0.target - 1e-9;
+  const total = g0.price + own.reduce((t, s) => t + bxR2(s.amountEx * 1.1), 0), job = ipdGp(g.sellEx, g.cost), low = job != null && job < g0.target - 1e-9;
   box.innerHTML = '<div class="bx-testbox"><b>🧪 On a test quote (nothing saved, nothing sent to ServiceM8)</b>'
     + '<div class="rp-small">What the client sees (as the quote rules allow):</div><ul><li>' + escHtml(f.name || 'Test bundle') + ': ' + bbMoney(g0.price) + ' inc GST</li>' + own.map(s => '<li>' + escHtml(s.name) + ': ' + bbMoney(bxR2(s.amountEx * 1.1)) + ' inc GST</li>').join('') + '</ul>'
     + '<div>Total ' + bbMoney(total) + ' inc GST</div>'
@@ -10073,7 +10075,7 @@ function dsRender() {
   const scr = document.getElementById('screen-quote'); if (scr) scr.classList.toggle('ds-on', dsStepOn());
   if (gqPage !== 'discount') return;
   const gpOk = typeof acc === 'function' ? acc('gp') : true, S = secGet(), g = calcGP(), t = jobT(g), p = v => (v * 100).toFixed(1) + '%';
-  const total = quote.reduce((a, i) => a + qp(i) * i.qty, 0), gp = g.sellEx > 0 ? (g.sellEx - g.cost) / g.sellEx : null;
+  const total = quote.reduce((a, i) => a + qp(i) * i.qty, 0), gp = ipdGp(g.sellEx, g.cost);
   if (dsTgt === null) dsTgt = dsOnlyId();
   const rows = S.map(x => { const mem = scoMem(x.id).filter(i => i.id !== 'discount'); if (!mem.length) return ''; const inc = mem.reduce((a, i) => a + qp(i) * i.qty, 0), gg = gpOf(i => i.sec === x.id && i.id !== 'discount'), g0 = gpOf(i => i.sec === x.id && i.id !== 'discount', { noDisc: true }), ty = stTypeOfSec(x.id), tt = ty ? GP_SETTINGS.targets[ty] : null;
     const sg = gg.sellEx > 0 ? (gg.sellEx - gg.cost) / gg.sellEx : null, head = tt != null && g0.sellExFull > 0 ? (g0.sellExFull - stMin(g0, tt)) * 1.1 : null, opt = mem[0].optional;
@@ -10824,7 +10826,7 @@ function bmRender() {
   body.querySelectorAll('[data-bmdel]').forEach(b => b.onclick = () => upd(+b.dataset.bmdel, (ps, k) => { if (ps[k].added) ps.splice(k, 1); else ps[k].qty = 0; }));
   body.querySelectorAll('[data-bmback]').forEach(b => b.onclick = () => upd(+b.dataset.bmback, (ps, k) => { const o = orig.find(x => (x.uuid && x.uuid === ps[k].uuid) || x.name === ps[k].name); ps[k].qty = o && o.qty > 0 ? o.qty : 1; }));
   body.querySelectorAll('[data-bmswap]').forEach(b => b.onclick = () => { const k = +b.dataset.bmswap; bmSt.swap = bmSt.swap === k ? -1 : k; const q = document.getElementById('bm-q'); q.placeholder = bmSt.swap >= 0 ? '🔁 Swap ' + bmParts()[k].name.slice(0, 40) + ' for: search products' : '➕ Add a part: search products'; bmRender(); if (bmSt.swap >= 0) q.focus(); });
-  const d = bmDelta(it), g = calcGP(), gp = g.sellEx > 0 ? (g.sellEx - g.cost) / g.sellEx : null, floor = quoteJobType ? jobT(g) : null;
+  const d = bmDelta(it), g = calcGP(), gp = ipdGp(g.sellEx, g.cost), floor = quoteJobType ? jobT(g) : null;
   const base = m ? m.basePrice : bmSt.base, now = Number(it.price) || 0;
   document.getElementById('bm-sum').innerHTML = 'Bundle price <b id="bm-price">$' + now.toFixed(2) + '</b>' + (Math.abs(now - base) > 0.004 ? ' <span class="rp-small">(was $' + base.toFixed(2) + ')</span>' : '')
     + (gp != null && (typeof acc !== 'function' || acc('gp')) ? ' · <span id="bm-gp" class="' + (floor == null ? '' : gp >= floor - 1e-9 ? 'ok' : 'low') + '">Job GP ' + Math.floor(gp * 100 + 1e-6) + '%</span>' : '')
@@ -12163,7 +12165,7 @@ function qsChip() {
   const c = document.getElementById('qs-gpchip'); if (!c) return;
   const lines = quote.filter(i => i.id !== 'discount'), total = quote.reduce((t, i) => t + qp(i) * i.qty, 0);
   if (!lines.length) { c.hidden = true; return; }
-  const g = calcGP(), gp = g.sellEx > 0 ? (g.sellEx - g.cost) / g.sellEx : null, ty = quoteJobType;
+  const g = calcGP(), gp = ipdGp(g.sellEx, g.cost), ty = quoteJobType;
   const floor = ty ? jobT(g) : null, lim = ty && typeof stOn === 'function' && stOn() ? floor : ty && typeof gpClientLimit === 'function' && typeof eqOn === 'function' && eqOn() ? gpClientLimit(ty) : floor;
   const cls = gp == null || !ty ? 'none' : gp >= lim - 1e-9 ? 'ok' : gp >= floor - 1e-9 ? 'mid' : 'low';
   const t = (gp == null ? 'GP —' : 'GP ' + Math.round(gp * 100) + '%') + ' · $' + Math.round(total).toLocaleString('en-AU');
@@ -14780,7 +14782,7 @@ function brKind(l, hw) {
 }
 function brR2(v) { return Math.round((Number(v) || 0) * 100) / 100; }
 function brCash(v) { return v == null || !isFinite(v) ? '–' : '$' + Number(v).toLocaleString('en-AU', { minimumFractionDigits: 2, maximumFractionDigits: 2 }); }
-function brGp(sellInc, cost) { const ex = sellInc / 1.1; return ex > 0 ? (ex - cost) / ex : null; }
+function brGp(sellInc, cost) { return ipdGp(sellInc / 1.1, cost); }
 function brLines(i) {   // the lines shown: the edit draft when editing this bundle, else the bundle's parts from ServiceM8
   if (brEd && brEd.id === i.id) return brEd.lines;
   const x = brInside[i.id]; return x && x.parts ? x.parts : null;
@@ -14791,7 +14793,8 @@ async function brLoadInside(i, force) {
   try {
     const r = await fetch(PROXY + '/bundle-costs?bundle=' + encodeURIComponent(i.id) + (force ? '&t=' + Date.now() : '')), j = await r.json();
     if (!r.ok) throw new Error(j.error || ('HTTP ' + r.status));
-    brInside[i.id] = { parts: (j.parts || []).map((p, k) => ({ key: 'p' + k, code: String(p.code || '').trim(), name: String(p.name || '').trim(), qty: Number(p.qty) || 0, cost: Number(p.unit) || 0, sell: Number(p.sell) || 0, uuid: p.uuid || '', source: p.source || '' })) };
+    const eqR = c => { const e = ((j.bundle && j.bundle.eq) || []).find(x => x.code === String(c || '').trim()); return e && e.retail > 0 ? { retail: e.retail } : {}; };   // GP_FIX: a unit's Reece sell price, for the set-aside
+    brInside[i.id] = { parts: (j.parts || []).map((p, k) => ({ ...eqR(p.code), key: 'p' + k, code: String(p.code || '').trim(), name: String(p.name || '').trim(), qty: Number(p.qty) || 0, cost: Number(p.unit) || 0, sell: Number(p.sell) || 0, uuid: p.uuid || '', source: p.source || '', ...(p.from ? { from: p.from } : {}), ...(p.check ? { check: true } : {}) })) };
   } catch (e) { brInside[i.id] = { err: e.message }; }
   const c = brCur(); if (c && c.id === i.id && !(brEd && brEd.id === i.id)) brRender();
 }
@@ -15063,7 +15066,7 @@ function bcyNew(src) {   // src: {key, name (ServiceM8 text), code, category, li
 async function bcyFromBuilder(key) {
   const b = bbData && bbData.bundles ? bbData.bundles.find(x => x.key === key) : null; if (!b) return;
   let lines = null;
-  if (b.uuid) { try { const c = await (await fetch(PROXY + '/bundle-costs?bundle=' + encodeURIComponent(b.uuid))).json(); if (Array.isArray(c.parts)) lines = c.parts.map(p => ({ code: p.code, name: p.name, qty: p.qty, cost: p.unit, sell: p.sell, uuid: p.uuid, source: p.source })); } catch (e) {} }
+  if (b.uuid) { try { const c = await (await fetch(PROXY + '/bundle-costs?bundle=' + encodeURIComponent(b.uuid))).json(); if (Array.isArray(c.parts)) lines = c.parts.map(p => ({ ...((((c.bundle && c.bundle.eq) || []).find(x => x.code === p.code) || {}).retail > 0 ? { retail: ((c.bundle.eq).find(x => x.code === p.code)).retail } : {}), code: p.code, name: p.name, qty: p.qty, cost: p.unit, sell: p.sell, uuid: p.uuid, source: p.source, ...(p.from ? { from: p.from } : {}), ...(p.check ? { check: true } : {}) })); } catch (e) {} }
   if (!lines) lines = (b.parts || []).filter(p => p.code).map(p => ({ code: p.code, name: p.name, qty: p.qty, cost: 0, sell: 0, uuid: p.uuid }));
   bcyNew({ key: b.key, name: b.sm8Name || b.name, code: b.code, category: b.category, lines });
 }
@@ -15429,7 +15432,7 @@ function bsOn() { return !!(typeof CURRENT_USER !== 'undefined' && CURRENT_USER 
 const bsKey = c => String(c || '').trim().toUpperCase();
 function bsGuess(code, cat) {
   const c = bsKey(code);
-  if (/^(BHW|BSHW)/.test(c) || cat === 'Hot water') return 'hotwater';
+  if (/^(BHW|BSHW)/.test(c) || (typeof gpxOn === 'function' && gpxOn() && /^BGHW/.test(c)) || cat === 'Hot water') return 'hotwater';   // GP_FIX: BGHW… (gas hot water) too
   if (/^(BBATH|BVANITY)/.test(c) || ['Bathroom', 'Kitchen', 'Removals and cap-off'].includes(cat)) return 'construction';
   return 'maintenance';
 }
@@ -15451,7 +15454,7 @@ function bsDraftExtra(ed) { return bsOn() && ed && ed.jobType && BS_T[ed.jobType
 // the GP of some lines at a price (inc GST) = line total + rise, judged as the type says
 function bsJudge(lines, type, rise) {
   const hw = type === 'hotwater', s = brSums(lines || [], hw), v = hw && s.by.equip ? s.rest : s.all, t = BS_T[type] || 0.55;
-  const r = Number(rise) || 0, sellJ = v.sell + r, ex = sellJ / 1.1, gp = ex > 0 ? (ex - v.cost) / ex : null;
+  const r = Number(rise) || 0, sellJ = (hw && s.by.equip && gpxOn() ? s.all.sell - gpxEqSum(lines) : v.sell) + r, ex = sellJ / 1.1, gp = ipdGp(ex, v.cost);   // GP_FIX: the unit set aside at its Reece sell price, as in quotes
   let need = 0; if (v.cost > 0 && (gp == null || gp < t - 1e-9)) { const want = v.cost / (1 - t) * 1.1 - sellJ; need = Math.max(5, Math.ceil((want - 1e-6) / 5) * 5); }
   return { price: brR2(s.all.sell + r), gp, t, need, aside: hw && !!s.by.equip };
 }
@@ -15593,7 +15596,7 @@ function bsCardHtml(i, L) {
     + '<div class="br-line">Used ' + (i.timesUsed || 0) + ' time' + (i.timesUsed === 1 ? '' : 's') + (i.category ? ' · ' + escHtml(i.category) : '') + (i.type === 'one client' ? ' · <b>built for one client</b>' : '') + '</div>'
     + (i.gpAfter != null ? '<div class="br-line">GP after the labour change: ' + brPct(i.gpAfter) + (i.priceAfter != null && i.priceAfter !== i.priceNow ? ' (price ' + brMoney(i.priceAfter) + ')' : '') + '</div>' : '')
     + (i.labourNow ? '<div class="br-line">Labour now: ' + escHtml(i.labourNow) + '</div>' : '') + (i.lines ? '<div class="br-line">Several jobs in one: ' + i.lines + ' lines</div>' : '')
-    + (i.materials ? '<div class="br-line">⚠️ ' + escHtml(i.materials) + '</div>' : '') + (i.uplift ? '<div class="br-line">Earlier suggestion: ' + escHtml(i.uplift) + '</div>' : '')
+    + (i.materials ? '<div class="br-line">⚠️ ' + escHtml(i.materials) + '</div>' : '') + (i.uplift && !(typeof gpxOn === 'function' && gpxOn()) ? '<div class="br-line">Earlier suggestion: ' + escHtml(i.uplift) + '</div>' : '')   /* GP_FIX: the list's old suggestion is hidden (it was worked out on an old price); the figure above has today's */
     + brInsideHtml(i) + '</details>';
   return tabs + pick + '<div class="br-top"><span><b>' + (brPos + 1) + ' of ' + L.length + '</b> ' + (brShowDone ? 'decided' : 'to decide') + (bsTypeF ? ' · ' + BS_NAME[bsTypeF] : '') + '</span><span>' + (c.decided || 0) + ' done · ' + (c.waiting || 0) + ' left</span></div>'
     + '<div class="br-card">' + bsBarFor(ed ? 'br' : 'card')
@@ -16311,6 +16314,144 @@ function krChange(e) {
   if (a) { krState.period = a.value; krLoad(); } if (b) { krState.user = b.value; krLoad(); }
 }
 document.addEventListener('click', e => { if (e.target.closest && e.target.closest('[data-kropen]')) krOpen(); });
+// ── GP_FIX (Matt 29 Dec 2026; off = as before) ────────────────────────────────────────────────────────────────────────
+// One GP for everything: GP = (sale ex GST − cost ex GST) ÷ sale ex GST (ipdGp), the way Xero works it out. Sale ex GST =
+// the price inc GST ÷ 1.1 (GST-free lines as they are). Costs ex GST: Reece price file cost ex GST, a real cost set in the
+// app, else ServiceM8's product cost (inc GST) ÷ 1.1; labour at cost with no GST (Tech $70/h, apprentice $45/h); a
+// materials allowance at its own cost (counted once). On: 🧮 How this is worked out on every bundle screen and the quote GP
+// panel (sale, each cost line, total cost, profit, GP, and the price for the target); a part whose cost is ServiceM8's own
+// product cost for a Reece-type code that is NOT in the Reece price file is marked "⚠️ check this cost" and owners can set
+// its real cost (kept in the app, green Yes, Undo; ServiceM8 is never changed); 🔧 Fix labour also takes the standard
+// service fee line off and makes the Tech min charge 1 (covers the first hour), with the GP on screen including it before Save.
+// a set-aside unit's sale inc GST, the quotes' rule (GP_EQUIP): its Reece sell price inc GST, else its cost × 1.1
+function gpxEqInc(l) { let rt = Number(l.retail) || 0; if (!(rt > 0)) if (typeof bundleCosts !== 'undefined' && bundleCosts) for (const k in bundleCosts) { const e = (bundleCosts[k].eq || []).find(x => x.code === l.code); if (e && e.retail > 0) { rt = e.retail; break; } }
+  return (rt > 0 ? rt : (Number(l.cost) || 0) * 1.1) * (Number(l.qty) || 0); }
+function gpxEqSum(lines) { return (lines || []).filter(l => !l.removed && brKind(l, true) === 'equip').reduce((t, l) => t + gpxEqInc(l), 0); }
+function gpxOn() { return !!(typeof cqFeat !== 'undefined' && cqFeat && cqFeat.gpFix && typeof CURRENT_USER !== 'undefined' && CURRENT_USER); }
+const GPX_SF = /^(sf labour\s*1?|service fee|servicem8-76471|servicem8-79759|servicem8-83740)$/i, GPX_SFN = /^(standard (hours )?service fee|service fee|initial call out and service)$/i;
+const gpxIsSF = l => GPX_SF.test(String(l.code || '').trim().replace(/\s+/g, ' ')) || GPX_SFN.test(String(l.name || '').trim());
+let gpxOpen = {}, gpxMsg = '', gpxMsgS = '';
+const gpxM = v => (v < 0 ? '−$' : '$') + Math.abs(Number(v) || 0).toLocaleString('en-AU', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+const gpxP = v => (v == null || !isFinite(v) ? '–' : (Math.round(v * 1000) / 10).toFixed(1) + '%');
+function gpxStyle() {
+  if (document.getElementById('gpx-style')) return; const st = document.createElement('style'); st.id = 'gpx-style';
+  st.textContent = '.gpx-btn{display:block;width:100%;min-height:48px;margin:8px 0 0;border:2px solid #1d4ed8;border-radius:12px;background:#fff;color:#1d4ed8;font:800 17px inherit;font-family:inherit;cursor:pointer}'
+    + '.gpx{background:#f8fafc;border:2px solid #cbd5e1;border-radius:12px;padding:10px 12px;margin:8px 0 0;font-size:15px;color:#111827;line-height:1.45}.gpx h4{margin:8px 0 4px;font-size:16px}.gpx .r{display:flex;justify-content:space-between;gap:10px;border-bottom:1px dashed #e2e8f0;padding:3px 0}.gpx .r span:last-child{white-space:nowrap;font-weight:700}'
+    + '.gpx .f{font-size:13px;color:#475569}.gpx .t{font-weight:800}.gpx .ck{color:#b45309;font-weight:800}.gpx .eq{font-size:13px;background:#ecfdf5;border-radius:8px;padding:4px 8px;margin:6px 0}.gpx-cost{min-height:40px;border-radius:10px;border:2px solid #b45309;background:#fff;color:#92400e;font:700 14px inherit;font-family:inherit;padding:2px 10px;margin:2px 0;cursor:pointer}'
+    + '.gpx-yes{display:block;width:100%;min-height:52px;margin:6px 0;border:0;border-radius:12px;background:#15803d;color:#fff;font:800 17px inherit;font-family:inherit;cursor:pointer}.gpx-msg{background:#eff6ff;border:2px solid #93c5fd;border-radius:12px;padding:8px 10px;margin:8px 0;font-size:15px}'
+    + '.gpx-sf{background:#fef3c7;border-radius:12px;padding:8px 10px;margin:8px 0;font-size:16px}';
+  document.head.appendChild(st);
+}
+// the lines of a bundle screen, as {name, code, qty, cost, sell, from, check, uuid, kind}; price inc GST; type
+function gpxCtx(s) {
+  const c = typeof bsCtx === 'function' ? bsCtx(s) : null; if (!c) return null;
+  let lines = null, price = c.n.price, type = c.tt.type;
+  if (s === 'card') { const i = brCur(); lines = i && brInside[i.id] && brInside[i.id].parts; }
+  else if (s === 'br') lines = brEd && brEd.lines; else if (s === 'bcy') lines = bcyEd && bcyEd.lines;
+  else if (s === 'bb' && bbForm) { const minE = typeof eqMin === 'function' ? eqMin() : 550;
+    lines = (bbForm.parts || []).map(p => ({ retail: p.retail, name: p.name, code: p.code, qty: p.qty, cost: Number(p.costEx) || 0, sell: Number(p.sellInc) || 0, from: p.from || '', check: !!p.check, uuid: p.uuid || '', eqBb: p.equip === true || (p.equip !== false && (Number(p.costEx) || 0) >= minE) }))
+      .concat((bbForm.labour || []).map(l => ({ name: BB_RATE[l.kind].name + ' labour', code: '', qty: l.hours, cost: BB_RATE[l.kind].cost(), sell: BB_RATE[l.kind].sell(), from: 'labour at cost, no GST', labour: true }))); }
+  if (!lines) return null;
+  return { c, lines: lines.filter(l => !l.removed && Number(l.qty) > 0), price, type };
+}
+function gpxWork(x) {   // the same sums as the figure (bsJudge / bbGp), line by line
+  const hw = x.type === 'hotwater', bb = x.lines.some(l => 'eqBb' in l);
+  const isEq = l => (bb ? (hw && l.eqBb) : hw && brKind(l, true) === 'equip');
+  const eq = x.lines.filter(isEq), rest = x.lines.filter(l => !isEq(l));
+  const sale = x.price, saleEx = sale / 1.1, eqInc = eq.reduce((t, l) => t + gpxEqInc(l), 0), saleJ = saleEx - eqInc / 1.1;
+  const rows = rest.map(l => ({ l, total: l.cost * l.qty })), cost = rows.reduce((t, r) => t + r.total, 0);
+  const gp = ipdGp(saleJ, cost), T = (typeof BS_T !== 'undefined' && BS_T[x.type]) || 0.55;
+  const want = cost > 0 ? cost / (1 - T) * 1.1 + eqInc : null;
+  return { hw, eq, rows, sale, saleEx, eqInc, saleJ, cost, profit: saleJ - cost, gp, T, want };
+}
+function gpxHtml(s) {
+  const x = gpxCtx(s); if (!x) return ''; const w = gpxWork(x), own = realRole() === 'owner' || (CURRENT_USER && CURRENT_USER.canManageUsers);
+  let h = '<div class="gpx" id="gpx-' + s + '"><h4>How this is worked out</h4>'
+    + '<div class="r"><span>Price inc GST</span><span>' + gpxM(w.sale) + '</span></div><div class="r"><span>÷ 1.1 = sale ex GST</span><span>' + gpxM(w.saleEx) + '</span></div>';
+  if (w.eq.length) h += '<div class="eq">Hot water: the unit is set aside (its sale and cost are left out): ' + w.eq.map(l => escHtml(l.name) + ' sale ' + gpxM(gpxEqInc(l)) + ' inc GST (its Reece sell price), cost ' + gpxM(l.cost * l.qty)).join('; ') + '</div><div class="r"><span>Sale counted ex GST (less ' + gpxM(w.eqInc) + ' ÷ 1.1)</span><span>' + gpxM(w.saleJ) + '</span></div>';
+  h += '<h4>Costs (ex GST; labour has no GST)</h4>';
+  for (const r of w.rows) { const l = r.l, ck = l.check && !(l.source === 'set');
+    h += '<div class="r"><span>' + escHtml(l.name || l.code || '(no name)') + (l.code ? ' <span class="f">' + escHtml(l.code) + '</span>' : '') + '<br><span class="f">' + brR2(l.qty) + ' × ' + gpxM(l.cost) + (l.from ? ' · ' + escHtml(l.from) : '') + '</span>'
+      + (ck ? '<br><span class="ck">⚠️ check this cost: not in the Reece price file</span>' : '') + (own && l.uuid && (s === 'card' || s === 'br') && !l.labour && !brKind(l, false).startsWith('lab') ? '<br><button type="button" class="gpx-cost" data-gpxcost="' + s + ':' + escHtml(l.uuid) + '">✏️ Set the real cost</button>' : '') + '</span><span>' + gpxM(r.total) + '</span></div>'; }
+  h += '<div class="r t"><span>Total cost</span><span>' + gpxM(w.cost) + '</span></div><div class="r t"><span>Profit = ' + gpxM(w.saleJ) + ' − ' + gpxM(w.cost) + '</span><span>' + gpxM(w.profit) + '</span></div>'
+    + '<div class="r t"><span>GP = profit ÷ sale ex GST</span><span>' + gpxP(w.gp) + '</span></div><div class="f">Target ' + Math.round(w.T * 100) + '%.' + (w.want != null && w.gp != null && w.gp < w.T - 1e-9 ? ' Price for ' + Math.round(w.T * 100) + '%: cost ' + gpxM(w.cost) + ' ÷ ' + (1 - w.T).toFixed(2) + ' × 1.1' + (w.eqInc ? ' + the unit ' + gpxM(w.eqInc) : '') + ' = ' + gpxM(w.want) + ' inc GST (rounded up to $5 for the raise).' : '') + '</div>';
+  if (gpxMsg && gpxMsgS === s) h += '<div class="gpx-msg">' + gpxMsg + '</div>';
+  return h + '</div>';
+}
+// the bar: + the button and (open) the working; + the service fee warning with 🔧 Fix labour on the card
+const gpxBar0 = bsBarFor;
+bsBarFor = function (s) {
+  const h = gpxBar0(s); if (!gpxOn() || !h) return h; gpxStyle();
+  let add = '<button type="button" class="gpx-btn" data-gpx="' + s + '" aria-expanded="' + (gpxOpen[s] ? 'true' : 'false') + '">🧮 How this is worked out ' + (gpxOpen[s] ? '▴' : '▾') + '</button>' + (gpxOpen[s] ? gpxHtml(s) : '');
+  if (s === 'card') { const x = gpxCtx('card'); if (x && x.lines.some(gpxIsSF)) add = '<div class="gpx-sf">⚠️ This bundle still has a service fee line. The rule: Tech min $250 (covers the first hour onsite), then $229/hr extra time, apprentice $100/hr.<button type="button" class="bs-fix" data-gpxfix="1" style="display:block;width:100%;margin-top:6px">🔧 Fix labour (shows the new price and GP before you Save)</button></div>' + add; }
+  const k = h.lastIndexOf('</div>'), h2 = gpxOpen[s] ? h.replace('<div class="bs-bar', '<div style="position:static" class="bs-bar') : h; return h2.slice(0, k + h2.length - h.length) + add + h2.slice(k + h2.length - h.length);   // open: the bar stops sticking, so the working never covers the lines
+};
+// 🔧 Fix labour: the service fee off, Tech min 1 (covers the first hour), extra time = all tech hours − 1
+const gpxFix0 = bsFixLabour;
+bsFixLabour = function (s) {
+  if (!gpxOn()) return gpxFix0(s);
+  const L = blabLines(s); if (!L || !blabCfg) return gpxFix0(s);
+  const t = l => (l.code || '') + ' ' + (l.name || ''), live = L.filter(l => !l.removed && l.qty > 0), did = [];
+  for (const l of live.filter(gpxIsSF)) { l.removed = true; did.push('service fee (' + brCash(l.sell) + ') taken off'); }
+  const mins = live.filter(l => /tech\s*min/i.test(t(l))), hr = live.filter(l => blabIsHr(l)), mn = blabCfg.rule.find(r => r.role === 'min'), xt = blabCfg.rule.find(r => r.role === 'extra');
+  const hours = brR2(mins.reduce((a, l) => a + l.qty, 0) + hr.reduce((a, l) => a + l.qty, 0)), needMin = mins.length !== 1 || brR2(mins[0].qty) !== 1 || hr.length > 1 || (hr.length === 1 && brR2(hr[0].qty) !== brR2(Math.max(0, hours - 1)));
+  if (hours > 0 && needMin && mn && mn.item && xt && xt.item) {
+    for (const l of mins.concat(hr)) l.removed = true; const extra = brR2(Math.max(0, hours - 1));
+    blabAdd(s, mn.item, 1); if (extra > 0) blabAdd(s, xt.item, extra); did.push(hours + ' h of tech time → 1 × Tech min $250' + (extra > 0 ? ' + ' + extra + ' h × $229' : ''));
+  }
+  const before = did.length; blabFix = null; gpxFix0(s); if (did.length || before) { if (s === 'br' && brEd) { brEd.fixedLabour = true; brKeep(); } blabRedraw(s); if (typeof showToast === 'function') showToast('Labour fixed on screen: ' + did.join(', ') + '. The price and GP above include it. Save to keep it.'); }
+};
+const gpxCheck0 = bcyLabourCheck;
+bcyLabourCheck = function (lines) {
+  const out = gpxCheck0(lines); if (!gpxOn()) return out; const L = lines.filter(l => !l.removed && l.qty > 0);
+  if (L.some(gpxIsSF)) out.unshift('There is a service fee line. The rule: no service fee; Tech min $250 covers the first hour onsite.');
+  for (const l of L) if (/tech\s*min/i.test((l.code || '') + ' ' + (l.name || '')) && brR2(l.qty) !== 1) out.push('The Tech min charge is ' + brR2(l.qty) + ' here. The rule is 1 (it covers the first hour onsite).');
+  return out;
+};
+// the quote GP panel: the same, from calcGP itself, line by line
+function gpxQuoteHtml() {
+  const g = calcGP(), rows = [];
+  for (const i of quote) { if (i.id === 'discount' || (typeof usCur === 'function' && usCur() && i.id === 'uplift')) continue; const one = gpOf(x => x === i, { noDisc: true });
+    const ex = one.sellExFull + (one.eSellEx || 0), c = one.cost + (one.eCost || 0), why = i.type === 'bundle' ? 'bundle: the cost of its parts' + (one.eCost ? ' (unit set aside: ' + gpxM(one.eCost) + ')' : '') : i.type === 'labour' ? (i.kind === 'materials' ? 'materials allowance at its own cost' : 'labour at cost, no GST') : 'product cost ex GST';
+    rows.push('<div class="r"><span>' + escHtml(String(i.name || '').slice(0, 70)) + '<br><span class="f">sale ' + gpxM(ex) + ' ex GST · ' + why + (!(c > 0) && i.type !== 'labour' ? ' · <b class="ck">no cost known: left out</b>' : '') + '</span></span><span>' + gpxM(c) + '</span></div>'); }
+  const d = g.sellExFull - g.sellEx;
+  return '<div class="gpx" id="gpx-quote"><h4>How this is worked out</h4>' + rows.join('')
+    + (g.eSellEx ? '<div class="eq">Major equipment set aside: sale ' + gpxM(g.eSellEx) + ' ex GST, cost ' + gpxM(g.eCost) + ' (left out of the Job GP)</div>' : '')
+    + '<div class="r t"><span>Sale ex GST (inc GST ÷ 1.1)' + (d > 0.005 ? ', less the discount ' + gpxM(d) : '') + '</span><span>' + gpxM(g.sellEx) + '</span></div><div class="r t"><span>Total cost ex GST</span><span>' + gpxM(g.cost) + '</span></div>'
+    + '<div class="r t"><span>Profit</span><span>' + gpxM(g.sellEx - g.cost) + '</span></div><div class="r t"><span>GP = profit ÷ sale ex GST</span><span>' + gpxP(ipdGp(g.sellEx, g.cost)) + '</span></div>'
+    + (g.hasBundle ? '<div class="f ck">⚠️ ' + g.bundlesNoCost + ' bundle(s) with a part that has no cost are left out.</div>' : '') + '</div>';
+}
+const gpxRender0 = renderGP;
+renderGP = function () { gpxRender0(); if (!gpxOn() || !(typeof acc !== 'function' || acc('gp'))) return; const p = document.getElementById('gp-panel'); if (!p || !quote.length) return; gpxStyle();
+  const b = document.createElement('div'); b.innerHTML = '<button type="button" class="gpx-btn" data-gpxq="1">🧮 How this is worked out ' + (gpxOpen.quote ? '▴' : '▾') + '</button>' + (gpxOpen.quote ? gpxQuoteHtml() : ''); p.appendChild(b); };
+document.addEventListener('click', async e => {
+  const t = e.target && e.target.closest && e.target.closest('[data-gpx],[data-gpxq],[data-gpxfix],[data-gpxcost],[data-gpxyes],[data-gpxundo]'); if (!t || !gpxOn()) return;
+  e.preventDefault(); e.stopPropagation(); const d = t.dataset;
+  if (d.gpx) { gpxOpen[d.gpx] = !gpxOpen[d.gpx]; return bsBarRefresh(d.gpx); }
+  if (d.gpxq) { gpxOpen.quote = !gpxOpen.quote; return renderGP(); }
+  if (d.gpxfix) { const i = brCur(); if (!i) return; if (!(brEd && brEd.id === i.id)) brStartEdit(i); for (let k = 0; k < 40 && !blabCfg; k++) await new Promise(r => setTimeout(r, 100)); if (brEd && brEd.id === i.id) bsFixLabour('br'); return; }
+  const redo = s => { if (s === 'card' || s === 'br') brRender(); };
+  if (d.gpxcost) {
+    const [s, uuid] = d.gpxcost.split(':'), x = gpxCtx(s), l = x && x.lines.find(y => y.uuid === uuid); if (!l) return;
+    const v = prompt('The real cost of ONE, ex GST, for:\n' + l.name + ' (' + l.code + ')\n\nNow: ' + gpxM(l.cost) + (l.from ? ' (' + l.from + ')' : '') + '\nKept in the app for every bundle and quote. ServiceM8 is not changed.', brR2(l.cost)); if (v == null) return;
+    const n = parseFloat(String(v).replace(/[$,\s]/g, '')); if (!(n >= 0)) return showToast('Not changed: type a cost like 145.60');
+    try { const j = await authFetch('/bundle-builder/item-cost', { method: 'POST', body: JSON.stringify({ uuid, costEx: n }) }), w = j.would;
+      gpxMsgS = s; gpxMsg = '<b>Check:</b> ' + escHtml(w.name) + ' (' + escHtml(w.code) + '): cost ' + gpxM(w.before != null ? w.before : l.cost) + ' → <b>' + gpxM(w.costEx) + '</b> ex GST, in every bundle and quote that uses it. ServiceM8 is not changed.<button type="button" class="gpx-yes" data-gpxyes="' + s + ':' + escHtml(uuid) + ':' + w.costEx + '">✅ Yes, keep this cost</button>'; } catch (err) { gpxMsgS = s; gpxMsg = '⚠️ ' + escHtml(err.message); }
+    gpxOpen[s] = true; return redo(s);
+  }
+  if (d.gpxyes) {
+    const [s, uuid, v] = d.gpxyes.split(':'); t.disabled = true; gpxMsgS = s; gpxMsg = '⏳ Keeping it and working the costs out again (about 10 seconds)…'; redo(s);
+    try { const j = await authFetch('/bundle-builder/item-cost', { method: 'POST', body: JSON.stringify({ uuid, costEx: Number(v), confirm: true }) });
+      gpxMsg = '✓ Cost kept: ' + gpxM(Number(v)) + ' ex GST. <button type="button" class="gpx-cost" data-gpxundo="' + s + ':' + j.eventId + '">↩ Undo</button>'; await gpxReload(uuid, Number(v)); } catch (err) { gpxMsg = '⚠️ ' + escHtml(err.message); }
+    gpxMsgS = s; return redo(s);
+  }
+  if (d.gpxundo) { const [s, id] = d.gpxundo.split(':'); gpxMsgS = s; gpxMsg = '⏳ Undoing and working the costs out again…'; redo(s); try { await authFetch('/bundle-builder/item-cost/undo', { method: 'POST', body: JSON.stringify({ eventId: id }) }); gpxMsg = '✓ Undone: the cost before is back.'; await gpxReload(null); } catch (err) { gpxMsg = '⚠️ ' + escHtml(err.message); } gpxMsgS = s; return redo(s); }
+}, true);
+async function gpxReload(uuid, v) {   // the bundle costs again (the server worked them out again), and the open edit's lines
+  const i = brCur(); for (const k of Object.keys(brInside)) delete brInside[k]; if (i) await brLoadInside(i, true);
+  if (brEd && i && brEd.id === i.id && brInside[i.id] && brInside[i.id].parts) for (const l of brEd.lines) { const p = brInside[i.id].parts.find(x => x.uuid && x.uuid === l.uuid); if (p) { l.cost = p.cost; l.from = p.from; l.check = p.check; l.source = p.source; } }
+  if (brEd) brKeep(); if (typeof loadBundleCosts === 'function') loadBundleCosts();
+}
 </script>
 </body>
 </html>
