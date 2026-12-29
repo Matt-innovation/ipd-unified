@@ -8250,7 +8250,7 @@ document.addEventListener('input', e => {
 // ── REPORT A PROBLEM ─────────────────────────────────────────────────────────
 // Logged-in staff only. Their words plus what the app knows (screen, version, phone, recent errors and — if
 // ticked — the job number and quote lines). Saved on our server and emailed to Matt. Never to ServiceM8.
-const APP_VERSION = '2026-12-29h pilot';   // bump on every release: logged-in phones see the change and refresh (nvCheck)
+const APP_VERSION = '2026-12-30c pilot';   // bump on every release: logged-in phones see the change and refresh (nvCheck)
 const RP_ERRORS = [];
 window.addEventListener('error', e => { RP_ERRORS.push(new Date().toISOString().slice(11, 19) + ' ' + String(e.message || 'error').slice(0, 200) + (e.filename ? ' @' + String(e.filename).split('/').pop() + ':' + e.lineno : '')); if (RP_ERRORS.length > 20) RP_ERRORS.shift(); });
 window.addEventListener('unhandledrejection', e => { RP_ERRORS.push(new Date().toISOString().slice(11, 19) + ' ' + String((e.reason && e.reason.message) || e.reason || 'rejected').slice(0, 200)); if (RP_ERRORS.length > 20) RP_ERRORS.shift(); });
@@ -16577,6 +16577,251 @@ async function gpxReload(uuid, v) {   // the bundle costs again (the server work
   const i = brCur(); for (const k of Object.keys(brInside)) delete brInside[k]; if (i) await brLoadInside(i, true);
   if (brEd && i && brEd.id === i.id && brInside[i.id] && brInside[i.id].parts) for (const l of brEd.lines) { const p = brInside[i.id].parts.find(x => x.uuid && x.uuid === l.uuid); if (p) { l.cost = p.cost; l.from = p.from; l.check = p.check; l.source = p.source; } }
   if (brEd) brKeep(); if (typeof loadBundleCosts === 'function') loadBundleCosts();
+}
+// ── PARTS_EDIT (Matt 30 Dec 2026; server switch PARTS_EDIT → cqFeat.partsEdit; owners/admins; off = everything as before) ──
+// Bundle review's "📦 See what's inside" Parts: every line shows name, code, qty, COST each, MARKUP % on that cost and SELL
+// each, plus the line's cost and sell; all inc GST (labour has no GST). Every figure is changed on the line, in big boxes:
+// cost (sell follows at the line's markup), markup % (sell follows), sell (markup follows). The bundle price and GP stay
+// pinned at the top and change as Matt types. 🎯 Use guide (Reece price-file products only; never labour, our own or other
+// suppliers' items, or the protected / keep-as-is list) sets the markup band for that cost; "edited" marks a line that is not
+// at the guide. 🔎 Check Reece price (one line, or the whole bundle) compares the cost with the latest Reece price file and
+// offers "Use Reece price" when it differs by more than 1%; lines not in the file and products switched off in ServiceM8 are
+// flagged. Edits are for THIS bundle (its saved cost per part, kept in the app; the product is not changed). A separate box per
+// edited product line, "Also update this product's cost and price everywhere", goes into the green Yes check; only then is
+// the ServiceM8 product's cost and price written (backup first, read back, Undo). iPhone: one card per line; iPad and desktop:
+// a table with the same boxes. Nothing is ever deleted.
+function ppOn() { return !!(typeof cqFeat !== 'undefined' && cqFeat && cqFeat.partsEdit && typeof bsOn === 'function' && bsOn()); }
+const ppOwner = () => !!(CURRENT_USER && (CURRENT_USER.role === 'owner' || CURRENT_USER.canManageUsers));
+let ppChk = {}, ppShow = {}, ppAll = {}, ppFocus = null;
+const ppR2 = v => Math.round((Number(v) || 0) * 100) / 100;
+const ppM = v => (v == null || !isFinite(v) ? '–' : (v < 0 ? '−$' : '$') + Math.abs(v).toLocaleString('en-AU', { minimumFractionDigits: 2, maximumFractionDigits: 2 }));
+const ppNum = v => { const s = String(v == null ? '' : v).replace(/[$,%\s]/g, ''); if (s === '' || s === '.' || s === '-') return null; const n = Number(s); return isFinite(n) ? n : null; };
+function ppStyle() {
+  if (document.getElementById('pp-style')) return; const st = document.createElement('style'); st.id = 'pp-style';
+  st.textContent = '.pp-row{box-sizing:border-box;max-width:100%;border:2px solid #e5e7eb;border-radius:14px;padding:10px;margin:8px 0;background:#fff}.pp-row *{box-sizing:border-box}.pp-row.br-gone{opacity:.6}'
+    + '.pp-nm{min-width:0;overflow-wrap:anywhere}.pp-fs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:8px 0 0}.pp-q{display:block;margin:8px 0 0;max-width:140px}'
+    + '.pp-f{display:block;font-size:14px;font-weight:800;color:#374151;min-width:0}.pp-f input{display:block;width:100%;min-width:0;min-height:52px;border-radius:12px;border:2px solid #9ca3af;padding:6px 8px;font:700 20px inherit;font-family:inherit;margin-top:2px;background:#fff;color:#111827}'
+    + '.pp-f input:focus{border-color:#1d4ed8;outline:3px solid #bfdbfe}.pp-f input:disabled{background:#f3f4f6;color:#6b7280}.pp-tot{font-size:15px;color:#374151;margin:6px 0 0}.pp-tot b{color:#111827}'
+    + '.pp-act{display:flex;gap:8px;flex-wrap:wrap;margin:8px 0 0}.pp-b{min-height:48px;border-radius:12px;border:2px solid #1d4ed8;background:#fff;color:#1d4ed8;font:800 16px inherit;font-family:inherit;padding:4px 12px;cursor:pointer}'
+    + '.pp-b.g{border-color:#15803d;color:#15803d}.pp-tag{display:inline-block;border-radius:8px;padding:0 6px;font-size:13px;font-weight:800;margin-left:4px}.pp-tag.e{background:#fef3c7;color:#92400e}.pp-tag.g{background:#dcfce7;color:#166534}'
+    + '.pp-cmp{border-radius:12px;padding:8px 10px;margin:8px 0 0;font-size:15px;background:#f0fdf4;border:2px solid #86efac}.pp-cmp.bad{background:#fef3c7;border-color:#f59e0b}.pp-flag{display:block;font-size:14px;font-weight:800;color:#b45309;margin:4px 0 0}'
+    + '.pp-box{display:flex;align-items:flex-start;gap:10px;margin:8px 0 0;padding:8px 10px;border-radius:12px;background:#eff6ff;font-size:15px;font-weight:700}.pp-box input{width:28px;height:28px;flex:none;margin:0}'
+    + '.pp-bar{background:#f8fafc;border:2px solid #cbd5e1;border-radius:12px;padding:8px 10px;margin:8px 0;font-size:15px}.pp-bar .pp-b{width:100%;margin:6px 0 0}.pp-head{display:none}.pp-sum{margin:6px 0 0}.pp-sum div{margin:4px 0}'
+    + '@media (min-width:700px){.pp-row{display:grid;grid-template-columns:minmax(0,2.2fr) minmax(52px,.7fr) minmax(0,1.1fr) minmax(0,1fr) minmax(0,1.1fr) minmax(0,1.2fr);gap:8px;align-items:start;padding:8px 10px;margin:0;border-radius:0;border-width:0 0 1px}'
+    + '.pp-row .pp-fs{display:contents}.pp-q{margin:0;max-width:none}.pp-lt{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}.pp-tot{margin:0;font-size:13px;min-width:0;overflow-wrap:anywhere}.pp-row .pp-f input{padding:6px 6px}.pp-wide{grid-column:1/-1}'
+    + '.pp-head{display:grid;grid-template-columns:minmax(0,2.2fr) minmax(52px,.7fr) minmax(0,1.1fr) minmax(0,1fr) minmax(0,1.1fr) minmax(0,1.2fr);gap:8px;padding:6px 10px;font-size:13px;font-weight:800;color:#4b5563;border-bottom:2px solid #cbd5e1}.pp-f input{min-height:46px;font-size:18px}}';
+  document.head.appendChild(st);
+}
+// the guide price for a cost inc GST (the 12 Dec rule: the markup bands with smoothing on, as the server's guideFor)
+function ppGuidePrice(costInc, bands) {
+  const c = Number(costInc); if (!(c > 0) || !Array.isArray(bands) || !bands.length) return null;
+  const k = bands.findIndex(b => b.upTo == null || c <= b.upTo + 1e-9); if (k < 0) return null;
+  const raw = c * (1 + bands[k].markup / 100), floor = Math.max(0, ...bands.slice(0, k).map(b => b.upTo * (1 + b.markup / 100)));
+  return ppR2(Math.max(raw, floor));
+}
+const ppF = l => (typeof giC === 'function' ? giC(l) : 1);   // the cost as shown: inc GST (GST-free and labour as they are)
+const ppCost = l => ppR2((Number(l.cost) || 0) * ppF(l));
+const ppMk = l => { const c = (Number(l.cost) || 0) * ppF(l); return c > 0 ? ((Number(l.sell) || 0) - c) / c * 100 : null; };
+const ppIsLab = l => typeof brKind === 'function' && brKind(l, false) === 'labour';
+const ppIsAllow = l => typeof brKind === 'function' && brKind(l, false) === 'allow';
+function ppInfo(i, l) { const c = i && ppChk[i.id] && ppChk[i.id].data; if (!c) return null; return c.lines.find(x => l.uuid && x.uuid === l.uuid) || c.lines.find(x => x.code && x.code === String(l.code || '').trim()) || null; }
+function ppGuideFor(i, l) { const x = ppInfo(i, l), c = i && ppChk[i.id] && ppChk[i.id].data; if (!x || !x.guideOk || !c) return null; return ppGuidePrice(ppCost(l), c.bands); }
+async function ppLoad(i, fresh) {
+  if (!i || !ppOn()) return; const lines = (brLines(i) || []).filter(l => l.code || l.uuid); if (!lines.length) return;
+  const cur = ppChk[i.id]; if (cur && cur.loading) return; if (cur && cur.data && !fresh) return;
+  ppChk[i.id] = { ...(cur || {}), loading: true };
+  try { const j = await authFetch('/parts-edit/check', { method: 'POST', body: JSON.stringify({ fresh: !!fresh, lines: lines.map(l => ({ uuid: l.uuid || '', code: l.code || '', name: l.name || '' })) }) });
+    ppChk[i.id] = { data: j, at: Date.now() };
+    for (const L of [brInside[i.id] && brInside[i.id].parts, brEd && brEd.id === i.id ? brEd.lines : null]) if (L) for (const l of L) { const x = ppInfo(i, l); if (x && x.gstFree === true && !l.gstFree) l.gstFree = true; }
+  } catch (e) { ppChk[i.id] = { err: e.message }; }
+  const c = brCur(); if (c && c.id === i.id) brRender();
+}
+// the Reece check of one line: {html, bad}
+function ppCmp(i, l) {
+  const x = ppInfo(i, l), c = ppChk[i.id] && ppChk[i.id].data; if (!x || !c) return { html: '<div class="pp-cmp">Checking the Reece price file…</div>', bad: false };
+  const fl = c.file && c.file.label ? c.file.label : 'latest';
+  if (x.kind === 'labour') return { html: '<div class="pp-cmp">Labour: not a Reece product.</div>', bad: false };
+  if (x.kind === 'own') return { html: '<div class="pp-cmp">Our own or another supplier\'s item: not in the Reece price file (its cost is ServiceM8\'s).</div>', bad: false };
+  if (!x.inFile) return { html: '<div class="pp-cmp bad">⚠️ Code ' + escHtml(l.code) + ' is not in the Reece price file (' + escHtml(fl) + '). Check its cost.</div>', bad: true };
+  const f = ppF(l), rc = ppR2((x.reece.gstFree ? x.reece.costEx : x.reece.costEx) * f), cc = ppCost(l), d = ppR2(cc - rc), p = rc > 0 ? d / rc : 0;
+  if (Math.abs(p) <= 0.01) return { html: '<div class="pp-cmp">✓ Matches the Reece price file (' + escHtml(fl) + '): cost ' + ppM(rc) + '.</div>', bad: false };
+  return { html: '<div class="pp-cmp bad">⚠️ Reece price file (' + escHtml(fl) + '): cost <b>' + ppM(rc) + '</b> · this bundle: <b>' + ppM(cc) + '</b> · difference ' + (d > 0 ? '+' : '−') + ppM(Math.abs(d)) + ' (' + (p > 0 ? '+' : '−') + Math.abs(Math.round(p * 1000) / 10) + '%)'
+    + '<button type="button" class="pp-b g" data-ppreece="' + escHtml(l.key) + '" style="display:block;width:100%;margin-top:6px">Use Reece price: ' + ppM(rc) + '</button></div>', bad: true };
+}
+function ppFlags(i, l) {
+  const x = ppInfo(i, l); if (!x) return '';
+  return (x.active === false ? '<span class="pp-flag">⚠️ This product is switched off in ServiceM8.</span>' : '') + (x.kind === 'reece' && !x.inFile ? '<span class="pp-flag">⚠️ Not in the Reece price file.</span>' : '') + (x.readError ? '<span class="pp-flag">⚠️ Could not read the product from ServiceM8.</span>' : '');
+}
+// a product line whose cost or sell is changed in this edit can also be changed in ServiceM8 (only with the box ticked + the green Yes)
+const ppChanged = l => !!(l.orig && ((l.orig.cost != null && ppR2(l.cost) !== ppR2(l.orig.cost)) || ppR2(l.sell) !== ppR2(l.orig.sell)));
+const ppBoxOk = l => !!l.uuid && !ppIsLab(l) && !ppIsAllow(l) && !l.added && ppOwner();
+function ppBoxHtml(i, l) {
+  if (!(brEd && brEd.id === i.id) || l.removed || !ppBoxOk(l) || !ppChanged(l)) return '';
+  const x = ppInfo(i, l), warn = x && (x.protected || x.kind === 'own') ? '<br><span class="pp-flag">⚠️ ' + (x.protected ? 'On the protected / keep-as-is list.' : 'Our own or another supplier\'s item.') + ' Tick only if you are sure.</span>' : '';
+  return '<label class="pp-box"><input type="checkbox" data-ppall="' + escHtml(l.key) + '"' + (l.ppAll ? ' checked' : '') + '><span>Also update this product\'s cost and price everywhere (in ServiceM8, for every bundle and quote). Only after the green Yes.' + warn + '</span></label>';
+}
+function ppTags(i, l) {
+  const g = ppGuideFor(i, l); if (g == null) return '';
+  return Math.abs(ppR2(l.sell) - g) > 0.005 ? '<span class="pp-tag e">edited</span>' : '<span class="pp-tag g">guide</span>';
+}
+function ppRowHtml(l, ed) {
+  ppStyle(); const i = brCur(), lab = ppIsLab(l), k = escHtml(l.key), dis = l.removed ? ' disabled' : '', mk = ppMk(l);
+  const box = (f, lbl, v, step) => '<label class="pp-f"><span class="pp-lt">' + lbl + '</span><input type="text" inputmode="decimal" autocomplete="off" data-pp="' + f + '" value="' + (v == null ? '' : v) + '" aria-label="' + lbl + ' for ' + escHtml(l.name || l.code || '') + '"' + dis + '></label>';
+  let h = '<div class="br-row bs-row pp-row' + (l.removed ? ' br-gone' : '') + '" data-brline="' + k + '"><div class="pp-nm"><div class="br-rn">' + escHtml(l.name || '(no name)') + '</div><div class="br-rc">' + escHtml(l.code || 'no code') + (l.added ? ' · <b>added</b>' : '') + (l.removed ? ' · <b>removed</b>' : '') + (l.swappedFrom ? ' · <b>swapped</b>' : '') + ' <span data-pptag>' + (i ? ppTags(i, l) : '') + '</span></div>' + (i ? ppFlags(i, l) : '') + '</div>';
+  h += '<label class="pp-f pp-q"><span class="pp-lt">' + (lab ? 'Hours' : 'Qty') + '</span><input type="text" inputmode="decimal" autocomplete="off" data-pp="qty" value="' + ppR2(l.qty) + '" aria-label="' + (lab ? 'Hours' : 'Quantity') + ' for ' + escHtml(l.name || l.code || '') + '"' + dis + '></label>';
+  h += '<div class="pp-fs">' + box('cost', lab ? 'Cost each (no GST)' : 'Cost each', ppCost(l).toFixed(2)) + box('mk', 'Markup %', mk == null ? '' : (Math.round(mk * 10) / 10)) + box('sell', 'Sell each', ppR2(l.sell).toFixed(2)) + '</div>';
+  h += '<div class="pp-tot" data-pplt>Line: cost <b>' + ppM(ppCost(l) * l.qty) + '</b> · sell <b>' + ppM(l.sell * l.qty) + '</b></div>';
+  if (!l.removed && i) {
+    const x = ppInfo(i, l), acts = (x && x.guideOk ? '<button type="button" class="pp-b g" data-ppguide="' + k + '">🎯 Use guide</button>' : '') + (x && x.kind === 'reece' || (!x && /^(REC)?\d{3,9}(-\d+)?$/i.test(String(l.code || ''))) ? '<button type="button" class="pp-b" data-ppchk="' + k + '">🔎 Check Reece price</button>' : '');
+    const showCmp = ppShow[i.id + '|' + l.key] || ppAll[i.id];
+    h += '<div class="pp-wide">' + (acts ? '<div class="pp-act">' + acts + '</div>' : '') + (showCmp && (!x || x.kind === 'reece') ? ppCmp(i, l).html : '') + '<div data-ppbox>' + ppBoxHtml(i, l) + '</div>';
+  } else h += '<div class="pp-wide">';
+  if (ed) h += '<button type="button" class="br-small" data-brrm="' + l.key + '">' + (l.removed ? '↩ Put it back' : '🗑 Remove from this bundle') + '</button>';
+  return h + '</div></div>';
+}
+const ppRow0 = bsRowBr;
+bsRowBr = function (l, ed) { return ppOn() ? ppRowHtml(l, ed) : ppRow0(l, ed); };
+// the Parts toolbar (whole-bundle Reece check) and the table headings (iPad / desktop)
+const ppHead = '<div class="pp-head" aria-hidden="true"><span>Part</span><span>Qty</span><span>Cost each</span><span>Markup %</span><span>Sell each</span><span>Line</span></div>';
+function ppBarHtml(i) {
+  const c = ppChk[i.id], d = c && c.data, fl = d && d.file ? d.file.label : '';
+  let h = '<div class="pp-bar" id="pp-bar"><b>Parts: cost, markup and sell' + (typeof giOn === 'function' && giOn() ? ', all including GST</b> (labour has no GST).' : '</b> (cost ex GST, sell inc GST).') + ' Type in any box: the bundle price and GP at the top change as you type. Changes are for this bundle only until you save.'
+    + '<button type="button" class="pp-b" data-ppwhole="1">🔎 Check Reece prices for the whole bundle</button>';
+  if (c && c.err) h += '<div class="pp-flag">⚠️ Could not check: ' + escHtml(c.err) + '</div>';
+  if (ppAll[i.id] && d) {
+    const L = (brLines(i) || []).filter(l => !l.removed && l.qty > 0), bad = [];
+    for (const l of L) { const x = ppInfo(i, l); if (!x) continue; if (x.kind === 'reece') { const r = ppCmp(i, l); if (r.bad) bad.push('<div>' + escHtml(l.name) + ' (' + escHtml(l.code) + '): ' + (x.inFile ? 'cost differs from the file' : 'not in the file') + '</div>'); } if (x.active === false) bad.push('<div>' + escHtml(l.name) + ' (' + escHtml(l.code) + '): switched off in ServiceM8</div>'); }
+    h += '<div class="pp-sum">Reece price file used: <b>' + escHtml(fl || '?') + '</b>' + (d.file && d.file.date ? ' (' + escHtml(d.file.date) + ')' : '') + '. ' + (bad.length ? '<b>' + bad.length + ' to look at:</b>' + bad.join('') : '✓ Every Reece line matches the file (within 1%).') + '</div>';
+  } else if (fl) h += '<div class="pp-sum">Reece price file: ' + escHtml(fl) + '.</div>';
+  return h + '</div>';
+}
+const ppIn0 = brInsideHtml;
+brInsideHtml = function (i) {
+  let h = ppIn0(i); if (!ppOn() || !brLines(i)) return h; ppStyle();
+  const k = h.indexOf('<div class="br-sec">'); if (k >= 0) h = h.slice(0, k) + ppBarHtml(i) + h.slice(k);
+  return h.replace(/(<div class="br-sech">[^<]*<\/div>)/g, '$1' + ppHead);
+};
+// the edit keeps each line's cost at the start (to see what changed)
+const ppStart0 = brStartEdit;
+brStartEdit = function (i) { ppStart0(i); if (ppOn() && brEd && brEd.id === i.id) { for (const l of brEd.lines) { if (!l.orig) l.orig = { qty: l.qty, sell: l.sell }; if (l.orig.cost == null) l.orig.cost = l.cost; } brKeep(); } };
+// a re-render while Matt types keeps the box he is in, and what he typed
+const ppRender0 = brRender;
+brRender = function () {
+  if (!ppOn()) return ppRender0();
+  const a = document.activeElement, row = a && a.closest && a.dataset && a.dataset.pp ? a.closest('[data-brline]') : null, keep = row ? { k: row.dataset.brline, f: a.dataset.pp, v: a.value, s: a.selectionStart, e: a.selectionEnd } : null;
+  const root0 = document.getElementById('br-root'), c0 = typeof brCur === 'function' && brData ? brCur() : null, more = root0 && root0.querySelector('details.bs-more'), open = more && more.open && c0 ? c0.id : null;
+  ppRender0();
+  const i = brCur(); if (open && i && i.id === open) { const m = document.querySelector('#br-root details.bs-more'); if (m) m.open = true; }   // the card's More detail stays open while the Parts change
+  if (i && brLines(i) && !ppChk[i.id]) ppLoad(i);
+  if (keep) { const n = document.querySelector('#br-root [data-brline="' + CSS.escape(keep.k) + '"] [data-pp="' + keep.f + '"]'); if (n) { if (ppNum(n.value) === ppNum(keep.v)) n.value = keep.v; n.focus({ preventScroll: true }); try { n.setSelectionRange(keep.s, keep.e); } catch (e) {} } }
+};
+function ppLine(row) { return row && brEd ? brEd.lines.find(x => x.key === row.dataset.brline) : null; }
+// change one line from a box: cost (sell follows at the markup), markup (sell follows), sell (markup follows), qty
+function ppApply(l, f, v) {
+  const fac = ppF(l);
+  if (f === 'qty') { l.qty = v >= 0 ? v : 0; return; }
+  if (f === 'cost') { const mk = ppFocus && ppFocus.k === l.key && ppFocus.mk != null ? ppFocus.mk : ppMk(l); l.cost = Math.round(Math.max(0, v) / fac * 10000) / 10000; if (mk != null && v > 0) l.sell = ppR2(v * (1 + mk / 100)); l.edited = true; return; }
+  if (f === 'mk') { const c = ppCost(l); if (c > 0) { l.sell = ppR2(c * (1 + v / 100)); l.edited = true; } return; }
+  if (f === 'sell') { l.sell = ppR2(Math.max(0, v)); l.edited = true; }
+}
+function ppRefreshRow(row, l, skip) {
+  const i = brCur(), mk = ppMk(l), set = (f, v) => { const n = row.querySelector('[data-pp="' + f + '"]'); if (n && f !== skip && document.activeElement !== n) n.value = v; };
+  set('cost', ppCost(l).toFixed(2)); set('mk', mk == null ? '' : Math.round(mk * 10) / 10); set('sell', ppR2(l.sell).toFixed(2)); set('qty', ppR2(l.qty));
+  const t = row.querySelector('[data-pplt]'); if (t) t.innerHTML = 'Line: cost <b>' + ppM(ppCost(l) * l.qty) + '</b> · sell <b>' + ppM(l.sell * l.qty) + '</b>';
+  const g = row.querySelector('[data-pptag]'); if (g && i) g.innerHTML = ppTags(i, l);
+  const b = row.querySelector('[data-ppbox]'); if (b && i) { const h = ppBoxHtml(i, l); if (b.innerHTML !== h) b.innerHTML = h; }
+}
+document.addEventListener('focusin', e => {
+  const t = e.target; if (!ppOn() || !t || !t.dataset || !t.dataset.pp || !t.closest('#br-root')) return;
+  const row = t.closest('[data-brline]'), i = brCur(); if (!row || !i) return;
+  if (!(brEd && brEd.id === i.id)) {   // typing on the card starts the edit (nothing is saved until 💾 Save)
+    const k = row.dataset.brline, f = t.dataset.pp; brStartEdit(i);
+    const n = document.querySelector('#br-root [data-brline="' + CSS.escape(k) + '"] [data-pp="' + f + '"]'); if (n) { n.focus({ preventScroll: true }); try { n.select(); } catch (x) {} }
+    return;
+  }
+  const l = ppLine(row); ppFocus = l ? { k: l.key, f: t.dataset.pp, mk: ppMk(l) } : null; try { t.select(); } catch (x) {}
+});
+document.addEventListener('input', e => {
+  const t = e.target; if (!ppOn() || !t || !t.dataset || !t.dataset.pp || !t.closest('#br-root')) return;
+  e.stopPropagation(); const row = t.closest('[data-brline]'), l = ppLine(row), i = brCur(); if (!l || !i) return;
+  const v = ppNum(t.value); if (v == null) return; ppApply(l, t.dataset.pp, v); brKeep(); ppRefreshRow(row, l, t.dataset.pp); brTotals(i);
+}, true);
+document.addEventListener('focusout', e => {
+  const t = e.target; if (!ppOn() || !t || !t.dataset || !t.dataset.pp || !t.closest('#br-root')) return;
+  const row = t.closest('[data-brline]'), l = ppLine(row); if (l) setTimeout(() => { if (row.isConnected) { ppRefreshRow(row, l, null); const n = row.querySelector('[data-pp="' + t.dataset.pp + '"]'); if (n && document.activeElement !== n) { const mk = ppMk(l); n.value = t.dataset.pp === 'cost' ? ppCost(l).toFixed(2) : t.dataset.pp === 'sell' ? ppR2(l.sell).toFixed(2) : t.dataset.pp === 'mk' ? (mk == null ? '' : Math.round(mk * 10) / 10) : ppR2(l.qty); } } }, 0);
+  if (ppFocus && l && ppFocus.k === l.key) ppFocus = null;
+});
+document.addEventListener('change', e => {
+  const t = e.target; if (!ppOn() || !t || !t.dataset || t.dataset.ppall == null || !brEd) return;
+  const l = brEd.lines.find(x => x.key === t.dataset.ppall); if (l) { l.ppAll = !!t.checked; brKeep(); }
+}, true);
+document.addEventListener('click', async e => {
+  if (!ppOn() || !e.target.closest) return;
+  const t = e.target.closest('[data-ppguide],[data-ppchk],[data-ppwhole],[data-ppreece],[data-ppyes],[data-ppundoc],[data-ppundop]'); if (!t || t.disabled || !t.closest('#br-root')) return;
+  e.preventDefault(); e.stopPropagation(); const d = t.dataset, i = brCur(); if (!i) return;
+  const ensure = k => { if (!(brEd && brEd.id === i.id)) brStartEdit(i); return brEd && brEd.id === i.id ? brEd.lines.find(x => x.key === k) : null; };
+  if (d.ppwhole) { ppAll[i.id] = true; ppLoad(i, true); return brRender(); }
+  if (d.ppchk) { const k = i.id + '|' + d.ppchk; ppShow[k] = !ppShow[k]; if (ppShow[k]) ppLoad(i, true); return brRender(); }
+  if (d.ppguide) { const l = ensure(d.ppguide); if (!l) return; const g = ppGuideFor(i, l); if (g == null) return showToast('No guide price for this line'); l.sell = g; l.edited = false; brKeep(); return brRender(); }
+  if (d.ppreece) { const l = ensure(d.ppreece), x = l && ppInfo(i, l); if (!l || !x || !x.reece) return; const mk = ppMk(l), rc = ppR2(x.reece.costEx * ppF(l)); l.cost = x.reece.costEx; if (mk != null) l.sell = ppR2(rc * (1 + mk / 100)); l.edited = true; brKeep(); showToast('Reece cost ' + ppM(rc) + ' taken for this bundle (sell at the same markup). Save to keep it.'); return brRender(); }
+  if (d.ppyes) { t.disabled = true; return ppSaveExtras(i, true); }
+  if (d.ppundoc) { t.disabled = true; try { await authFetch('/parts-edit/bundle-costs/undo', { method: 'POST', body: JSON.stringify({ eventId: d.ppundoc }) }); ppNote(i, '✓ Undone: the costs for this bundle are back as they were.'); } catch (err) { ppNote(i, '⚠️ Undo failed: ' + escHtml(err.message)); } return ppReload(i); }
+  if (d.ppundop) { t.disabled = true; try { await authFetch('/parts-edit/product/undo', { method: 'POST', body: JSON.stringify({ eventId: d.ppundop }) }); ppNote(i, '✓ Undone: the product\'s old cost and price are back in ServiceM8 (read back).'); } catch (err) { ppNote(i, '⚠️ Undo failed: ' + escHtml(err.message)); } return ppReload(i); }
+}, true);
+function ppNote(i, h) { brMsg = (brMsgId === i.id && brMsg && brMsgKind === 'result' ? brMsg + '<br>' : '') + h; brMsgId = i.id; brMsgKind = 'result'; brResults[i.id] = brMsg; }
+async function ppReload(i) { delete brInside[i.id]; delete ppChk[i.id]; if (typeof gpxReload === 'function') { try { await gpxReload(null); } catch (e) {} } else await brLoadInside(i, true); brRender(); }
+// what the edit changes beyond qty / sell: costs for this bundle, and the products ticked "everywhere"
+function ppExtras(ed) {
+  const costs = [], prods = [];
+  for (const l of ed.lines) { if (l.removed || !(l.qty > 0)) continue;
+    if (l.orig && l.orig.cost != null && ppR2(l.cost) !== ppR2(l.orig.cost) && !l.ppAll) costs.push(l);
+    if (l.ppAll && ppBoxOk(l) && ppChanged(l)) prods.push(l); }
+  return { costs, prods };
+}
+const ppCh0 = brChanges;
+brChanges = function () {
+  const out = ppCh0(); if (!ppOn() || !brEd) return out; const { costs, prods } = ppExtras(brEd), f = ppF;
+  for (const l of costs) out.push(l.name + ': cost ' + ppM(ppR2(l.orig.cost * f(l))) + ' → ' + ppM(ppCost(l)) + ' each, for this bundle only (the product is not changed)');
+  for (const l of prods) { const w = (brEd.ppPrev || {})[l.key]; out.push('ALSO IN SERVICEM8, everywhere: ' + l.name + ' (' + l.code + '): cost ' + (w ? ppM(w.before.costInc) : '') + ' → ' + ppM(ppCost(l)) + ', sell ' + (w ? ppM(w.before.sellInc) : '') + ' → ' + ppM(l.sell) + ' each. A backup of the old values is kept; Undo puts them back.' + (w && w.warn && w.warn.length ? ' ⚠️ ' + w.warn.join(' ') : '')); }
+  return out;
+};
+// 💾 Save: the usual check and green Yes; costs for this bundle and the ticked products are part of the same check and are
+// kept only after the Yes. Only cost or product changes (no qty, sell or line change): their own check and Yes (the bundle in
+// ServiceM8 is not written then).
+const ppSave0 = brSave;
+brSave = async function (i, confirmed) {
+  if (!ppOn() || !brEd || brEd.id !== i.id) return ppSave0(i, confirmed);
+  const ed = brEd, x = ppExtras(ed);
+  if (!confirmed && x.prods.length) { ed.ppPrev = {}; for (const l of x.prods) { try { const j = await authFetch('/parts-edit/product', { method: 'POST', body: JSON.stringify({ uuid: l.uuid, costEx: ppR2(l.cost), sellInc: ppR2(l.sell) }) }); ed.ppPrev[l.key] = j.would; } catch (err) { ed.ppPrev[l.key] = { before: { costInc: null, sellInc: null }, warn: ['Could not check it: ' + err.message] }; } } brKeep(); }
+  const base = ppCh0();
+  if (!base.length && (x.costs.length || x.prods.length)) {
+    if (confirmed) return ppSaveExtras(i, true);
+    brMsg = '<b>Check before keeping (' + escHtml(String(i.code).trim()) + '):</b><ul>' + brChanges().map(s => '<li>' + escHtml(s) + '</li>').join('') + '</ul>The bundle\'s lines and price are not changed.<button type="button" class="br-save" data-ppyes="1">✅ Yes, keep ' + (x.prods.length ? 'these changes' : 'these costs') + '</button><button type="button" class="br-small" data-brmsgclose="1">Not now</button>';
+    brMsgId = i.id; brMsgKind = 'check'; delete brResults[i.id]; brRender(); const m = document.getElementById('br-msg'); if (m && m.scrollIntoView) m.scrollIntoView({ block: 'center' }); return;
+  }
+  if (!confirmed) return ppSave0(i, false);
+  const keepX = { costs: x.costs.map(l => ({ key: l.key, uuid: l.uuid, code: l.code, name: l.name, costEx: ppR2(l.cost) })), prods: x.prods.map(l => ({ key: l.key, uuid: l.uuid, code: l.code, name: l.name, costEx: ppR2(l.cost), sellInc: ppR2(l.sell) })) };
+  await ppSave0(i, true);
+  if (brEd === ed || !/^✓/.test(brMsg || '')) return;   // not saved: nothing more is kept
+  if (keepX.costs.length || keepX.prods.length) await ppKeep(i, keepX);
+};
+async function ppSaveExtras(i, confirmed) {
+  const ed = brEd; if (!ed || ed.id !== i.id) return; const x = ppExtras(ed);
+  const keepX = { costs: x.costs.map(l => ({ key: l.key, uuid: l.uuid, code: l.code, name: l.name, costEx: ppR2(l.cost) })), prods: x.prods.map(l => ({ key: l.key, uuid: l.uuid, code: l.code, name: l.name, costEx: ppR2(l.cost), sellInc: ppR2(l.sell) })) };
+  brMsg = '⏳ Keeping it…'; brMsgId = i.id; brMsgKind = 'result'; brRender();
+  try { localStorage.removeItem('brEd:' + i.id); } catch (e) {} brEd = null; brMsg = ''; delete brResults[i.id];
+  await ppKeep(i, keepX);
+}
+async function ppKeep(i, keepX) {
+  const notes = [];
+  let parts = brInside[i.id] && brInside[i.id].parts; if (!parts) { await brLoadInside(i, true); parts = brInside[i.id] && brInside[i.id].parts; }
+  const uu = c => c.uuid || ((parts || []).find(p => p.code === c.code) || {}).uuid || '';
+  const costs = keepX.costs.map(c => ({ ...c, uuid: uu(c) })).filter(c => c.uuid), lost = keepX.costs.filter(c => !uu(c));
+  if (costs.length) { try { const j = await authFetch('/parts-edit/bundle-costs', { method: 'POST', body: JSON.stringify({ bundle: i.id, costs, confirm: true }) }); notes.push('✓ Cost' + (costs.length === 1 ? '' : 's') + ' kept for this bundle only: ' + costs.map(c => escHtml(c.name)).join(', ') + '. <button type="button" class="br-small" data-ppundoc="' + escHtml(j.eventId) + '">↩ Undo the costs</button>'); } catch (err) { notes.push('⚠️ The costs were not kept: ' + escHtml(err.message)); } }
+  if (lost.length) notes.push('⚠️ Not kept (the line is not a ServiceM8 product yet): the cost of ' + lost.map(c => escHtml(c.name)).join(', ') + '.');
+  for (const p of keepX.prods) { try { const j = await authFetch('/parts-edit/product', { method: 'POST', body: JSON.stringify({ uuid: p.uuid, costEx: p.costEx, sellInc: p.sellInc, confirm: true }) }); notes.push('✓ ' + escHtml(p.name) + ' (' + escHtml(p.code) + ') updated in ServiceM8 and read back: cost ' + ppM(j.would.after.costInc) + ', sell ' + ppM(j.would.after.sellInc) + '. Backup kept. <button type="button" class="br-small" data-ppundop="' + escHtml(j.eventId) + '">↩ Undo ' + escHtml(p.code) + '</button>'); } catch (err) { notes.push('⚠️ ' + escHtml(p.name) + ' was not changed in ServiceM8: ' + escHtml(err.message)); } }
+  for (const n of notes) ppNote(i, n);
+  await ppReload(i);
 }
 </script>
 </body>
