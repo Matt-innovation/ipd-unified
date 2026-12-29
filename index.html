@@ -16392,14 +16392,22 @@ bsFixLabour = function (s) {
   if (!gpxOn()) return gpxFix0(s);
   const L = blabLines(s); if (!L || !blabCfg) return gpxFix0(s);
   const t = l => (l.code || '') + ' ' + (l.name || ''), live = L.filter(l => !l.removed && l.qty > 0), did = [];
+  const isApp = l => /^tech app(rentice)?$/i.test(String(l.code || '').trim()) || /^apprentice labou?r$/i.test(String(l.name || '').trim());   // the apprentice item only (not a team rate like Tech 3)
   for (const l of live.filter(gpxIsSF)) { l.removed = true; did.push('service fee (' + brCash(l.sell) + ') taken off'); }
   const mins = live.filter(l => /tech\s*min/i.test(t(l))), hr = live.filter(l => blabIsHr(l)), mn = blabCfg.rule.find(r => r.role === 'min'), xt = blabCfg.rule.find(r => r.role === 'extra');
-  const hours = brR2(mins.reduce((a, l) => a + l.qty, 0) + hr.reduce((a, l) => a + l.qty, 0)), needMin = mins.length !== 1 || brR2(mins[0].qty) !== 1 || hr.length > 1 || (hr.length === 1 && brR2(hr[0].qty) !== brR2(Math.max(0, hours - 1)));
-  if (hours > 0 && needMin && mn && mn.item && xt && xt.item) {
-    for (const l of mins.concat(hr)) l.removed = true; const extra = brR2(Math.max(0, hours - 1));
-    blabAdd(s, mn.item, 1); if (extra > 0) blabAdd(s, xt.item, extra); did.push(hours + ' h of tech time → 1 × Tech min $250' + (extra > 0 ? ' + ' + extra + ' h × $229' : ''));
+  const hours = brR2(mins.reduce((a, l) => a + l.qty, 0) + hr.reduce((a, l) => a + l.qty, 0)), extra = brR2(Math.max(0, hours - 1));
+  const okNow = mins.length === 1 && brR2(mins[0].qty) === 1 && (extra === 0 ? hr.length === 0 : hr.length === 1 && brR2(hr[0].qty) === extra);
+  const team = live.some(l => !l.removed && /^tech 3\b/i.test(String(l.code || '').trim()));   // a team rate (tech + apprentice) already covers the time: no Tech min on top
+  if (!okNow && mn && mn.item && xt && xt.item && (hours > 0 || (did.length && !team))) {
+    for (const l of mins.concat(hr)) l.removed = true; blabAdd(s, mn.item, 1); if (extra > 0) blabAdd(s, xt.item, extra);
+    did.push((hours > 0 ? hours + ' h of tech time → ' : '') + '1 × Tech min $250' + (extra > 0 ? ' + ' + extra + ' h × $229' : ''));
   }
-  const before = did.length; blabFix = null; gpxFix0(s); if (did.length || before) { if (s === 'br' && brEd) { brEd.fixedLabour = true; brKeep(); } blabRedraw(s); if (typeof showToast === 'function') showToast('Labour fixed on screen: ' + did.join(', ') + '. The price and GP above include it. Save to keep it.'); }
+  for (const l of L.filter(x => !x.removed && x.qty > 0)) {   // the rule prices
+    const rule = /tech\s*min/i.test(t(l)) ? 250 : blabIsHr(l) ? 229 : isApp(l) ? 100 : null;
+    if (rule != null && brR2(l.sell) !== rule) { l.sell = rule; l.edited = true; did.push(l.name + ' at ' + brCash(rule)); }
+  }
+  blabFix = null; if (s === 'br' && brEd && did.length) { brEd.fixedLabour = true; brKeep(); } blabRedraw(s);
+  if (typeof showToast === 'function') showToast(did.length ? 'Labour fixed on screen: ' + did.join(', ') + '. The price and GP above include it. Save to keep it.' : 'Labour already follows the rule.');
 };
 const gpxCheck0 = bcyLabourCheck;
 bcyLabourCheck = function (lines) {
