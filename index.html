@@ -8252,7 +8252,7 @@ document.addEventListener('input', e => {
 // ── REPORT A PROBLEM ─────────────────────────────────────────────────────────
 // Logged-in staff only. Their words plus what the app knows (screen, version, phone, recent errors and — if
 // ticked — the job number and quote lines). Saved on our server and emailed to Matt. Never to ServiceM8.
-const APP_VERSION = '2026-12-30r pilot';   // bump on every release: logged-in phones see the change and refresh (nvCheck)
+const APP_VERSION = '2026-12-30b pilot';   // bump on every release: logged-in phones see the change and refresh (nvCheck)
 const RP_ERRORS = [];
 window.addEventListener('error', e => { RP_ERRORS.push(new Date().toISOString().slice(11, 19) + ' ' + String(e.message || 'error').slice(0, 200) + (e.filename ? ' @' + String(e.filename).split('/').pop() + ':' + e.lineno : '')); if (RP_ERRORS.length > 20) RP_ERRORS.shift(); });
 window.addEventListener('unhandledrejection', e => { RP_ERRORS.push(new Date().toISOString().slice(11, 19) + ' ' + String((e.reason && e.reason.message) || e.reason || 'rejected').slice(0, 200)); if (RP_ERRORS.length > 20) RP_ERRORS.shift(); });
@@ -12489,11 +12489,17 @@ function guideCalc() {
   document.querySelectorAll('[data-gband]').forEach(r => r.classList.remove('hit'));
   if (!(v > 0)) { out.innerHTML = '<div class="k-sub">Type a cost to see the sell price.</div>'; return; }
   const costInc = guideInc ? v : v * 1.1, r = guidePrice(costInc);
+  if (!r) { out.innerHTML = '<div class="k-sub">Loading the markup table…</div>'; guideWaitCfg(); return; }   // 30 Dec: a cost typed before the table loaded showed an error; now it is worked out when the table lands
   const row = document.querySelector('[data-gband="' + r.band + '"]'); if (row) row.classList.add('hit');
   out.innerHTML = '<div class="g-sell">' + gMoney(r.sellInc) + ' <span>sell inc GST</span></div>' +
     '<div class="g-kv">' + giT('', '<span>Sell ex GST</span><b>' + gMoney(r.sellEx) + '</b>') + '<span>Cost inc GST</span><b>' + gMoney(costInc) + '</b>' +
     '<span>Markup</span><b>' + r.markupPct + '% · ' + gMoney(r.markupInc) + '</b><span>GP on this item</span><b>' + r.gpPct + '%</b></div>' +
     (r.smoothed ? '<div class="k-sub">Raised to the top of the band below, so the price doesn\'t drop at the band edge (band markup ' + r.markup + '%).</div>' : '<div class="k-sub">Band: ' + guideBandLabel(guideCfg.bands, r.band) + ' at ' + r.markup + '%.</div>');
+}
+let guideWaitP = null;
+function guideWaitCfg() {   // 30 Dec: load the table (once at a time), then draw it and work out the typed cost
+  if (guideWaitP) return;
+  guideWaitP = (async () => { for (let k = 0; k < 3 && !guideCfg; k++) { try { guideCfg = await authFetch('/markup-guide'); } catch (e) { await new Promise(r => setTimeout(r, 1500)); } } })().finally(() => { guideWaitP = null; guideRender(); if (guideCfg) guideCalc(); else { const o = document.getElementById('g-result'); if (o) o.innerHTML = '<div class="k-sub">Could not load the markup table. Check the connection, then type the cost again.</div>'; } });
 }
 function guideReadEditor() {
   document.querySelectorAll('[data-gup]').forEach(i => (guideEditing.bands[+i.dataset.gup].upTo = i.value));
@@ -16462,9 +16468,10 @@ let gpxOpen = {}, gpxMsg = '', gpxMsgS = '';
 const gpxM = v => (v < 0 ? '−$' : '$') + Math.abs(Number(v) || 0).toLocaleString('en-AU', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 const gpxP = v => (v == null || !isFinite(v) ? '–' : (Math.round(v * 1000) / 10).toFixed(1) + '%');
 function gpxStyle() {
+  // 30 Dec: a row with only one part (e.g. "GST to the ATO = …") is its own last part, so the amount's no-wrap (and the small grey lines inside a cost row, each the last part of its own line) made them one long line and the Bundle review card grew wider than an iPhone; only the amount beside a label stays on one line now
   if (document.getElementById('gpx-style')) return; const st = document.createElement('style'); st.id = 'gpx-style';
   st.textContent = '.gpx-btn{display:block;width:100%;min-height:48px;margin:8px 0 0;border:2px solid #1d4ed8;border-radius:12px;background:#fff;color:#1d4ed8;font:800 17px inherit;font-family:inherit;cursor:pointer}'
-    + '.gpx{background:#f8fafc;border:2px solid #cbd5e1;border-radius:12px;padding:10px 12px;margin:8px 0 0;font-size:15px;color:#111827;line-height:1.45}.gpx h4{margin:8px 0 4px;font-size:16px}.gpx .r{display:flex;justify-content:space-between;gap:10px;border-bottom:1px dashed #e2e8f0;padding:3px 0}.gpx .r span:last-child{white-space:nowrap;font-weight:700}'
+    + '.gpx{background:#f8fafc;border:2px solid #cbd5e1;border-radius:12px;padding:10px 12px;margin:8px 0 0;font-size:15px;color:#111827;line-height:1.45}.gpx h4{margin:8px 0 4px;font-size:16px}.gpx .r{display:flex;justify-content:space-between;gap:10px;border-bottom:1px dashed #e2e8f0;padding:3px 0}.gpx .r span:last-child{font-weight:700}.gpx .r>span:last-child:not(:first-child){white-space:nowrap}.gpx .r>span:first-child{min-width:0;overflow-wrap:anywhere}.gpx{max-width:100%;box-sizing:border-box;overflow-wrap:anywhere}'
     + '.gpx .f{font-size:13px;color:#475569}.gpx .t{font-weight:800}.gpx .ck{color:#b45309;font-weight:800}.gpx .eq{font-size:13px;background:#ecfdf5;border-radius:8px;padding:4px 8px;margin:6px 0}.gpx-cost{min-height:40px;border-radius:10px;border:2px solid #b45309;background:#fff;color:#92400e;font:700 14px inherit;font-family:inherit;padding:2px 10px;margin:2px 0;cursor:pointer}'
     + '.gpx-yes{display:block;width:100%;min-height:52px;margin:6px 0;border:0;border-radius:12px;background:#15803d;color:#fff;font:800 17px inherit;font-family:inherit;cursor:pointer}.gpx-msg{background:#eff6ff;border:2px solid #93c5fd;border-radius:12px;padding:8px 10px;margin:8px 0;font-size:15px}'
     + '.gpx-sf{background:#fef3c7;border-radius:12px;padding:8px 10px;margin:8px 0;font-size:16px}';
