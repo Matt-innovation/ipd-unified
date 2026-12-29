@@ -16560,7 +16560,8 @@ function giBox(real) {
 let giObs = null;
 function giApply() {
   const on = giOn(); document.body.classList.toggle('gi-on', on);
-  if (on && !document.getElementById('gi-style')) {   // off (and the PIN app): nothing added to the page const st = document.createElement('style'); st.id = 'gi-style';
+  if (on && !document.getElementById('gi-style')) {   // off (and the PIN app): nothing added to the page
+    const st = document.createElement('style'); st.id = 'gi-style';
     st.textContent = '.gi-on .gi-hide{display:none!important}.gi-on #screen-quote::before,.gi-on #screen-search::before,.gi-on #screen-guide::before,.gi-on #screen-labour::before,.gi-on #screen-stock::before,.gi-on #hub-sheet .hub-sheet-in::before,.gi-on #bb-back .bb-body::before,.gi-on #bcy-in::before'
       + '{content:"All prices include GST";display:block;width:max-content;max-width:calc(100% - 16px);margin:4px auto;font-size:13px;font-weight:700;color:#1f2937;background:#fff;border:1px solid #cbd5e1;border-radius:10px;padding:2px 10px;text-align:center}';
     document.head.appendChild(st); }
