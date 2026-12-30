@@ -6522,6 +6522,7 @@ const HOME_ACTIONS = [
     red: true, badge: () => (typeof tkFull === 'function' && tkFull() && tkData.counts.overdue ? tkData.counts.overdue + ' overdue' : '') },   // TASKS_FULL: red overdue count
   { id: 'bundlereview', icon: '🧾', label: 'Bundle review', desc: 'One bundle at a time: Keep, Switch off, Split it up, Fix labour', roles: ['owner'], needsBR: true, go: () => brOpen(),
     badge: () => (typeof brCfg !== 'undefined' && brCfg && brCfg.waiting ? brCfg.waiting + ' to decide' : '') },   // BUNDLE_REVIEW (Matt 14 Dec)
+  { id: 'guidecheck', icon: '📏', label: 'Markup guide check', desc: 'Bundle lines not on the guide: check, then one green Yes', roles: ['owner'], needsGD: true, go: () => gdOpen() },   // GUIDE_DEFAULT (Matt 31 Dec)
   { id: 'reeceupdate', icon: '🔄', label: 'Reece price update', desc: 'Load Reece\'s new price file, check, then the green Yes', roles: ['owner'], needsRU: true, go: () => ruOpen() },   // REECE_UPDATE (Matt 30 Dec)
   { id: 'users', icon: '👥', label: 'Manage users', desc: 'Add, change or remove people', roles: ['owner'], needsManage: true, go: () => openUsers() },
   { id: 'preports', icon: '📝', label: 'Reports', desc: 'Plumbing reports: what we found, photos, PDF', roles: ['owner'], needsPR: true, go: () => prOpen() },
@@ -6547,6 +6548,7 @@ function homeAllowed(a) {
   if (a.needsHub && !(typeof hubOn === 'function' && hubOn())) return false;
   if (typeof hubTileOk === 'function' && !hubTileOk(a.id)) return false;   // STAFF_HUB: only what their access ticks allow
   if (!a.roles.includes(homeRole() === 'admin' ? 'owner' : homeRole())) return false;
+  if (a.needsGD) return !homeViewAs && typeof gdOwnerOn === 'function' && gdOwnerOn();   // GUIDE_DEFAULT: owners on the switch
   if (a.needsRU) return !homeViewAs && typeof ruOn === 'function' && ruOn();   // REECE_UPDATE: owners on the switch
   if (a.needsBR) return typeof brOn === 'function' && brOn();   // BUNDLE_REVIEW: owners on the switch
   if (a.needsPR) return !homeViewAs && typeof prOn === 'function' && prOn();   // REPORTS (owners)
@@ -8252,7 +8254,7 @@ document.addEventListener('input', e => {
 // ── REPORT A PROBLEM ─────────────────────────────────────────────────────────
 // Logged-in staff only. Their words plus what the app knows (screen, version, phone, recent errors and — if
 // ticked — the job number and quote lines). Saved on our server and emailed to Matt. Never to ServiceM8.
-const APP_VERSION = '2026-12-30f pilot';   // bump on every release: logged-in phones see the change and refresh (nvCheck)
+const APP_VERSION = '2026-12-31a pilot';   // bump on every release: logged-in phones see the change and refresh (nvCheck)
 const RP_ERRORS = [];
 window.addEventListener('error', e => { RP_ERRORS.push(new Date().toISOString().slice(11, 19) + ' ' + String(e.message || 'error').slice(0, 200) + (e.filename ? ' @' + String(e.filename).split('/').pop() + ':' + e.lineno : '')); if (RP_ERRORS.length > 20) RP_ERRORS.shift(); });
 window.addEventListener('unhandledrejection', e => { RP_ERRORS.push(new Date().toISOString().slice(11, 19) + ' ' + String((e.reason && e.reason.message) || e.reason || 'rejected').slice(0, 200)); if (RP_ERRORS.length > 20) RP_ERRORS.shift(); });
@@ -9665,11 +9667,11 @@ async function bbEditBundle(key) {
   bbForm = dr ? { ...dr, id: dr.draftId, priceTouched: true, origName: b.name } : { id: null, editOf: key, origName: b.name, name: b.name, code: b.code, description: b.description || '', category: b.category, labour: [], priceInc: b.priceInc || 0, priceTouched: b.priceInc != null,
     parts: b.parts.filter(p => p.code).map(p => ({ code: p.code, name: p.name, qty: p.qty, costEx: 0, sellInc: 0 })) };
   bbTab = 'build'; bbRender();
-  if (!dr && b.uuid) { try { const c = await (await fetch(PROXY + '/bundle-costs?bundle=' + encodeURIComponent(b.uuid))).json(); for (const p of bbForm.parts) { const x = (c.parts || []).find(y => y.code === p.code); if (x && x.unit != null) p.costEx = x.unit; if (x && x.from) { p.from = x.from; p.check = !!x.check; p.uuid = x.uuid; } const e = x && ((c.bundle && c.bundle.eq) || []).find(y => y.code === p.code); if (e && e.retail > 0) p.retail = e.retail; } } catch (e) {} }
+  if (!dr && b.uuid) { try { const c = await (await fetch(PROXY + '/bundle-costs?bundle=' + encodeURIComponent(b.uuid))).json(); for (const p of bbForm.parts) { const x = (c.parts || []).find(y => y.code === p.code); if (x && x.unit != null) p.costEx = x.unit; if (x && x.from) { p.from = x.from; p.check = !!x.check; p.uuid = x.uuid; } if (x && x.gd && typeof gdOn === 'function' && gdOn()) { p.gd = x.gd; if (x.gd.manual) { p.edited = true; if (x.gd.kept != null) p.sellInc = x.gd.kept; } } const e = x && ((c.bundle && c.bundle.eq) || []).find(y => y.code === p.code); if (e && e.retail > 0) p.retail = e.retail; } } catch (e) {} }
   await bbPriceParts(bbForm.parts); if (bbTab === 'build') bbCalc();
 }
 function bbDraftBody(f) { return { id: f.id || undefined, editOf: f.editOf || undefined, name: f.name, code: f.code, description: f.description, category: f.category, priceInc: bbGp(f).price,
-  parts: f.parts.map(p => ({ code: p.code, name: p.name, qty: p.qty, costEx: p.costEx, sellInc: p.sellInc, ...(p.equip === true || p.equip === false ? { equip: p.equip } : {}) })),
+  parts: f.parts.map(p => ({ code: p.code, name: p.name, qty: p.qty, costEx: p.costEx, sellInc: p.sellInc, ...(p.equip === true || p.equip === false ? { equip: p.equip } : {}), ...(typeof gdOn === 'function' && gdOn() && p.edited ? { manual: true } : {}) })),
   labour: f.labour.map(l => ({ kind: l.kind, name: BB_RATE[l.kind].name, hours: l.hours, costEx: BB_RATE[l.kind].cost(), sellInc: BB_RATE[l.kind].sell() })) }; }
 async function bbSave() {
   const f = bbReadForm(), msg = document.getElementById('bb-msg');
@@ -14928,7 +14930,7 @@ async function brLoadInside(i, force) {
     const r = await fetch(PROXY + '/bundle-costs?bundle=' + encodeURIComponent(i.id) + (force ? '&t=' + Date.now() : '')), j = await r.json();
     if (!r.ok) throw new Error(j.error || ('HTTP ' + r.status));
     const eqR = c => { const e = ((j.bundle && j.bundle.eq) || []).find(x => x.code === String(c || '').trim()); return e && e.retail > 0 ? { retail: e.retail } : {}; };   // GP_FIX: a unit's Reece sell price, for the set-aside
-    brInside[i.id] = { parts: (j.parts || []).map((p, k) => ({ ...eqR(p.code), key: 'p' + k, code: String(p.code || '').trim(), name: String(p.name || '').trim(), qty: Number(p.qty) || 0, cost: Number(p.unit) || 0, sell: Number(p.sell) || 0, uuid: p.uuid || '', source: p.source || '', ...(p.from ? { from: p.from } : {}), ...(p.check ? { check: true } : {}) })) };
+    brInside[i.id] = { parts: (j.parts || []).map((p, k) => ({ ...eqR(p.code), key: 'p' + k, code: String(p.code || '').trim(), name: String(p.name || '').trim(), qty: Number(p.qty) || 0, cost: Number(p.unit) || 0, sell: Number(p.sell) || 0, uuid: p.uuid || '', source: p.source || '', ...(p.from ? { from: p.from } : {}), ...(p.check ? { check: true } : {}), ...(p.gd && typeof gdOn === 'function' && gdOn() ? { gd: p.gd, ...(p.gd.manual ? { edited: true } : {}) } : {}) })) };   // GUIDE_DEFAULT: the line's guide state; a price Matt typed stays edited
   } catch (e) { brInside[i.id] = { err: e.message }; }
   const c = brCur(); if (c && c.id === i.id && !(brEd && brEd.id === i.id)) brRender();
 }
@@ -15069,7 +15071,7 @@ async function brSave(i, confirmed) {
     if (!confirmed) {
       const list = await authFetch('/bundle-builder/list'), b = (list.bundles || []).find(x => x.key === i.id || x.uuid === i.id);
       if (!b) return show('This bundle is not in the Bundle builder list, so it cannot be saved here.', true);
-      const d = await authFetch('/bundle-builder/drafts', { method: 'POST', body: JSON.stringify({ id: ed.draftId, editOf: b.key, ...brTextBody(b, ed), code: String(b.code).trim(), category: b.category, parts: keep.map(l => ({ code: l.code, name: l.name, qty: l.qty, costEx: l.cost, sellInc: brR2(l.sell) })), labour: [], priceInc, ...(typeof bsDraftExtra === 'function' ? bsDraftExtra(ed) : {}) }) });
+      const d = await authFetch('/bundle-builder/drafts', { method: 'POST', body: JSON.stringify({ id: ed.draftId, editOf: b.key, ...brTextBody(b, ed), code: String(b.code).trim(), category: b.category, parts: keep.map(l => ({ code: l.code, name: l.name, qty: l.qty, costEx: l.cost, sellInc: brR2(l.sell), ...(typeof gdOn === 'function' && gdOn() && l.edited ? { manual: true } : {}) })), labour: [], priceInc, ...(typeof bsDraftExtra === 'function' ? bsDraftExtra(ed) : {}) }) });
       ed.draftId = d.draft.draftId; ed.priceInc = priceInc; try { localStorage.setItem('brEd:' + ed.id, JSON.stringify(ed)); } catch (e) {}
       if (mode !== 'on') return show('✓ Saved as a draft in the app (every version kept). ServiceM8 is not changed: saving to ServiceM8 is waiting for Matt\'s OK.');
       const p = await authFetch('/bundle-builder/drafts/' + ed.draftId + '/publish', { method: 'POST', body: '{}' }), w = p.would || {}, miss = (w.servicem8 && w.servicem8.missing) || [];
@@ -15194,13 +15196,13 @@ function bcyKeep() { if (bcyEd) try { localStorage.setItem('bcyEd', JSON.stringi
 function bcyNew(src) {   // src: {key, name (ServiceM8 text), code, category, lines}
   const t = bcySplit(src.name);
   bcyEd = { draftId: null, copyOf: src.key, origName: t.name, origCode: String(src.code || '').trim(), name: 'Copy of ' + t.name, desc: t.desc, code: '', category: BCY_CATS.includes(src.category) ? src.category : 'Other',
-    lines: (src.lines || []).map((l, k) => ({ key: 'c' + k, code: String(l.code || '').trim(), name: String(l.name || '').trim(), qty: Number(l.qty) || 0, cost: Number(l.cost) || 0, sell: Number(l.sell) || 0, uuid: l.uuid || '', source: l.source || '' })) };
+    lines: (src.lines || []).map((l, k) => ({ key: 'c' + k, code: String(l.code || '').trim(), name: String(l.name || '').trim(), qty: Number(l.qty) || 0, cost: Number(l.cost) || 0, sell: Number(l.sell) || 0, uuid: l.uuid || '', source: l.source || '', ...(l.gd && typeof gdOn === 'function' && gdOn() ? { gd: l.gd, ...(l.edited ? { edited: true } : {}) } : {}) })) };
   bcyMsg = ''; bcySwapKey = null; bcyCheck = null; bcyView = 'edit'; bcyKeep(); bcyOpen();
 }
 async function bcyFromBuilder(key) {
   const b = bbData && bbData.bundles ? bbData.bundles.find(x => x.key === key) : null; if (!b) return;
   let lines = null;
-  if (b.uuid) { try { const c = await (await fetch(PROXY + '/bundle-costs?bundle=' + encodeURIComponent(b.uuid))).json(); if (Array.isArray(c.parts)) lines = c.parts.map(p => ({ ...((((c.bundle && c.bundle.eq) || []).find(x => x.code === p.code) || {}).retail > 0 ? { retail: ((c.bundle.eq).find(x => x.code === p.code)).retail } : {}), code: p.code, name: p.name, qty: p.qty, cost: p.unit, sell: p.sell, uuid: p.uuid, source: p.source, ...(p.from ? { from: p.from } : {}), ...(p.check ? { check: true } : {}) })); } catch (e) {} }
+  if (b.uuid) { try { const c = await (await fetch(PROXY + '/bundle-costs?bundle=' + encodeURIComponent(b.uuid))).json(); if (Array.isArray(c.parts)) lines = c.parts.map(p => ({ ...((((c.bundle && c.bundle.eq) || []).find(x => x.code === p.code) || {}).retail > 0 ? { retail: ((c.bundle.eq).find(x => x.code === p.code)).retail } : {}), code: p.code, name: p.name, qty: p.qty, cost: p.unit, sell: p.sell, uuid: p.uuid, source: p.source, ...(p.from ? { from: p.from } : {}), ...(p.check ? { check: true } : {}), ...(p.gd && typeof gdOn === 'function' && gdOn() ? { gd: p.gd, ...(p.gd.manual ? { edited: true } : {}) } : {}) })); } catch (e) {} }
   if (!lines) lines = (b.parts || []).filter(p => p.code).map(p => ({ code: p.code, name: p.name, qty: p.qty, cost: 0, sell: 0, uuid: p.uuid }));
   bcyNew({ key: b.key, name: b.sm8Name || b.name, code: b.code, category: b.category, lines });
 }
@@ -15382,7 +15384,7 @@ function bcyLive() {   // update numbers without redrawing the box being typed i
 function bcyBody() {
   const keep = bcyEd.lines.filter(l => !l.removed && l.qty > 0);
   return { id: bcyEd.draftId || undefined, copyOf: bcyEd.copyOf, textMode: 'sm8', name: bcyEd.name.trim(), description: bcyEd.desc, code: bcyEd.code.trim().toUpperCase(), category: bcyEd.category,
-    parts: keep.map(l => ({ code: l.code, name: l.name, qty: l.qty, costEx: l.cost, sellInc: brR2(l.sell), ...(l.cost >= 550 && bcyIsHW(bcyEd) ? { equip: true } : {}) })), labour: [], priceInc: brR2(keep.reduce((t, l) => t + l.sell * l.qty, 0) + (typeof bsRise === 'function' ? bsRise(bcyEd) : 0)), ...(typeof bsDraftExtra === 'function' ? bsDraftExtra(bcyEd) : {}) };
+    parts: keep.map(l => ({ code: l.code, name: l.name, qty: l.qty, costEx: l.cost, sellInc: brR2(l.sell), ...(l.cost >= 550 && bcyIsHW(bcyEd) ? { equip: true } : {}), ...(typeof gdOn === 'function' && gdOn() && l.edited ? { manual: true } : {}) })), labour: [], priceInc: brR2(keep.reduce((t, l) => t + l.sell * l.qty, 0) + (typeof bsRise === 'function' ? bsRise(bcyEd) : 0)), ...(typeof bsDraftExtra === 'function' ? bsDraftExtra(bcyEd) : {}) };
 }
 async function bcySave(quiet) {
   if (!bcyEd.name.trim()) { bcyMsg = '⚠️ Give the bundle a name.'; bcyRender(); return false; }
@@ -16784,7 +16786,8 @@ const ppHead = '<div class="pp-head" aria-hidden="true"><span>Part</span><span>Q
 function ppBarHtml(i) {
   const c = ppChk[i.id], d = c && c.data, fl = d && d.file ? d.file.label : '';
   let h = '<div class="pp-bar" id="pp-bar"><b>Parts: cost, markup and sell' + (typeof giOn === 'function' && giOn() ? ', all including GST</b> (labour has no GST).' : '</b> (cost ex GST, sell inc GST).') + ' Type in any box: the bundle price and GP at the top change as you type. Changes are for this bundle only until you save.'
-    + '<button type="button" class="pp-b" data-ppwhole="1">🔎 Check Reece prices for the whole bundle</button>';
+    + '<button type="button" class="pp-b" data-ppwhole="1">🔎 Check Reece prices for the whole bundle</button>'
+    + (typeof gdOwnerOn === 'function' && gdOwnerOn() ? '<button type="button" class="pp-b g" onclick="gdOpen()">📏 Markup guide check: every bundle, one green Yes</button>' : '');   // GUIDE_DEFAULT
   if (c && c.err) h += '<div class="pp-flag">⚠️ Could not check: ' + escHtml(c.err) + '</div>';
   if (ppAll[i.id] && d) {
     const L = (brLines(i) || []).filter(l => !l.removed && l.qty > 0), bad = [];
@@ -16937,7 +16940,7 @@ function pqView(p) {
   v = { get key() { return 'p' + bbForm.parts.indexOf(p); }, get code() { return p.code; }, get name() { return p.name; }, get uuid() { return p.uuid || ''; }, set uuid(x) { p.uuid = x; },
     get qty() { return Number(p.qty) || 0; }, set qty(x) { p.qty = x; }, get cost() { return Number(p.costEx) || 0; }, set cost(x) { p.costEx = x; }, get sell() { return Number(p.sellInc) || 0; }, set sell(x) { p.sellInc = x; },
     get gstFree() { return !!p.gstFree; }, set gstFree(x) { p.gstFree = x; }, get edited() { return !!p.edited; }, set edited(x) { p.edited = x; }, get ppAll() { return !!p.ppAll; }, set ppAll(x) { p.ppAll = x; },
-    get ppTouched() { return !!p.ppTouched; }, set ppTouched(x) { p.ppTouched = x; }, get ppCost() { return !!p.ppCost; }, set ppCost(x) { p.ppCost = x; }, get src() { return p.src; }, get source() { return p.from === 'cost set for this bundle' ? 'bundle' : ''; }, removed: false, added: false };
+    get gd() { return p.gd; }, get ppTouched() { return !!p.ppTouched; }, set ppTouched(x) { p.ppTouched = x; }, get ppCost() { return !!p.ppCost; }, set ppCost(x) { p.ppCost = x; }, get src() { return p.src; }, get source() { return p.from === 'cost set for this bundle' ? 'bundle' : ''; }, removed: false, added: false };
   pqViews.set(p, v); return v;
 }
 // the check (Reece file, product in ServiceM8, guide), per screen; again when a line with a new code turns up
@@ -17138,6 +17141,171 @@ document.addEventListener('click', async e => {
   if (d.ppundoc) { t.disabled = true; try { await authFetch('/parts-edit/bundle-costs/undo', { method: 'POST', body: JSON.stringify({ eventId: d.ppundoc }) }); done('✓ Undone: the costs for this bundle are back as they were.', true); } catch (err) { done('⚠️ Undo failed: ' + escHtml(err.message)); } return; }
   if (d.ppundop) { t.disabled = true; try { await authFetch('/parts-edit/product/undo', { method: 'POST', body: JSON.stringify({ eventId: d.ppundop }) }); done('✓ Undone: the product\'s old cost and price are back in ServiceM8 (read back).', true); } catch (err) { done('⚠️ Undo failed: ' + escHtml(err.message)); } return; }
 }, true);
+// ── GUIDE_DEFAULT (Matt 31 Dec 2026; server switch GUIDE_DEFAULT → cqFeat.guideDefault; owners; off = everything as before) ──
+// The markup guide prices every Reece part in bundles and quotes by default, from the line's current cost, unless Matt changed
+// that line's price himself. A price Matt types is kept with a manual flag: it wins, shows "edited" and the guide never
+// overwrites it (🎯 Use guide takes the flag off). Lines with no manual flag follow the guide: change the cost and the sell
+// follows the guide band. Exceptions stay: labour, the service fee, our own items, other suppliers' items, the protected owner
+// list, major equipment and the 71 flagged products until Matt checks them (each line says which). 📏 Markup guide check
+// (Home, owners): every switched-on bundle's Reece lines that are off the guide, before and after, with one big "Apply the
+// guide to these", a per-bundle option, the lines that look set by hand (keep or reset) and the flagged ones (release), then
+// the green Yes check, a backup first, read back and Undo. No price changes until Matt taps the green Yes.
+function gdOn() { return !!(typeof cqFeat !== 'undefined' && cqFeat && cqFeat.guideDefault && typeof bsOn === 'function' && bsOn()); }
+function gdOwnerOn() { return !!(gdOn() && CURRENT_USER && (CURRENT_USER.role === 'owner' || CURRENT_USER.canManageUsers)); }
+const gdM = v => (v == null || !isFinite(v) ? '–' : (v < 0 ? '−$' : '$') + Math.abs(v).toLocaleString('en-AU', { minimumFractionDigits: 2, maximumFractionDigits: 2 }));
+const gdSign = v => (v > 0 ? '+' : v < 0 ? '−' : '') + '$' + Math.abs(v).toLocaleString('en-AU', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+const gdBands = () => { for (const c of Object.values(ppChk || {})) if (c && c.data && Array.isArray(c.data.bands)) return c.data.bands; return gdData && gdData.bands ? gdData.bands : null; };
+function gdGuideOf(i, l) {   // the guide price for this line now (null when the guide does not price it)
+  const k = l && l.gd && l.gd.kind; if (k && k !== 'guide') return null;
+  const g = typeof ppGuideFor === 'function' && i ? ppGuideFor(i, l) : null; if (g != null) return g;
+  return k === 'guide' ? ppGuidePrice(ppCost(l), gdBands()) : null;
+}
+// the tags on a line: edited (Matt typed it), guide, not on the guide yet, flagged, protected
+function gdTagsHtml(i, l) {
+  const k = l.gd && l.gd.kind;
+  if (k === 'labour' || k === 'own') return '';
+  if (l.edited) return '<span class="pp-tag e">edited</span>';
+  if (k === 'flagged') return '<span class="pp-tag e">flagged: keeps its price until you check it' + (l.gd.guide ? ' (guide ' + gdM(l.gd.guide) + ')' : '') + '</span>';
+  if (k === 'protected') return '<span class="pp-tag">protected: keeps its price</span>';
+  if (k === 'major') return '<span class="pp-tag g">Reece price (major equipment)</span>';
+  const g = gdGuideOf(i, l); if (g == null) return typeof gdTags0 === 'function' ? gdTags0(i, l) : '';
+  return Math.abs(ppR2(l.sell) - g) <= 0.005 ? '<span class="pp-tag g">guide</span>' : '<span class="pp-tag e">not on the guide yet: guide ' + gdM(g) + '</span>';
+}
+const gdTags0 = ppTags;
+ppTags = function (i, l) { return gdOn() ? gdTagsHtml(i, l) : gdTags0(i, l); };
+const gdLineTags0 = bsLineTags;
+bsLineTags = function (l) { if (!gdOn() || !l.gd) return gdLineTags0(l); const h = gdTagsHtml(typeof brCur === 'function' ? brCur() : null, l); return h ? ' ' + h.replace('pp-tag e', 'bs-ed').replace('pp-tag g', 'bs-g') : ''; };
+// a cost typed on a line with no manual flag: the sell follows the guide band (not the old markup)
+const gdApply0 = ppApply;
+ppApply = function (l, f, v) {
+  const was = !!l.edited; gdApply0(l, f, v);
+  if (gdOn() && f === 'cost' && !was && l.gd && l.gd.kind === 'guide') { const g = ppGuidePrice(ppCost(l), gdBands()); if (g != null) { l.sell = g; l.edited = false; } }
+};
+// a builder draft opened again: a line saved as typed stays edited
+const gdBbEdit0 = bbEditBundle;
+bbEditBundle = async function (key) { const r = await gdBbEdit0(key); if (gdOn() && typeof bbForm !== 'undefined' && bbForm) { for (const p of bbForm.parts || []) if (p.manual) p.edited = true; if (typeof bbCalc === 'function' && bbTab === 'build') bbCalc(); } return r; };
+
+// ── 📏 Markup guide check
+let gdData = null, gdMsg = '', gdBusy = false, gdOff = new Set(), gdPick = {}, gdRel = new Set(), gdCheck = null, gdOnly = '', gdShow = {};
+function gdStyle() {
+  if (document.getElementById('gd-style')) return; const st = document.createElement('style'); st.id = 'gd-style';
+  st.textContent = '#gd-root{font-size:17px;color:#111827;max-width:100%;overflow-wrap:anywhere}#gd-root *{box-sizing:border-box}.gd-card{border:2px solid #e5e7eb;border-radius:14px;padding:12px;margin:0 0 12px;background:#fff;max-width:100%}'
+    + '.gd-big{display:block;width:100%;min-height:64px;border:0;border-radius:16px;font:800 20px/1.2 inherit;font-family:inherit;cursor:pointer;margin:10px 0 0;background:#15803d;color:#fff;padding:8px 12px}.gd-big:disabled{opacity:.5}'
+    + '.gd-btn{min-height:48px;border-radius:12px;border:2px solid #1d4ed8;background:#fff;color:#1d4ed8;font:800 16px inherit;font-family:inherit;padding:4px 12px;cursor:pointer;margin:8px 8px 0 0}.gd-btn.on{background:#1d4ed8;color:#fff}.gd-btn.g{border-color:#15803d;color:#15803d}.gd-btn.g.on{background:#15803d;color:#fff}'
+    + '.gd-ghost{display:block;width:100%;min-height:52px;border-radius:14px;border:2px solid #9ca3af;background:#fff;font:700 17px inherit;font-family:inherit;margin:8px 0 0;cursor:pointer;color:#111827}'
+    + '.gd-sum div{margin:4px 0}.gd-head{display:flex;flex-wrap:wrap;justify-content:space-between;gap:4px 10px;align-items:baseline}.gd-head b{font-size:18px}.gd-px{font-size:17px}.gd-up{color:#15803d;font-weight:800}.gd-dn{color:#b91c1c;font-weight:800}'
+    + '.gd-row{border-top:1px solid #e5e7eb;padding:8px 0}.gd-row small,.gd-note{color:#4b5563;font-size:15px}.gd-ba{font-size:16px;margin:2px 0 0}.gd-chk{display:flex;align-items:center;gap:10px;min-height:48px;font-weight:700}.gd-chk input{width:28px;height:28px;flex:none;margin:0}'
+    + '.gd-msg{background:#eff6ff;border:2px solid #93c5fd;border-radius:12px;padding:10px 12px;margin:0 0 12px}.gd-sec{font-size:19px;font-weight:800;margin:18px 0 8px}.gd-yes{background:#ecfdf5;border:3px solid #15803d}';
+  document.head.appendChild(st);
+}
+async function gdOpen() {
+  if (!gdOwnerOn()) return; gdStyle(); gdMsg = ''; gdCheck = null; gdOnly = '';
+  hubSheet('<div class="hub-sh-head"><button class="k-btn ghost" data-close>✕ Close</button><b>📏 Markup guide check</b></div><div id="gd-root"><div class="gd-note">Checking every bundle against the markup guide…</div></div>');
+  const sh = document.getElementById('hub-sheet'); sh.onclick = e => { if (e.target.closest('[data-close]')) return hubSheetClose(); gdClick(e); }; sh.onchange = gdChange;
+  await gdLoad();
+}
+async function gdLoad() { try { gdData = await authFetch('/guide-default/report'); } catch (e) { gdData = { error: e.message }; } gdRender(); }
+const gdLk = (b, u) => b + '|' + u;
+function gdSelection(only) {   // what the green Yes would apply: the lines, the kept ones, the released codes
+  const items = [], keep = [], rel = [...gdRel];
+  for (const b of (gdData && gdData.bundles) || []) {
+    if (only ? b.uuid !== only : gdOff.has(b.uuid)) continue;
+    for (const x of b.apply) items.push({ bundle: b.uuid, uuid: x.uuid });
+    for (const x of b.probable) { const p = gdPick[gdLk(b.uuid, x.uuid)]; if (p === 'guide') items.push({ bundle: b.uuid, uuid: x.uuid }); else if (p === 'keep') keep.push({ bundle: b.uuid, uuid: x.uuid }); }
+    for (const x of b.flagged) if (gdRel.has(x.code)) items.push({ bundle: b.uuid, uuid: x.uuid });
+  }
+  return { items, keep, release: only ? rel.filter(c => ((gdData.bundles.find(b => b.uuid === only) || {}).flagged || []).some(x => x.code === c)) : rel };
+}
+function gdLineHtml(b, x, kind) {
+  const d = x.diffEach, cls = d > 0 ? 'gd-up' : 'gd-dn', k = gdLk(b.uuid, x.uuid), p = gdPick[k];
+  let h = '<div class="gd-row"><b>' + escHtml(x.name) + '</b> <small>' + escHtml(x.code) + ' · qty ' + x.qty + '</small><div class="gd-ba">Sell now <b>' + gdM(x.sellNow) + '</b> → guide <b>' + gdM(x.guide) + '</b> each <span class="' + cls + '">(' + gdSign(d) + ')</span> · cost ' + gdM(x.costInc) + '</div><div class="gd-note">' + escHtml(x.why) + '</div>';
+  if (kind === 'probable') h += '<button type="button" class="gd-btn' + (p === 'keep' ? ' on' : '') + '" data-gdpick="' + escHtml(k) + '" data-gdv="keep">✋ Keep my price (mark edited)</button><button type="button" class="gd-btn g' + (p === 'guide' ? ' on' : '') + '" data-gdpick="' + escHtml(k) + '" data-gdv="guide">🎯 Use the guide</button>';
+  if (kind === 'flagged') h += '<label class="gd-chk"><input type="checkbox" data-gdrel="' + escHtml(x.code) + '"' + (gdRel.has(x.code) ? ' checked' : '') + '> I have checked it: take it off the flagged list and use the guide (' + gdM(x.guide) + ')</label>';
+  return h + '</div>';
+}
+function gdRender() {
+  const root = document.getElementById('gd-root'); if (!root) return; const d = gdData;
+  if (!d || d.error) { root.innerHTML = '<div class="gd-msg">⚠️ Could not check the bundles: ' + escHtml(d ? d.error : '') + '</div><button type="button" class="gd-ghost" data-gd="reload">Try again</button>'; return; }
+  const s = d.summary, B = d.bundles || [];
+  let h = gdMsg ? '<div class="gd-msg" id="gd-msg">' + gdMsg + '</div>' : '';
+  if (gdCheck) { root.innerHTML = h + gdCheckHtml(); const m = document.getElementById('gd-yes'); if (m && m.scrollIntoView) m.scrollIntoView({ block: 'start' }); return; }
+  const sel = gdSelection(''), nB = new Set(sel.items.map(x => x.bundle)).size;
+  h += '<div class="gd-card gd-sum"><b>The markup guide, by default, for every Reece line in every switched-on bundle.</b> All prices include GST.'
+    + '<div>Reece lines checked: <b>' + s.reeceLines + '</b> in ' + s.bundles + ' bundles · on the guide: ' + s.atGuide + ' · edited by you: ' + s.edited + '</div>'
+    + '<div>Not on the guide (no manual flag): <b>' + s.apply + ' lines</b> in <b>' + s.bundlesChanging + ' bundles</b></div>'
+    + '<div>Bundle prices that change: <b>' + s.bundlesChanging + '</b>, average <b>' + gdSign(s.avgChange) + '</b> (' + (s.avgPct > 0 ? '+' : '') + s.avgPct + '%), total ' + gdSign(s.totalChange) + '</div>'
+    + '<div>GP, all switched-on bundles: <b>' + s.gpAllNow + '% → ' + s.gpAllNew + '%</b> · the bundles that change: ' + s.gpChangedNow + '% → ' + s.gpChangedNew + '%</div>'
+    + '<div class="gd-note">Look set by hand (you choose): ' + s.probable + ' · flagged (71 list), waiting for your check: ' + s.flagged + ' · protected: ' + s.protected + ' · major equipment: ' + s.major + ' · not in the Reece file: ' + s.notInFile + '. Labour, the service fee, our own and other suppliers\' items are never changed.</div>'
+    + '<button type="button" class="gd-big" data-gd="check"' + (sel.items.length || sel.keep.length || sel.release.length ? '' : ' disabled') + '>✅ Apply the guide to these (' + sel.items.length + ' lines, ' + nB + ' bundles)</button>'
+    + '<div class="gd-note">Next you see the check screen. Nothing changes until you tap the green Yes. Quotes already sent keep their prices.</div></div>';
+  const ap = B.filter(b => b.apply.length);
+  if (ap.length) {
+    h += '<div class="gd-sec">Bundles that change (' + ap.length + ')</div>';
+    for (const b of ap) {
+      const open = gdShow[b.uuid], inc = !gdOff.has(b.uuid);
+      h += '<div class="gd-card"><div class="gd-head"><b>' + escHtml(b.code) + '</b><span class="gd-px">' + gdM(b.priceNow) + ' → <b>' + gdM(b.priceNew) + '</b> <span class="' + (b.delta >= 0 ? 'gd-up' : 'gd-dn') + '">' + gdSign(b.delta) + '</span></span></div><div class="gd-note">' + escHtml(b.name) + ' · GP ' + b.gpNow + '% → ' + b.gpNew + '% · ' + b.apply.length + ' line' + (b.apply.length === 1 ? '' : 's') + '</div>'
+        + '<label class="gd-chk"><input type="checkbox" data-gdinc="' + escHtml(b.uuid) + '"' + (inc ? ' checked' : '') + '> Include in "Apply the guide to these"</label>'
+        + '<button type="button" class="gd-btn" data-gdshow="' + escHtml(b.uuid) + '">' + (open ? '▲ Hide the lines' : '▼ See the lines') + '</button><button type="button" class="gd-btn g" data-gdonly="' + escHtml(b.uuid) + '">✅ Apply this bundle only</button>'
+        + (open ? b.apply.map(x => gdLineHtml(b, x, 'apply')).join('') : '') + '</div>';
+    }
+  }
+  const pr = B.filter(b => b.probable.length);
+  if (pr.length) { h += '<div class="gd-sec">Probably set by hand: keep or reset (' + s.probable + ')</div><div class="gd-note">Older prices that look deliberate. Nothing happens to these unless you pick one.</div>';
+    for (const b of pr) h += '<div class="gd-card"><div class="gd-head"><b>' + escHtml(b.code) + '</b><span class="gd-px">' + gdM(b.priceNow) + '</span></div>' + b.probable.map(x => gdLineHtml(b, x, 'probable')).join('') + gdOnlyBtn(b) + '</div>'; }
+  const fl = B.filter(b => b.flagged.length);
+  if (fl.length) { h += '<div class="gd-sec">Flagged products in bundles (' + s.flagged + ')</div><div class="gd-note">On the 71 flagged list from the 12 Dec Reece cost check, so they keep their price until you check them. Ticking one takes it off the flagged list everywhere (its price in quotes becomes the guide too).</div>';
+    for (const b of fl) h += '<div class="gd-card"><div class="gd-head"><b>' + escHtml(b.code) + '</b><span class="gd-px">' + gdM(b.priceNow) + '</span></div>' + b.flagged.map(x => gdLineHtml(b, x, 'flagged')).join('') + gdOnlyBtn(b) + '</div>'; }
+  if (!B.length) h += '<div class="gd-card">✓ Every Reece line in every switched-on bundle is on the guide (or edited by you).</div>';
+  root.innerHTML = h;
+}
+function gdOnlyBtn(b) {   // a bundle with no lines to apply: its own button once you pick something in it
+  if (b.apply.length) return ''; const x = gdSelection(b.uuid); if (!x.items.length && !x.keep.length) return '';
+  return '<button type="button" class="gd-btn g" data-gdonly="' + escHtml(b.uuid) + '">✅ Apply this bundle only</button>';
+}
+function gdCheckHtml() {
+  const w = gdCheck.would, P = w.prices || [];
+  let h = '<div class="gd-card gd-yes" id="gd-yes"><b>Check before applying' + (gdOnly ? ' (' + escHtml(((gdData.bundles || []).find(b => b.uuid === gdOnly) || {}).code || '') + ' only)' : '') + ':</b>'
+    + '<div>' + w.lines + ' line' + (w.lines === 1 ? '' : 's') + ' go to the guide price' + (w.keep ? ', ' + w.keep + ' kept at your price (marked edited)' : '') + (w.release && w.release.length ? ', ' + w.release.length + ' taken off the flagged list (' + w.release.map(escHtml).join(', ') + ')' : '') + '.</div>'
+    + '<div>' + P.length + ' bundle price' + (P.length === 1 ? '' : 's') + ' change, total ' + gdSign(w.total) + ' (all inc GST):</div>';
+  for (const p of P.slice(0, 400)) h += '<div class="gd-row"><b>' + escHtml(p.code) + '</b> ' + gdM(p.before) + ' → <b>' + gdM(p.after) + '</b> <span class="' + (p.delta >= 0 ? 'gd-up' : 'gd-dn') + '">' + gdSign(p.delta) + '</span> <small>GP ' + p.gpBefore + '% → ' + p.gpAfter + '%</small></div>';
+  if (w.skipped && w.skipped.length) h += '<div class="gd-note">' + w.skipped.length + ' line(s) left out: they changed since the list was made.</div>';
+  h += '<div class="gd-note">A backup of every price is kept first, each change is read back, and Undo puts them all back. Only new quotes use the new prices; quotes already sent keep theirs. Product prices in ServiceM8 are not changed.</div>'
+    + '<button type="button" class="gd-big" data-gd="yes">✅ Yes, apply the guide</button><button type="button" class="gd-ghost" data-gd="cancel">Not now</button></div>';
+  return h;
+}
+function gdChange(e) {
+  const t = e.target; if (!t || !document.getElementById('gd-root')) return;
+  if (t.dataset.gdinc) { if (t.checked) gdOff.delete(t.dataset.gdinc); else gdOff.add(t.dataset.gdinc); return gdRender(); }
+  if (t.dataset.gdrel) { if (t.checked) gdRel.add(t.dataset.gdrel); else gdRel.delete(t.dataset.gdrel); return gdRender(); }
+}
+async function gdClick(e) {
+  const t = e.target.closest('[data-gd],[data-gdshow],[data-gdonly],[data-gdpick],[data-gdundo]'); if (!t || t.disabled || gdBusy) return; const d = t.dataset;
+  if (d.gdshow) { gdShow[d.gdshow] = !gdShow[d.gdshow]; return gdRender(); }
+  if (d.gdpick) { gdPick[d.gdpick] = gdPick[d.gdpick] === d.gdv ? '' : d.gdv; return gdRender(); }
+  if (d.gd === 'reload') return gdLoad();
+  if (d.gd === 'cancel') { gdCheck = null; gdOnly = ''; return gdRender(); }
+  if (d.gd === 'check' || d.gdonly) {
+    gdOnly = d.gdonly || ''; const sel = gdSelection(gdOnly); gdBusy = true; t.disabled = true;
+    try { gdCheck = { sel, would: (await authFetch('/guide-default/apply', { method: 'POST', body: JSON.stringify(sel) })).would }; gdMsg = ''; } catch (err) { gdMsg = '⚠️ ' + escHtml(err.message); }
+    gdBusy = false; return gdRender();
+  }
+  if (d.gd === 'yes' && gdCheck) {
+    gdBusy = true; t.disabled = true;
+    try { const j = await authFetch('/guide-default/apply', { method: 'POST', body: JSON.stringify({ ...gdCheck.sel, confirm: true }) });
+      gdMsg = (j.ok ? '✓ Applied and read back: ' : '⚠️ Applied, but the read-back found a problem (' + escHtml(j.readBack) + '): ') + j.would.lines + ' line(s) on the guide, ' + (j.would.prices || []).length + ' bundle price(s) changed (' + gdSign(j.would.total) + '). Backup kept. Only new quotes use the new prices.'
+        + '<button type="button" class="gd-ghost" data-gdundo="' + escHtml(j.eventId) + '">↩ Undo this</button>';
+      gdCheck = null; gdOnly = ''; gdRel = new Set(); gdPick = {};
+      if (typeof brInside !== 'undefined') for (const k of Object.keys(brInside)) delete brInside[k];
+    } catch (err) { gdMsg = '⚠️ Not applied: ' + escHtml(err.message); gdCheck = null; }
+    gdBusy = false; await gdLoad(); return;
+  }
+  if (d.gdundo) {
+    gdBusy = true; t.disabled = true;
+    try { const j = await authFetch('/guide-default/undo', { method: 'POST', body: JSON.stringify({ eventId: d.gdundo }) }); gdMsg = j.ok ? '✓ Undone: every price is back as it was (read back).' : '⚠️ Undo: ' + escHtml(j.readBack || 'check the prices'); if (typeof brInside !== 'undefined') for (const k of Object.keys(brInside)) delete brInside[k]; }
+    catch (err) { gdMsg = '⚠️ Undo failed: ' + escHtml(err.message); }
+    gdBusy = false; await gdLoad(); return;
+  }
+}
 </script>
 </body>
 </html>
