@@ -6520,9 +6520,9 @@ const HOME_ACTIONS = [
   { id: 'bundlebuilder', icon: '🧰', label: 'Bundle builder', desc: 'See, build and edit our bundles (owners)', roles: ['owner'], needsBB: true, go: () => bbOpen() },
   { id: 'tasks', icon: '✅', label: 'Tasks', desc: 'Your tasks, lists and reminders', roles: ALL_ROLES, needsTasks: true, go: () => tkOpen('mine'),
     red: true, badge: () => (typeof tkFull === 'function' && tkFull() && tkData.counts.overdue ? tkData.counts.overdue + ' overdue' : '') },   // TASKS_FULL: red overdue count
-  { id: 'bundlereview', icon: '🧾', label: 'Bundle review', desc: 'One bundle at a time: Keep, Switch off, Split it up, Fix labour', roles: ['owner'], needsBR: true, go: () => brOpen(),
-    badge: () => (typeof brCfg !== 'undefined' && brCfg && brCfg.waiting ? brCfg.waiting + ' to decide' : '') },   // BUNDLE_REVIEW (Matt 14 Dec)
-  { id: 'guidecheck', icon: '📏', label: 'Markup guide check', desc: 'Bundle lines not on the guide: check, then one green Yes', roles: ['owner'], needsGD: true, go: () => gdOpen() },   // GUIDE_DEFAULT (Matt 31 Dec)
+  { id: 'bundlereview', icon: '🧾', label: 'Bundle review', get desc() { return typeof baOn === 'function' && baOn() ? 'Every bundle, its lines, price and GP (information only)' : 'One bundle at a time: Keep, Switch off, Split it up, Fix labour'; }, roles: ['owner'], needsBR: true, go: () => brOpen(),
+    badge: () => (typeof baOn === 'function' && baOn() ? '' : typeof brCfg !== 'undefined' && brCfg && brCfg.waiting ? brCfg.waiting + ' to decide' : '') },   // BUNDLE_REVIEW (Matt 14 Dec)
+  { id: 'guidecheck', get icon() { return typeof baOn === 'function' && baOn() ? '✅' : '📏'; }, get label() { return typeof baOn === 'function' && baOn() ? 'Apply to all bundles' : 'Markup guide check'; }, get desc() { return typeof baOn === 'function' && baOn() ? 'The guide and the labour rule in every bundle: one button, one green Yes' : 'Bundle lines not on the guide: check, then one green Yes'; }, roles: ['owner'], needsGD: true, go: () => gdOpen() },   // GUIDE_DEFAULT (Matt 31 Dec)
   { id: 'reeceupdate', icon: '🔄', label: 'Reece price update', desc: 'Load Reece\'s new price file, check, then the green Yes', roles: ['owner'], needsRU: true, go: () => ruOpen() },   // REECE_UPDATE (Matt 30 Dec)
   { id: 'users', icon: '👥', label: 'Manage users', desc: 'Add, change or remove people', roles: ['owner'], needsManage: true, go: () => openUsers() },
   { id: 'preports', icon: '📝', label: 'Reports', desc: 'Plumbing reports: what we found, photos, PDF', roles: ['owner'], needsPR: true, go: () => prOpen() },
@@ -8254,7 +8254,7 @@ document.addEventListener('input', e => {
 // ── REPORT A PROBLEM ─────────────────────────────────────────────────────────
 // Logged-in staff only. Their words plus what the app knows (screen, version, phone, recent errors and — if
 // ticked — the job number and quote lines). Saved on our server and emailed to Matt. Never to ServiceM8.
-const APP_VERSION = '2026-12-31a pilot';   // bump on every release: logged-in phones see the change and refresh (nvCheck)
+const APP_VERSION = '2026-12-31b pilot';   // bump on every release: logged-in phones see the change and refresh (nvCheck)
 const RP_ERRORS = [];
 window.addEventListener('error', e => { RP_ERRORS.push(new Date().toISOString().slice(11, 19) + ' ' + String(e.message || 'error').slice(0, 200) + (e.filename ? ' @' + String(e.filename).split('/').pop() + ':' + e.lineno : '')); if (RP_ERRORS.length > 20) RP_ERRORS.shift(); });
 window.addEventListener('unhandledrejection', e => { RP_ERRORS.push(new Date().toISOString().slice(11, 19) + ' ' + String((e.reason && e.reason.message) || e.reason || 'rejected').slice(0, 200)); if (RP_ERRORS.length > 20) RP_ERRORS.shift(); });
@@ -17306,6 +17306,125 @@ async function gdClick(e) {
     gdBusy = false; await gdLoad(); return;
   }
 }
+// ── BULK_APPLY (Matt 31 Dec 2026, final; server switch BULK_APPLY → cqFeat.bulkApply; owners; off = everything as before) ──
+// Matt is done with going through bundles one by one. Home ▸ ✅ Apply to all bundles: one big green button and one green Yes
+// apply both rules to every switched-on bundle at once: A. the markup guide on every Reece line (unless Matt typed that
+// line's price: "edited"), the flagged list cleared; B. no service fee line in any bundle (Tech min $250 covers the first
+// hour, then $229/h extra time, apprentice $100/h). The Yes screen shows only: how many bundles change, the total and average
+// price change, GP before and after, the 10 biggest rises and drops. Backup first, everything read back, "↩ Undo the bulk
+// apply" puts it all back. Bundle review asks for no decisions any more: it shows each bundle's GP for information only.
+// Copy, a split part and ✏️ Edit take a service fee line off by themselves (🔧 Fix labour, before Save); the Bundle builder
+// prices tradesman time by the rule (Tech min for the first hour). Quotes already sent keep their prices.
+function baOn() { return !!(typeof gdOwnerOn === 'function' && gdOwnerOn() && cqFeat && cqFeat.bulkApply); }
+let baData = null, baView = 'main', baMsg = '', baBusy = false, baJob = null;
+const baM = v => (v == null || !isFinite(v) ? '–' : (v < 0 ? '−$' : '$') + Math.abs(v).toLocaleString('en-AU', { minimumFractionDigits: 2, maximumFractionDigits: 2 }));
+const baS = v => (v > 0 ? '+' : v < 0 ? '−' : '') + '$' + Math.abs(v || 0).toLocaleString('en-AU', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+const baP = v => (v == null ? '–' : Number(v).toFixed(1) + '%');
+function baStyle() {
+  if (typeof gdStyle === 'function') gdStyle(); if (document.getElementById('ba-style')) return; const st = document.createElement('style'); st.id = 'ba-style';
+  st.textContent = '#ba-root{font-size:17px;color:#111827;max-width:100%;overflow-wrap:anywhere}#ba-root *{box-sizing:border-box}.ba-big{display:block;width:100%;min-height:76px;border:0;border-radius:18px;background:#15803d;color:#fff;font:800 22px/1.2 inherit;font-family:inherit;cursor:pointer;margin:12px 0 0;padding:10px}.ba-big:disabled{opacity:.5}'
+    + '.ba-ghost{display:block;width:100%;min-height:56px;border-radius:14px;border:2px solid #9ca3af;background:#fff;font:700 17px inherit;font-family:inherit;margin:10px 0 0;cursor:pointer;color:#111827}.ba-undo{border-color:#b45309;color:#92400e}'
+    + '.ba-card{border:2px solid #e5e7eb;border-radius:14px;padding:12px;margin:0 0 12px;background:#fff}.ba-yes{background:#ecfdf5;border:3px solid #15803d}.ba-n{display:flex;justify-content:space-between;gap:10px;padding:6px 0;border-bottom:1px dashed #d1d5db}.ba-n b{white-space:nowrap}'
+    + '.ba-h{font-size:18px;font-weight:800;margin:14px 0 4px}.ba-r{display:flex;justify-content:space-between;gap:8px;padding:5px 0;border-bottom:1px solid #f1f5f9;font-size:16px}.ba-r span:first-child{min-width:0}.ba-r span:last-child{white-space:nowrap;font-weight:700}'
+    + '.ba-up{color:#15803d}.ba-dn{color:#b91c1c}.ba-note{color:#4b5563;font-size:15px;margin:8px 0 0}.ba-msg{background:#eff6ff;border:2px solid #93c5fd;border-radius:12px;padding:10px 12px;margin:0 0 12px}';
+  document.head.appendChild(st);
+}
+async function baOpen() {
+  if (!baOn()) return; baStyle(); baView = 'main'; baMsg = '';
+  hubSheet('<div class="hub-sh-head"><button class="k-btn ghost" data-close>✕ Close</button><b>✅ Apply to all bundles</b></div><div id="ba-root"><div class="ba-note">Checking every bundle…</div></div>');
+  const sh = document.getElementById('hub-sheet'); sh.onclick = e => { if (e.target.closest('[data-close]')) return hubSheetClose(); baClick(e); }; sh.onchange = null;
+  await baLoad();
+}
+async function baLoad(fresh) { try { baData = await authFetch('/bulk-apply/preview' + (fresh ? '?fresh=1' : '')); } catch (e) { baData = { error: e.message }; } baRender(); }
+function baRows(list) { return list.length ? list.map(x => '<div class="ba-r"><span>' + escHtml(x.code) + ' <small>' + baM(x.before) + ' → ' + baM(x.after) + '</small></span><span class="' + (x.delta >= 0 ? 'ba-up' : 'ba-dn') + '">' + baS(x.delta) + '</span></div>').join('') : '<div class="ba-note">None.</div>'; }
+function baRender() {
+  const root = document.getElementById('ba-root'); if (!root) return; const d = baData;
+  let h = baMsg ? '<div class="ba-msg" id="ba-msg">' + baMsg + '</div>' : '';
+  if (baJob) { root.innerHTML = h + '<div class="ba-card"><b>⏳ Working on every bundle…</b><div class="ba-note">' + escHtml(baJob.step || '') + (baJob.of ? ' (' + baJob.done + ' of ' + baJob.of + ')' : '') + '. Keep this open; it takes about a minute or two.</div></div>'; return; }
+  if (!d || d.error) { root.innerHTML = h + '<div class="ba-msg">⚠️ Could not check the bundles: ' + escHtml(d ? d.error : '') + '</div><button type="button" class="ba-ghost" data-ba="reload">Try again</button>'; return; }
+  const s = d.summary, undo = d.last ? '<button type="button" class="ba-ghost ba-undo" data-ba="undo">↩ Undo the bulk apply (' + escHtml(String(d.last.at || '').slice(0, 10)) + ')</button>' : '';
+  if (baView === 'undo') { root.innerHTML = h + '<div class="ba-card ba-yes" id="ba-yes"><b>Undo the bulk apply?</b><div class="ba-note">Every bundle price, line and labour line goes back as it was before, from the backup, and the flagged list comes back. Read back after. Quotes already sent keep their prices.</div><button type="button" class="ba-big" data-ba="undoyes">✅ Yes, undo the bulk apply</button><button type="button" class="ba-ghost" data-ba="main">Not now</button></div>'; return; }
+  if (baView === 'yes') {
+    h += '<div class="ba-card ba-yes" id="ba-yes"><b>Check before applying to all bundles</b> <small>(all prices include GST)</small>'
+      + '<div class="ba-n"><span>Bundles that change</span><b>' + s.bundlesPriceChange + '</b></div>'
+      + '<div class="ba-n"><span>Total price change</span><b class="' + (s.total >= 0 ? 'ba-up' : 'ba-dn') + '">' + baS(s.total) + '</b></div>'
+      + '<div class="ba-n"><span>Average change per bundle</span><b class="' + (s.avg >= 0 ? 'ba-up' : 'ba-dn') + '">' + baS(s.avg) + '</b></div>'
+      + '<div class="ba-n"><span>GP, all switched-on bundles</span><b>' + baP(s.gpBefore) + ' → ' + baP(s.gpAfter) + '</b></div>'
+      + '<div class="ba-h">10 biggest price rises</div>' + baRows(d.rises || []) + '<div class="ba-h">10 biggest price drops</div>' + baRows(d.drops || [])
+      + '<div class="ba-note">' + escHtml(d.exceptions || '') + '</div>'
+      + '<button type="button" class="ba-big" data-ba="yes">✅ Yes, apply to all bundles</button><button type="button" class="ba-ghost" data-ba="main">Not now</button>'
+      + '<div class="ba-note">A backup is kept first, every price is read back from ServiceM8 and the app, and Undo puts it all back. Quotes already sent keep their prices.</div></div>';
+    root.innerHTML = h; const y = document.getElementById('ba-yes'); if (y && y.scrollIntoView) y.scrollIntoView({ block: 'start' }); return;
+  }
+  const n = s.bundlesPriceChange || 0, any = n || s.flaggedCleared;
+  h += '<div class="ba-card"><b>The markup guide on every Reece line and the labour rule in every switched-on bundle, in one go.</b>'
+    + '<div class="ba-note">Labour: Tech min $250 covers the first hour onsite, then $229/h extra time, apprentice $100/h. No service fee. A price you typed yourself is kept.</div>'
+    + (any ? '<button type="button" class="ba-big" data-ba="check">✅ Apply to all bundles</button><div class="ba-note">Next you see one check screen. Nothing changes until you tap the green Yes.</div>' : '<div class="ba-msg">✓ Every switched-on bundle already follows the guide and the labour rule.</div>')
+    + undo + '</div>';
+  root.innerHTML = h;
+}
+async function baPoll(id) {
+  let miss = 0; for (let k = 0; k < 900; k++) { await new Promise(r => setTimeout(r, 2000)); let j; try { j = await authFetch('/bulk-apply/job?id=' + encodeURIComponent(id)); miss = 0; } catch (e) { if (++miss >= 15) return { state: 'failed', error: 'the server stopped answering (it may have restarted). Open this screen again to see where it is; the backup is kept' }; continue; }
+    baJob = j; baRender(); if (j.state !== 'running') return j; }
+  return { state: 'failed', error: 'still running after 30 minutes: check again later' };
+}
+async function baClick(e) {
+  const t = e.target.closest('[data-ba]'); if (!t || t.disabled || baBusy) return; const v = t.dataset.ba;
+  if (v === 'reload') return baLoad();
+  if (v === 'main') { baView = 'main'; baMsg = ''; return baRender(); }
+  if (v === 'check') { baBusy = true; t.disabled = true; baMsg = '⏳ Reading every bundle from ServiceM8…'; baRender(); await baLoad(true); baMsg = ''; baBusy = false; baView = 'yes'; baMsg = ''; return baRender(); }
+  if (v === 'undo') { baView = 'undo'; baMsg = ''; return baRender(); }
+  if (v === 'yes' || v === 'undoyes') {
+    baBusy = true; t.disabled = true; const undo = v === 'undoyes';
+    try {
+      const r = await fetch(PROXY + (undo ? '/bulk-apply/undo' : '/bulk-apply/apply'), { method: 'POST', headers: { 'Content-Type': 'application/json', ...authHeaders() }, body: JSON.stringify(undo ? { eventId: baData.last && baData.last.eventId } : { planId: baData.planId }) }), j = await r.json().catch(() => ({}));
+      if (r.status === 409 && j.planId) { baData = { ...baData, ...j }; baView = 'yes'; baMsg = '⚠️ ' + escHtml(j.error); baBusy = false; return baRender(); }
+      if (!r.ok) throw new Error(j.error || ('HTTP ' + r.status));
+      baJob = { step: 'starting', done: 0, of: 0 }; baRender();
+      const fin = await baPoll(j.job); baJob = null;
+      if (fin.state !== 'done') baMsg = '⚠️ ' + (undo ? 'Undo' : 'Apply') + ' stopped: ' + escHtml(fin.error || '') + '. The backup is kept.';
+      else if (undo) baMsg = (fin.result.ok ? '✓ Undone and read back: ' : '⚠️ Undone, but the read-back found a problem: ') + escHtml(fin.result.readBack) + '.';
+      else { const x = fin.result.summary; baMsg = (fin.result.ok ? '✓ Done and read back. ' : '⚠️ Done, but the read-back found a problem: ' + escHtml(fin.result.readBack) + '. ') + x.bundles + ' bundle prices changed (' + baS(x.total) + ' in total, ' + baS(x.avg) + ' on average), ' + x.guideLines + ' lines put on the guide, ' + x.serviceFees + ' service fees taken out, ' + x.flaggedCleared + ' products off the flagged list. GP ' + baP(x.gpBefore) + ' → ' + baP(x.gpAfter) + '. Backup kept. Only new quotes use the new prices.'; }
+      if (typeof brInside !== 'undefined') for (const k of Object.keys(brInside)) delete brInside[k];
+    } catch (err) { baMsg = '⚠️ Nothing was changed: ' + escHtml(err.message); }
+    baBusy = false; baView = 'main'; baJob = null; await baLoad(); return;
+  }
+}
+// the 📏 tile and button open this screen when the switch is on
+const baGdOpen0 = gdOpen;
+gdOpen = function () { return baOn() ? baOpen() : baGdOpen0(); };
+// Bundle review: no decisions to make; each bundle's GP is information only
+const baBrList0 = brList;
+brList = function () { if (!baOn()) return baBrList0(); const keep = brShowDone; brShowDone = false; const live = (brData ? brData.items : []).filter(i => i.active !== false), L = baBrList0(), seen = new Set(L.map(i => i.id)); brShowDone = keep;
+  const all = L.concat(live.filter(i => !seen.has(i.id)).filter(i => !(typeof bsTypeF !== 'undefined' && bsTypeF && typeof bsItemType === 'function') || bsItemType(i).type === bsTypeF)); return all.sort((a, b) => String(a.code).localeCompare(String(b.code))); };
+function baCardStrip(h) {
+  return h.replace(/<div class="br-tabs">[\s\S]*?<\/div>/, '').replace(/<div class="br-sug">[\s\S]*?<\/div>/, '').replace(/<button type="button" class="bs-use" data-bsuse="card"[^>]*>[\s\S]*?<\/button>/, '')
+    .replace(/<div class="br-btns">[\s\S]*?<\/div>/, '').replace(/<div class="br-done">[\s\S]*?<\/div>/, '').replace(/<button data-brdec="undecided">[\s\S]*?<\/button>/, '')
+    .replace(/<p class="br-line" style="margin-top:12px">The four big buttons[\s\S]*?<\/p>/, '<p class="br-line" style="margin-top:12px">GP is shown for information only: there is nothing to decide here. Prices follow the markup guide and the labour rule (Home ▸ ✅ Apply to all bundles). ✏️ Edit and 📄 Copy still work as before.</p>')
+    .replace(/<span><b>(\d+) of (\d+)<\/b> (?:to decide|decided)/, '<span><b>$1 of $2</b> bundles').replace(/<span>\d+ done · \d+ left<\/span>/, '<span></span>').replace(/Skip ▶/g, 'Next ▶');
+}
+if (typeof bsCardHtml === 'function') { const baCard0 = bsCardHtml; bsCardHtml = function (i, L) { const h = baCard0(i, L); return baOn() ? baCardStrip(h) : h; }; }
+const baBrRender0 = brRender;
+brRender = function () { baBrRender0(); if (!baOn()) return; const root = document.getElementById('br-root'); if (root && /data-brdec=|class="br-tabs"/.test(root.innerHTML)) { root.innerHTML = baCardStrip(root.innerHTML); if (typeof brSearchResults === 'function') brSearchResults(); } };
+const baBar0 = bsBarHtml;
+bsBarHtml = function (s, tt, n, extra) { const h = baBar0(s, tt, n, extra); if (!baOn() || s !== 'card') return h; return h.replace(/<div class="bs-rise">[\s\S]*?<\/div>/, '').replace(' bad"', '"').replace('<span class="bs-tgt">', '<span class="bs-tgt">GP for information · '); };
+// Copy, a split part and ✏️ Edit: a service fee line comes off by itself (🔧 Fix labour, shown before Save)
+function baAutoFix(s) {
+  if (!baOn() || typeof bsFixLabour !== 'function' || typeof gpxIsSF !== 'function') return; const L = blabLines(s); if (!L || !L.some(l => !l.removed && l.qty > 0 && gpxIsSF(l))) return;
+  let k = 0; const go = () => { if (blabCfg) return bsFixLabour(s); if (++k < 40) setTimeout(go, 150); }; go();
+}
+const baStartEdit0 = brStartEdit;
+brStartEdit = function (i) { baStartEdit0(i); if (baOn() && brEd && brEd.id === i.id) baAutoFix('br'); };
+const baBcyOpen0 = bcyOpen;
+bcyOpen = function () { baBcyOpen0(); if (baOn() && bcyEd && (bcyView === 'edit' || !bcyView)) baAutoFix('bcy'); };
+// the Bundle builder: tradesman time priced by the rule (Tech min $250 for the first hour, then $229/h); the server writes the
+// same lines (1 x Tech min + the extra hours). Apprentice time is $100/h as before.
+const baBxLab0 = bxLab;
+bxLab = function (l) {
+  const x = baBxLab0(l); if (!baOn() || x.mode === 'fixed' || Number(x.upliftPct) > 0 || !(x.kind === 'standard' || x.kind === 'callout') || !(x.hours > 0)) return x;
+  const tot = 227.27 + 208.18 * Math.max(0, x.hours - 1), ex = tot / x.hours;
+  return { ...x, name: 'Tech min $250 (first hour) + $229/h extra', rateEx: Math.round(ex * 10000) / 10000, sellEx: bxR2(ex), sellInc: bxR2(ex * 1.1) };
+};
 </script>
 </body>
 </html>
