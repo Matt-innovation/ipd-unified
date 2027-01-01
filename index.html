@@ -6520,7 +6520,7 @@ const HOME_ACTIONS = [
   { id: 'bundlebuilder', icon: '🧰', label: 'Bundle builder', desc: 'See, build and edit our bundles (owners)', roles: ['owner'], needsBB: true, go: () => bbOpen() },
   { id: 'tasks', icon: '✅', label: 'Tasks', desc: 'Your tasks, lists and reminders', roles: ALL_ROLES, needsTasks: true, go: () => tkOpen('mine'),
     red: true, badge: () => (typeof tkFull === 'function' && tkFull() && tkData.counts.overdue ? tkData.counts.overdue + ' overdue' : '') },   // TASKS_FULL: red overdue count
-  { id: 'bundlereview', icon: '🧾', label: 'Bundle review', get desc() { return typeof baOn === 'function' && baOn() ? 'Every bundle, its lines, price and GP (information only)' : 'One bundle at a time: Keep, Switch off, Split it up, Fix labour'; }, roles: ['owner'], needsBR: true, go: () => brOpen(),
+  { id: 'bundlereview', get icon() { return typeof nrOn === 'function' && nrOn() ? '🎯' : '🧾'; }, get label() { return typeof nrOn === 'function' && nrOn() ? 'Needs review' : 'Bundle review'; }, get desc() { return typeof nrOn === 'function' && nrOn() ? 'Only the bundles outside the GP band: below target or too far above it' : typeof baOn === 'function' && baOn() ? 'Every bundle, its lines, price and GP (information only)' : 'One bundle at a time: Keep, Switch off, Split it up, Fix labour'; }, roles: ['owner'], needsBR: true, go: () => (typeof nrOn === 'function' && nrOn() ? nrOpen() : brOpen()),
     badge: () => (typeof baOn === 'function' && baOn() ? '' : typeof brCfg !== 'undefined' && brCfg && brCfg.waiting ? brCfg.waiting + ' to decide' : '') },   // BUNDLE_REVIEW (Matt 14 Dec)
   { id: 'guidecheck', get icon() { return typeof baOn === 'function' && baOn() ? '✅' : '📏'; }, get label() { return typeof baOn === 'function' && baOn() ? 'Apply to all bundles' : 'Markup guide check'; }, get desc() { return typeof baOn === 'function' && baOn() ? 'The guide and the labour rule in every bundle: one button, one green Yes' : 'Bundle lines not on the guide: check, then one green Yes'; }, roles: ['owner'], needsGD: true, go: () => gdOpen() },   // GUIDE_DEFAULT (Matt 31 Dec)
   { id: 'reeceupdate', icon: '🔄', label: 'Reece price update', desc: 'Load Reece\'s new price file, check, then the green Yes', roles: ['owner'], needsRU: true, go: () => ruOpen() },   // REECE_UPDATE (Matt 30 Dec)
@@ -8254,7 +8254,7 @@ document.addEventListener('input', e => {
 // ── REPORT A PROBLEM ─────────────────────────────────────────────────────────
 // Logged-in staff only. Their words plus what the app knows (screen, version, phone, recent errors and — if
 // ticked — the job number and quote lines). Saved on our server and emailed to Matt. Never to ServiceM8.
-const APP_VERSION = '2026-12-31b pilot';   // bump on every release: logged-in phones see the change and refresh (nvCheck)
+const APP_VERSION = '2027-01-01a pilot';   // bump on every release: logged-in phones see the change and refresh (nvCheck)
 const RP_ERRORS = [];
 window.addEventListener('error', e => { RP_ERRORS.push(new Date().toISOString().slice(11, 19) + ' ' + String(e.message || 'error').slice(0, 200) + (e.filename ? ' @' + String(e.filename).split('/').pop() + ':' + e.lineno : '')); if (RP_ERRORS.length > 20) RP_ERRORS.shift(); });
 window.addEventListener('unhandledrejection', e => { RP_ERRORS.push(new Date().toISOString().slice(11, 19) + ' ' + String((e.reason && e.reason.message) || e.reason || 'rejected').slice(0, 200)); if (RP_ERRORS.length > 20) RP_ERRORS.shift(); });
@@ -17425,6 +17425,213 @@ bxLab = function (l) {
   const tot = 227.27 + 208.18 * Math.max(0, x.hours - 1), ex = tot / x.hours;
   return { ...x, name: 'Tech min $250 (first hour) + $229/h extra', rateEx: Math.round(ex * 10000) / 10000, sellEx: bxR2(ex), sellInc: bxR2(ex * 1.1) };
 };
+// ── LABOUR_RULE2 (Matt 1 Jan 2027; server switch LABOUR_RULE2 → cqFeat.labourRule2; with BULK_APPLY; off = as before) ──
+// The labour rule for EVERY bundle with tech time: the service fee and the first hour become ONE Tech min ($250, covers the
+// first hour onsite); only the hours after the first hour are charged, as Tech 1 Standard ($229/h); apprentice $100/h is not
+// touched. A first hour is never part of an hour (Tech min 0.75 becomes 1). Tech 2 Projects / Tech 1 General Plumbing time and
+// the old "Tech Min labour" item become the rule items (same price). Copy, a split part and ✏️ Edit fix it by themselves
+// (🔧 Fix labour, before Save), except per-metre add-on bundles (their time is added on top of a job: no Tech min on top).
+function lr2On() { return !!(typeof baOn === 'function' && baOn() && cqFeat && cqFeat.labourRule2); }
+const lr2T = l => (l.code || '') + ' ' + (l.name || '');
+const lr2IsMin = l => /tech\s*min/i.test(lr2T(l));
+const lr2PerMetre = t => /\bper\s*(met(er|re)s?|m|lm|lin(eal|ear)\s*m(et(er|re))?)\b/i.test(String(t || ''));
+function lr2Title(s) { const e = s === 'br' ? brEd : s === 'bcy' ? bcyEd : null, i = s === 'br' && typeof brCur === 'function' ? brCur() : null, k = e && (e.copyOf || e.key || e.id), bc = typeof bundleCosts !== 'undefined' && bundleCosts && k ? bundleCosts[k] : null;   // the bundle's ServiceM8 name too (per-metre add-ons say so there)
+  return [e && e.name, e && e.desc, e && e.description, e && e.origName, i && i.name, bc && bc.desc].filter(Boolean).join(' '); }
+// what is wrong with the labour, by the rule ([] = follows it)
+function lr2Check(L, title) {
+  if (!L || !blabCfg) return []; const live = L.filter(l => !l.removed && l.qty > 0), out = [];
+  const sf = live.filter(l => typeof gpxIsSF === 'function' && gpxIsSF(l)), mins = live.filter(lr2IsMin), hr = live.filter(l => blabIsHr(l));
+  const mn = blabCfg.rule.find(r => r.role === 'min'), xt = blabCfg.rule.find(r => r.role === 'extra'); if (!mn || !mn.item || !xt || !xt.item) return [];
+  if (!sf.length && !mins.length && !hr.length) return [];
+  if (live.some(l => /^tech 3\b/i.test(String(l.code || '').trim()))) return sf.length ? ['There is a service fee line. The team rate covers the time.'] : [];
+  if (!sf.length && !mins.length && lr2PerMetre(title)) return [];   // a per-metre add-on: its time goes on top of a job
+  const hours = brR2(mins.reduce((a, l) => a + l.qty, 0) + hr.reduce((a, l) => a + l.qty, 0)), extra = brR2(Math.max(0, hours - 1));
+  if (sf.length) out.push('There is a service fee line. The Tech min ($250) replaces it and covers the first hour.');
+  if (!mins.length && hr.length) out.push('There is tech time but no Tech min ($250, covers the first hour onsite).');
+  for (const l of mins) if (brR2(l.qty) !== 1) out.push('Tech min is × ' + l.qty + ' here. The first hour is always one full Tech min ($250).');
+  for (const l of mins) if (String(l.code) !== String(mn.item.code)) out.push('“' + l.code + '” is used for the Tech min. The rule item is “' + mn.item.code + '”.');
+  for (const l of hr) if (String(l.code) !== String(xt.item.code)) out.push('“' + l.code + '” is used for tech time. Time after the first hour is “' + xt.item.code + '” ($229/h).');
+  if (mins.length > 1 || hr.length > 1) out.push('The tech time is on more than one line.');
+  if (!out.length && brR2(hr.reduce((a, l) => a + l.qty, 0)) !== extra) out.push('The time after the first hour should be ' + extra + ' h.');
+  return out;
+}
+// 🔧 Fix labour (rule 2): the rule items first (same hours), then the GP_FIX fix (service fee off, 1 × Tech min + hours − 1)
+const lr2Fix0 = bsFixLabour;
+bsFixLabour = function (s) {
+  if (!lr2On()) return lr2Fix0(s);
+  const L = blabLines(s); if (!L || !blabCfg) return lr2Fix0(s);
+  const mn = blabCfg.rule.find(r => r.role === 'min'), xt = blabCfg.rule.find(r => r.role === 'extra');
+  if (mn && mn.item && xt && xt.item) for (const l of L.filter(x => !x.removed && x.qty > 0)) {
+    if (lr2IsMin(l) && String(l.code) !== String(mn.item.code)) { l.removed = true; blabAdd(s, mn.item, l.qty); }
+    else if (blabIsHr(l) && String(l.code) !== String(xt.item.code)) { l.removed = true; blabAdd(s, xt.item, l.qty); }
+  }
+  // a Tech min under one hour: the first hour is always one full Tech min (the GP_FIX fix counts the hours)
+  return lr2Fix0(s);
+};
+// the labour check line shows what rule 2 finds
+const lr2Chk0 = bcyLabourCheck;
+bcyLabourCheck = function (lines) { const w = lr2Chk0(lines); if (!lr2On()) return w; const s = blabLines('br') === lines ? 'br' : 'bcy', x = lr2Check(lines, lr2Title(s)); return x.length ? x.concat(w.filter(v => !/no Tech min/i.test(v))) : w; };
+// Copy, a split part and ✏️ Edit: fix by themselves when the labour does not follow the rule (the BULK_APPLY auto-fix covers a service fee)
+const lr2Auto0 = baAutoFix;
+baAutoFix = function (s) {
+  if (!lr2On()) return lr2Auto0(s);
+  let k = 0; const go = () => { if (!blabCfg) { if (++k < 40) setTimeout(go, 150); return; } const L = blabLines(s); if (L && lr2Check(L, lr2Title(s)).length) bsFixLabour(s); }; go();
+};
+// the Yes screen of Apply to all bundles: bundle count with the labour-only ones, and BAERATOR as the example
+const lr2BaRender0 = baRender;
+baRender = function () {
+  lr2BaRender0(); if (!lr2On() || !baData || !baData.labourRule2) return;
+  const root = document.getElementById('ba-root'); if (!root) return; const s = baData.summary || {}, x = baData.example;
+  const y = document.getElementById('ba-yes');
+  if (y && baView === 'yes') {
+    const n = y.querySelector('.ba-n b'); if (n && s.bundles > (s.bundlesPriceChange || 0)) n.textContent = s.bundles + ' (' + (s.bundlesPriceChange || 0) + ' with a price change)';
+    if (x && !document.getElementById('lr2-ex')) { const d = document.createElement('div'); d.id = 'lr2-ex'; d.className = 'ba-card'; d.style.margin = '10px 0 0';
+      d.innerHTML = '<b>Example: ' + escHtml(x.code) + '</b><div class="ba-n"><span style="flex:none">Labour</span><b style="white-space:normal;text-align:right">' + escHtml(x.labourBefore || '–') + ' → ' + escHtml(x.labourAfter || '–') + '</b></div>'
+        + '<div class="ba-n"><span>Price</span><b>' + baM(x.before) + ' → ' + baM(x.after) + ' <span class="' + (x.delta >= 0 ? 'ba-up' : 'ba-dn') + '">(' + baS(x.delta) + ')</span></b></div><div class="ba-n"><span>GP</span><b>' + baP(x.gpBefore) + ' → ' + baP(x.gpAfter) + '</b></div>';
+      const h = y.querySelector('.ba-h'); if (h) y.insertBefore(d, h); }
+  }
+  if (baView === 'main') { const c = root.querySelector('.ba-card .ba-note'); if (c) c.textContent = 'Labour: one Tech min $250 replaces the service fee and covers the first hour onsite; only the time after the first hour is charged, as Tech 1 Standard $229/h; apprentice $100/h is not touched. A price you typed yourself is kept.'; }
+};
+
+// ── GP_BAND (Matt 1 Jan 2027; server switch GP_BAND → cqFeat.gpBand; owners; off = as before) ─────────────────────────────
+// One "Needs review" list replaces the one-by-one Bundle review: only the bundles BELOW their GP target, or the band (10
+// points) or more ABOVE it (not competitive). Each has one fix: Raise price to hit target / Lower price to target, with the
+// before and after price, the green Yes, a backup and Undo (the app's bundle price only; ServiceM8, the lines and quotes
+// already sent are not changed). Bundles with no saved job type are judged by the app's guess and listed under "No job type
+// saved" with Set type. Nothing in the list changes until Matt taps.
+function nrOn() { return !!(typeof cqFeat !== 'undefined' && cqFeat && cqFeat.gpBand && typeof CURRENT_USER !== 'undefined' && CURRENT_USER && (CURRENT_USER.role === 'owner' || CURRENT_USER.canManageUsers)); }
+let nrData = null, nrView = 'list', nrRow = null, nrMsg = '', nrBusy = false, nrPickType = '', nrTypeAll = null;
+const nrM = v => (v == null || !isFinite(v) ? '–' : '$' + Number(v).toLocaleString('en-AU', { minimumFractionDigits: 2, maximumFractionDigits: 2 }));
+const nrS = v => (v > 0 ? '+' : v < 0 ? '−' : '') + '$' + Math.abs(v || 0).toLocaleString('en-AU', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+const nrP = v => (v == null || !isFinite(v) ? '–' : Number(v).toFixed(1) + '%');
+const nrPts = v => (v > 0 ? '+' : v < 0 ? '−' : '') + Math.abs(v).toFixed(1) + ' points';
+const NR_T = { maintenance: 'Maintenance', construction: 'Construction', hotwater: 'Hot water' };
+function nrStyle() {
+  if (document.getElementById('nr-style')) return; const st = document.createElement('style'); st.id = 'nr-style';
+  st.textContent = '#nr-root{font-size:17px;color:#111827;max-width:100%;overflow-wrap:anywhere}#nr-root *{box-sizing:border-box}.nr-card{border:2px solid #e5e7eb;border-radius:14px;padding:12px;margin:0 0 12px;background:#fff}'
+    + '.nr-h{font-size:19px;font-weight:800;margin:16px 0 6px}.nr-row{border:2px solid #e5e7eb;border-radius:14px;padding:10px 12px;margin:0 0 10px;background:#fff}.nr-row.lo{border-color:#fca5a5}.nr-row.hi{border-color:#fcd34d}'
+    + '.nr-top{display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap}.nr-code{font-weight:800}.nr-name{font-size:15px;color:#4b5563;margin:2px 0 6px}.nr-k{display:flex;flex-wrap:wrap;gap:4px 14px;font-size:16px}.nr-k b{white-space:nowrap}'
+    + '.nr-off-lo{color:#b91c1c;font-weight:800}.nr-off-hi{color:#92400e;font-weight:800}.nr-btn{display:block;width:100%;min-height:56px;margin:8px 0 0;border:0;border-radius:14px;color:#fff;font:800 18px inherit;font-family:inherit;cursor:pointer;padding:8px 10px}'
+    + '.nr-up{background:#15803d}.nr-dn{background:#1d4ed8}.nr-ghost{display:block;width:100%;min-height:52px;border-radius:14px;border:2px solid #9ca3af;background:#fff;font:700 17px inherit;font-family:inherit;margin:8px 0 0;cursor:pointer;color:#111827}'
+    + '.nr-yes{background:#ecfdf5;border:3px solid #15803d}.nr-big{display:block;width:100%;min-height:72px;border:0;border-radius:18px;background:#15803d;color:#fff;font:800 21px/1.2 inherit;font-family:inherit;cursor:pointer;margin:12px 0 0;padding:10px}.nr-big:disabled,.nr-btn:disabled{opacity:.5}'
+    + '.nr-n{display:flex;justify-content:space-between;gap:10px;padding:6px 0;border-bottom:1px dashed #d1d5db}.nr-n b{white-space:nowrap}.nr-note{color:#4b5563;font-size:15px;margin:6px 0 0}.nr-msg{background:#eff6ff;border:2px solid #93c5fd;border-radius:12px;padding:10px 12px;margin:0 0 12px}'
+    + '.nr-tag{display:inline-block;border-radius:8px;padding:0 6px;font-size:14px;font-weight:700;background:#f3f4f6}.nr-sec>summary{min-height:52px;display:flex;align-items:center;font-size:18px;font-weight:800;cursor:pointer;color:#1d4ed8}'
+    + '.nr-pick{display:grid;gap:8px;margin:8px 0 0}.nr-pick button{min-height:52px;border-radius:12px;border:2px solid #111827;background:#fff;font:800 17px inherit;font-family:inherit;cursor:pointer}.nr-bands{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin:8px 0 0}.nr-bands button{min-height:52px;border-radius:12px;border:2px solid #9ca3af;background:#fff;font:800 17px inherit;font-family:inherit;cursor:pointer}.nr-bands button.on{background:#111827;color:#fff;border-color:#111827}'
+    + '.nr-undo{border-color:#b45309;color:#92400e}';
+  document.head.appendChild(st);
+}
+async function nrOpen() {
+  if (!nrOn()) return brOpen(); nrStyle(); nrView = 'list'; nrMsg = ''; nrRow = null;
+  hubSheet('<div class="hub-sh-head"><button class="k-btn ghost" data-close>✕ Close</button><b>🎯 Needs review</b></div><div id="nr-root"><div class="nr-note">Checking every bundle…</div></div>');
+  const sh = document.getElementById('hub-sheet'); sh.onclick = e => { if (e.target.closest('[data-close]')) return hubSheetClose(); nrClick(e); }; sh.onchange = null;
+  await nrLoad();
+}
+async function nrLoad() { try { nrData = await authFetch('/gp-band/list'); } catch (e) { nrData = { error: e.message }; } nrRender(); }
+function nrRowHtml(r, g) {
+  const lo = g === 'below';
+  return '<div class="nr-row ' + (lo ? 'lo' : 'hi') + '"><div class="nr-top"><span class="nr-code">' + escHtml(r.code) + '</span><span class="nr-tag">' + escHtml(r.typeName) + (r.guessed ? ' · guessed' : '') + '</span></div>'
+    + '<div class="nr-name">' + escHtml(r.name || '') + '</div>'
+    + '<div class="nr-k"><span>Price <b>' + nrM(r.price) + '</b></span><span>GP <b>' + nrP(r.gp) + '</b></span><span>Target <b>' + nrP(r.target) + '</b></span><span class="' + (lo ? 'nr-off-lo' : 'nr-off-hi') + '">' + nrPts(r.off) + '</span></div>'
+    + (r.aside ? '<div class="nr-note">$' + (nrData.equipMin || 550) + '+ unit set aside for the GP.</div>' : '')
+    + '<button type="button" class="nr-btn ' + (lo ? 'nr-up' : 'nr-dn') + '" data-nrfix="' + escHtml(r.uuid) + '">' + (lo ? '⬆️ Raise price to hit target' : '⬇️ Lower price to target') + ': ' + nrM(r.price) + ' → ' + nrM(r.newPrice) + '</button></div>';
+}
+function nrRender() {
+  const root = document.getElementById('nr-root'); if (!root) return; const d = nrData;
+  let h = nrMsg ? '<div class="nr-msg" id="nr-msg">' + nrMsg + '</div>' : '';
+  if (!d || d.error) { root.innerHTML = h + '<div class="nr-msg">⚠️ Could not check the bundles: ' + escHtml(d ? d.error : '') + '</div><button type="button" class="nr-ghost" data-nr="reload">Try again</button>'; return; }
+  const c = d.counts, a = d.band.above, T = d.targets;
+  if (nrView === 'yes' && nrRow) {
+    const r = nrRow, lo = r.fix === 'raise';
+    root.innerHTML = h + '<div class="nr-card nr-yes" id="nr-yes"><b>' + (lo ? 'Raise' : 'Lower') + ' the price of ' + escHtml(r.code) + '?</b> <small>(all prices include GST)</small>'
+      + '<div class="nr-n"><span>Price</span><b>' + nrM(r.price) + ' → ' + nrM(r.newPrice) + ' (' + nrS(r.change) + ')</b></div>'
+      + '<div class="nr-n"><span>GP</span><b>' + nrP(r.gp) + ' → ' + nrP(r.gpNew) + '</b></div><div class="nr-n"><span>Target (' + escHtml(r.typeName) + (r.guessed ? ', guessed' : '') + ')</span><b>' + nrP(r.target) + '</b></div>'
+      + '<button type="button" class="nr-big" data-nr="yes">✅ Yes, ' + (lo ? 'raise' : 'lower') + ' to ' + nrM(r.newPrice) + '</button><button type="button" class="nr-ghost" data-nr="list">Not now</button>'
+      + '<div class="nr-note">Only this bundle\'s price in the app changes, for new quotes. Its lines, ServiceM8 and quotes already sent are not changed. A backup is kept and ↩ Undo puts the old price back.</div></div>';
+    return;
+  }
+  if (nrView === 'type' && nrRow) {
+    const r = nrRow; root.innerHTML = h + '<div class="nr-card nr-yes" id="nr-yes"><b>Job type for ' + escHtml(r.code) + '</b><div class="nr-note">' + escHtml(r.name || '') + '</div>'
+      + (nrPickType ? '<div class="nr-n"><span>Save as</span><b>' + NR_T[nrPickType] + ' (target ' + nrP(T[nrPickType]) + ')</b></div><button type="button" class="nr-big" data-nr="typeyes">✅ Yes, save ' + NR_T[nrPickType] + '</button><button type="button" class="nr-ghost" data-nr="typeback">Choose again</button>'
+        : '<div class="nr-pick">' + Object.keys(NR_T).map(t => '<button type="button" data-nrtype="' + t + '">' + NR_T[t] + ' · target ' + nrP(T[t]) + (r.guess === t ? ' (the guess)' : '') + '</button>').join('') + '</div>')
+      + '<button type="button" class="nr-ghost" data-nr="list">Not now</button><div class="nr-note">Kept in the app only (ServiceM8 has no job type for a bundle). Undo puts it back.</div></div>';
+    return;
+  }
+  if (nrView === 'typeall') {
+    const by = {}; for (const r of d.groups.noType) by[r.guess] = (by[r.guess] || 0) + 1;
+    root.innerHTML = h + '<div class="nr-card nr-yes" id="nr-yes"><b>Save every guess as the job type?</b>' + Object.keys(by).map(t => '<div class="nr-n"><span>' + NR_T[t] + '</span><b>' + by[t] + ' bundles</b></div>').join('')
+      + '<button type="button" class="nr-big" data-nr="typeallyes">✅ Yes, save ' + d.groups.noType.length + ' job types</button><button type="button" class="nr-ghost" data-nr="list">Not now</button><div class="nr-note">Kept in the app only. Undo puts them all back to "no job type".</div></div>';
+    return;
+  }
+  if (nrView === 'band') {
+    root.innerHTML = h + '<div class="nr-card"><b>How far above the target is "too far"?</b><div class="nr-note">A bundle needs review when its GP is below the target, or this many points or more above it.</div><div class="nr-bands">'
+      + [5, 10, 15, 20].map(v => '<button type="button" data-nrband="' + v + '" class="' + (v === a ? 'on' : '') + '">' + v + ' points' + (v === a ? ' ✓' : '') + '</button>').join('') + '</div><button type="button" class="nr-ghost" data-nr="list">Back</button></div>';
+    return;
+  }
+  const rng = t => nrP(T[t]) + '–' + nrP(T[t] + a);
+  h += '<div class="nr-card"><b>Only the bundles outside the GP band.</b><div class="nr-note">Needs review: GP below the target, or ' + a + ' points or more above it (not competitive). Inside the band: Maintenance ' + rng('maintenance') + ', Construction ' + rng('construction') + ', Hot water ' + rng('hotwater') + ' (a $' + (d.equipMin || 550) + '+ unit set aside). All prices include GST.</div>'
+    + '<div class="nr-note"><b>' + c.inBand + '</b> bundles are inside the band: nothing to do.</div><button type="button" class="nr-ghost" data-nr="band">✏️ Change the band (now ' + a + ' points)</button></div>';
+  h += '<div class="nr-h">🔻 Below target (' + c.below + ')</div>' + (d.groups.below.length ? d.groups.below.map(r => nrRowHtml(r, 'below')).join('') : '<div class="nr-note">None.</div>');
+  h += '<div class="nr-h">🔺 Too far above target, not competitive (' + c.above + ')</div>' + (d.groups.above.length ? d.groups.above.map(r => nrRowHtml(r, 'above')).join('') : '<div class="nr-note">None.</div>');
+  if (c.noCost) h += '<details class="nr-sec"><summary>❓ Cost missing, GP can\'t be judged (' + c.noCost + ')</summary>' + d.groups.noCost.map(r => '<div class="nr-row"><div class="nr-top"><span class="nr-code">' + escHtml(r.code) + '</span><span>' + nrM(r.price) + '</span></div><div class="nr-name">' + escHtml(r.name || '') + ' · ' + escHtml(r.why || '') + '</div></div>').join('') + '<div class="nr-note">Set the real cost in Bundle review (✏️ Set the real cost) and the bundle is judged again.</div></details>';
+  if (c.noType) h += '<details class="nr-sec"><summary>🏷️ No job type saved (' + c.noType + ')</summary><div class="nr-note">These are judged by a guess from the code. Set the type and the target follows it.</div><button type="button" class="nr-ghost" data-nr="typeall">✅ Save every guess as the job type</button>'
+    + d.groups.noType.map(r => '<div class="nr-row"><div class="nr-top"><span class="nr-code">' + escHtml(r.code) + '</span><span class="nr-tag">guess: ' + escHtml(r.guessName) + '</span></div><div class="nr-name">' + escHtml(r.name || '') + '</div><button type="button" class="nr-ghost" data-nrsettype="' + escHtml(r.uuid) + '">🏷️ Set type</button></div>').join('') + '</details>';
+  h += '<button type="button" class="nr-ghost" data-nr="all">📋 See every bundle (information only)</button>';
+  root.innerHTML = h;
+}
+async function nrPost(path, body) { const r = await fetch(PROXY + path, { method: 'POST', headers: { 'Content-Type': 'application/json', ...authHeaders() }, body: JSON.stringify(body) }), j = await r.json().catch(() => ({})); return { r, j }; }
+async function nrClick(e) {
+  const t = e.target.closest('[data-nr],[data-nrfix],[data-nrband],[data-nrsettype],[data-nrtype],[data-nrundo],[data-nrtypeundo]'); if (!t || t.disabled || nrBusy) return;
+  const v = t.dataset.nr, top = () => { const sh = document.getElementById('hub-sheet'); if (sh) sh.scrollTop = 0; };
+  if (v === 'reload') return nrLoad();
+  if (v === 'list') { nrView = 'list'; nrRow = null; nrPickType = ''; return nrRender(); }
+  if (v === 'band') { nrView = 'band'; nrMsg = ''; nrRender(); return top(); }
+  if (v === 'all') { hubSheetClose(); return brOpen(); }
+  if (v === 'typeall') { nrView = 'typeall'; nrMsg = ''; nrRender(); return top(); }
+  if (v === 'typeback') { nrPickType = ''; return nrRender(); }
+  if (t.dataset.nrtype) { nrPickType = t.dataset.nrtype; return nrRender(); }
+  if (t.dataset.nrsettype) { nrRow = nrData.groups.noType.find(r => r.uuid === t.dataset.nrsettype) || null; nrPickType = ''; nrView = nrRow ? 'type' : 'list'; nrMsg = ''; nrRender(); return top(); }
+  nrBusy = true; t.disabled = true;
+  try {
+    if (t.dataset.nrband) {
+      const { r, j } = await nrPost('/gp-band/setting', { above: Number(t.dataset.nrband) }); if (!r.ok) throw new Error(j.error || 'HTTP ' + r.status);
+      nrMsg = '✓ Band saved: ' + j.band.above + ' points above the target (' + escHtml(j.readBack) + ').'; nrView = 'list'; await nrLoad(); return top();
+    }
+    if (t.dataset.nrfix) {
+      const row = [...nrData.groups.below, ...nrData.groups.above].find(r => r.uuid === t.dataset.nrfix);
+      const { r, j } = await nrPost('/gp-band/fix', { uuid: t.dataset.nrfix, from: row ? row.price : null });
+      if (!r.ok && !(r.status === 409 && j.row)) throw new Error(j.error || 'HTTP ' + r.status);
+      nrRow = j.row; nrView = 'yes'; nrMsg = r.status === 409 ? '⚠️ ' + escHtml(j.error) : ''; nrRender(); return top();
+    }
+    if (v === 'yes' && nrRow) {
+      const { r, j } = await nrPost('/gp-band/fix', { uuid: nrRow.uuid, from: nrRow.price, confirm: true });
+      if (r.status === 409 && j.row) { nrRow = j.row; nrMsg = '⚠️ ' + escHtml(j.error); nrRender(); return; }
+      if (!r.ok) throw new Error(j.error || 'HTTP ' + r.status);
+      nrMsg = (j.ok ? '✓ ' : '⚠️ ') + escHtml(j.code) + ': ' + nrM(j.before) + ' → ' + nrM(j.after) + ', GP ' + nrP(j.gpBefore) + ' → ' + nrP(j.gpAfter) + '. ' + escHtml(j.readBack) + ' Only new quotes use it. <button type="button" class="nr-ghost nr-undo" data-nrundo="' + escHtml(j.eventId) + '">↩ Undo ' + escHtml(j.code) + '</button>';
+      if (typeof brInside !== 'undefined') for (const k of Object.keys(brInside)) delete brInside[k];
+      nrView = 'list'; nrRow = null; await nrLoad(); return top();
+    }
+    if (t.dataset.nrundo) {
+      const { r, j } = await nrPost('/gp-band/undo', { eventId: t.dataset.nrundo }); if (!r.ok) throw new Error(j.error || 'HTTP ' + r.status);
+      nrMsg = j.already ? 'Already undone.' : (j.ok ? '✓ Undone: ' : '⚠️ ') + escHtml(j.code || '') + ' back to ' + nrM(j.price) + '. ' + escHtml(j.readBack || ''); await nrLoad(); return top();
+    }
+    if (v === 'typeyes' && nrRow && nrPickType) {
+      const { r, j } = await nrPost('/bundle-builder/types', { codes: [nrRow.code], type: nrPickType, confirm: true }); if (!r.ok) throw new Error(j.error || 'HTTP ' + r.status);
+      nrMsg = (j.ok ? '✓ ' : '⚠️ ') + escHtml(nrRow.code) + ' saved as ' + NR_T[nrPickType] + ' (' + escHtml(j.readBack || '') + ').' + (j.eventId ? ' <button type="button" class="nr-ghost nr-undo" data-nrtypeundo="' + escHtml(j.eventId) + '">↩ Undo the job type</button>' : '');
+      if (typeof bsLoadTypes === 'function') bsLoadTypes(); nrView = 'list'; nrRow = null; nrPickType = ''; await nrLoad(); return top();
+    }
+    if (v === 'typeallyes') {
+      const by = {}; for (const r of nrData.groups.noType) (by[r.guess] = by[r.guess] || []).push(r.code); const ids = [], bad = []; let n = 0;
+      for (const [type, codes] of Object.entries(by)) for (let i = 0; i < codes.length; i += 250) { const { r, j } = await nrPost('/bundle-builder/types', { codes: codes.slice(i, i + 250), type, confirm: true }); if (!r.ok) { bad.push(j.error || 'HTTP ' + r.status); continue; } if (j.eventId) ids.push(j.eventId); n += (j.changes || []).length; if (!j.ok) bad.push(j.readBack); }
+      nrTypeAll = ids; nrMsg = (bad.length ? '⚠️ ' + escHtml(bad.join('; ')) + '. ' : '✓ ') + n + ' job types saved and read back.' + (ids.length ? ' <button type="button" class="nr-ghost nr-undo" data-nrtypeundo="' + escHtml(ids.join(',')) + '">↩ Undo these job types</button>' : '');
+      if (typeof bsLoadTypes === 'function') bsLoadTypes(); nrView = 'list'; await nrLoad(); return top();
+    }
+    if (t.dataset.nrtypeundo) {
+      let ok = 0; for (const id of t.dataset.nrtypeundo.split(',')) { const { r } = await nrPost('/bundle-builder/types/undo', { eventId: id }); if (r.ok) ok++; }
+      nrMsg = '✓ Job types put back (' + ok + ' undo' + (ok === 1 ? '' : 's') + ').'; if (typeof bsLoadTypes === 'function') bsLoadTypes(); await nrLoad(); return top();
+    }
+  } catch (err) { nrMsg = '⚠️ Nothing was changed: ' + escHtml(err.message); nrRender(); }
+  finally { nrBusy = false; t.disabled = false; }
+}
 </script>
 </body>
 </html>
