@@ -17506,6 +17506,11 @@ const nrS = v => (v > 0 ? '+' : v < 0 ? '−' : '') + '$' + Math.abs(v || 0).toL
 const nrP = v => (v == null || !isFinite(v) ? '–' : Number(v).toFixed(1) + '%');
 const nrPts = v => (v > 0 ? '+' : v < 0 ? '−' : '') + Math.abs(v).toFixed(1) + ' points';
 const NR_T = { maintenance: 'Maintenance', construction: 'Construction', hotwater: 'Hot water' };
+// REVIEW_TUNE (Matt 1 Jan 2027; server switch REVIEW_TUNE → cqFeat.reviewTune; off = as before): small jobs that are mostly
+// the fixed Tech min show as "Fine" (not "too far above"); the cut-offs are an owner setting with Undo. Bundles with no job
+// type get a suggested type: one "Set all suggested" + one green Yes (backup, read back, Undo); unclear ones = "Please choose".
+function nrTune() { return !!(typeof cqFeat !== 'undefined' && cqFeat && cqFeat.reviewTune && nrData && nrData.fineSetting); }
+let nrFineUndo = false;
 function nrStyle() {
   if (document.getElementById('nr-style')) return; const st = document.createElement('style'); st.id = 'nr-style';
   st.textContent = '#nr-root{font-size:17px;color:#111827;max-width:100%;overflow-wrap:anywhere}#nr-root *{box-sizing:border-box}.nr-card{border:2px solid #e5e7eb;border-radius:14px;padding:12px;margin:0 0 12px;background:#fff}'
@@ -17562,6 +17567,21 @@ function nrRender() {
       + '<button type="button" class="nr-big" data-nr="typeallyes">✅ Yes, save ' + d.groups.noType.length + ' job types</button><button type="button" class="nr-ghost" data-nr="list">Not now</button><div class="nr-note">Kept in the app only. Undo puts them all back to "no job type".</div></div>';
     return;
   }
+  if (nrView === 'fine' && nrTune()) {
+    const f = d.fineSetting;
+    root.innerHTML = h + '<div class="nr-card"><b>When is a high GP "Fine"?</b><div class="nr-note">The Tech min is fixed, so a small job that is mostly labour has a high GP. Such a bundle shows as Fine instead of "too far above target" when labour is this share of the price or more, OR the price is under this amount. Below-target bundles are always listed.</div>'
+      + '<div class="nr-h">Labour share of the price</div><div class="nr-bands">' + [50, 60, 70, 80].map(v => '<button type="button" data-nrfine="' + v + '|' + f.under + '" class="' + (v === f.labourPct ? 'on' : '') + '">' + v + '%' + (v === f.labourPct ? ' ✓' : '') + '</button>').join('') + '</div>'
+      + '<div class="nr-h">Or the price is under</div><div class="nr-bands">' + [0, 400, 600, 800].map(v => '<button type="button" data-nrfine="' + f.labourPct + '|' + v + '" class="' + (v === f.under ? 'on' : '') + '">' + (v ? '$' + v : 'Off') + (v === f.under ? ' ✓' : '') + '</button>').join('') + '</div>'
+      + '<button type="button" class="nr-ghost" data-nr="list">Back</button></div>';
+    return;
+  }
+  if (nrView === 'sugyes' && nrTune()) {
+    const sg = d.groups.noType.filter(r => r.suggest && r.suggest.type), by = {}; for (const r of sg) by[r.suggest.type] = (by[r.suggest.type] || 0) + 1;
+    root.innerHTML = h + '<div class="nr-card nr-yes" id="nr-yes"><b>Set the suggested job type on ' + sg.length + ' bundles?</b>' + Object.keys(NR_T).filter(t => by[t]).map(t => '<div class="nr-n"><span>' + NR_T[t] + ' (target ' + nrP(T[t]) + ')</span><b>' + by[t] + ' bundles</b></div>').join('')
+      + '<div class="nr-n"><span>Please choose (not set)</span><b>' + (d.groups.noType.length - sg.length) + ' bundles</b></div>'
+      + '<button type="button" class="nr-big" data-nr="sugallyes">✅ Yes, set ' + sg.length + ' job types</button><button type="button" class="nr-ghost" data-nr="list">Not now</button><div class="nr-note">A backup is kept first and every type is read back. Kept in the app only (ServiceM8 has no job type for a bundle); prices do not change. ↩ Undo puts them all back. You can change any one afterwards.</div></div>';
+    return;
+  }
   if (nrView === 'band') {
     root.innerHTML = h + '<div class="nr-card"><b>How far above the target is "too far"?</b><div class="nr-note">A bundle needs review when its GP is below the target, or this many points or more above it.</div><div class="nr-bands">'
       + [5, 10, 15, 20].map(v => '<button type="button" data-nrband="' + v + '" class="' + (v === a ? 'on' : '') + '">' + v + ' points' + (v === a ? ' ✓' : '') + '</button>').join('') + '</div><button type="button" class="nr-ghost" data-nr="list">Back</button></div>';
@@ -17569,18 +17589,27 @@ function nrRender() {
   }
   const rng = t => nrP(T[t]) + '–' + nrP(T[t] + a);
   h += '<div class="nr-card"><b>Only the bundles outside the GP band.</b><div class="nr-note">Needs review: GP below the target, or ' + a + ' points or more above it (not competitive). Inside the band: Maintenance ' + rng('maintenance') + ', Construction ' + rng('construction') + ', Hot water ' + rng('hotwater') + ' (a $' + (d.equipMin || 550) + '+ unit set aside). All prices include GST.</div>'
-    + '<div class="nr-note"><b>' + c.inBand + '</b> bundles are inside the band: nothing to do.</div><button type="button" class="nr-ghost" data-nr="band">✏️ Change the band (now ' + a + ' points)</button></div>';
+    + '<div class="nr-note"><b>' + c.inBand + '</b> bundles are inside the band: nothing to do.</div><button type="button" class="nr-ghost" data-nr="band">✏️ Change the band (now ' + a + ' points)</button>'
+    + (nrTune() ? '<button type="button" class="nr-ghost" data-nr="fine">✏️ Change when a small job is Fine (now ' + d.fineSetting.labourPct + '% labour' + (d.fineSetting.under ? ' or under $' + d.fineSetting.under : '') + ')</button>' : '') + '</div>';
   h += '<div class="nr-h">🔻 Below target (' + c.below + ')</div>' + (d.groups.below.length ? d.groups.below.map(r => nrRowHtml(r, 'below')).join('') : '<div class="nr-note">None.</div>');
-  h += '<div class="nr-h">🔺 Too far above target, not competitive (' + c.above + ')</div>' + (d.groups.above.length ? d.groups.above.map(r => nrRowHtml(r, 'above')).join('') : '<div class="nr-note">None.</div>');
+  h += '<div class="nr-h">🔺 Too far above target, not competitive (' + c.above + ')</div>' + (nrTune() ? '<div class="nr-note">Only bundles where the materials drive the price. Small jobs that are mostly the Tech min are under Fine.</div>' : '') + (d.groups.above.length ? d.groups.above.map(r => nrRowHtml(r, 'above')).join('') : '<div class="nr-note">None.</div>');
+  if (nrTune() && c.fine) h += '<details class="nr-sec"><summary>✅ Fine: small jobs, mostly the Tech min (' + c.fine + ')</summary><div class="nr-note">High GP is normal here because the Tech min is fixed. Nothing to do.</div>' + d.groups.fine.map(r => '<div class="nr-row"><div class="nr-top"><span class="nr-code">' + escHtml(r.code) + '</span><span class="nr-tag">' + escHtml(r.typeName) + (r.guessed ? ' · guessed' : '') + '</span></div><div class="nr-name">' + escHtml(r.name || '') + '</div><div class="nr-k"><span>Price <b>' + nrM(r.price) + '</b></span><span>GP <b>' + nrP(r.gp) + '</b></span><span>Labour <b>' + nrP(r.labourPct) + '</b></span></div><div class="nr-note">Fine: ' + escHtml(r.why) + '.</div></div>').join('') + '</details>';
   if (c.noCost) h += '<details class="nr-sec"><summary>❓ Cost missing, GP can\'t be judged (' + c.noCost + ')</summary>' + d.groups.noCost.map(r => '<div class="nr-row"><div class="nr-top"><span class="nr-code">' + escHtml(r.code) + '</span><span>' + nrM(r.price) + '</span></div><div class="nr-name">' + escHtml(r.name || '') + ' · ' + escHtml(r.why || '') + '</div></div>').join('') + '<div class="nr-note">Set the real cost in Bundle review (✏️ Set the real cost) and the bundle is judged again.</div></details>';
-  if (c.noType) h += '<details class="nr-sec"><summary>🏷️ No job type saved (' + c.noType + ')</summary><div class="nr-note">These are judged by a guess from the code. Set the type and the target follows it.</div><button type="button" class="nr-ghost" data-nr="typeall">✅ Save every guess as the job type</button>'
+  if (nrTune()) {
+    const sg = d.groups.noType.filter(r => r.suggest && r.suggest.type), ch = d.groups.noType.filter(r => !(r.suggest && r.suggest.type));
+    const trow = (r, lbl) => '<div class="nr-row"><div class="nr-top"><span class="nr-code">' + escHtml(r.code) + '</span><span class="nr-tag">' + lbl + '</span></div><div class="nr-name">' + escHtml(r.name || '') + '</div><button type="button" class="nr-ghost" data-nrsettype="' + escHtml(r.uuid) + '">🏷️ ' + (lbl.indexOf('suggested') === 0 ? 'Change' : 'Set type') + '</button></div>';
+    if (sg.length) h += '<div class="nr-h">🏷️ Suggested job types (' + sg.length + ')</div><div class="nr-note">From the code and name. Tap once to set them all; change any one afterwards.</div><button type="button" class="nr-big" data-nr="sugall">✅ Set all suggested (' + sg.length + ')</button>'
+      + '<details class="nr-sec"><summary>See the ' + sg.length + ' suggestions</summary>' + sg.map(r => trow(r, 'suggested: ' + escHtml(NR_T[r.suggest.type]) + ' · ' + escHtml(r.suggest.why))).join('') + '</details>';
+    if (ch.length) h += '<details class="nr-sec"><summary>❔ Please choose (' + ch.length + ')</summary><div class="nr-note">Not clear from the code or name, so no guess.</div>' + ch.map(r => trow(r, escHtml(r.suggest ? r.suggest.why : 'unclear'))).join('') + '</details>';
+    if (c.suggestedSet) h += '<details class="nr-sec"><summary>🏷️ Set by suggestion (' + c.suggestedSet + '): tap to change</summary>' + d.groups.suggestedSet.map(r => '<div class="nr-row"><div class="nr-top"><span class="nr-code">' + escHtml(r.code) + '</span><span class="nr-tag">' + escHtml(r.typeName) + '</span></div><div class="nr-name">' + escHtml(r.name || '') + '</div><button type="button" class="nr-ghost" data-nrsettype="' + escHtml(r.uuid) + '">🏷️ Change</button></div>').join('') + '</details>';
+  } else if (c.noType) h += '<details class="nr-sec"><summary>🏷️ No job type saved (' + c.noType + ')</summary><div class="nr-note">These are judged by a guess from the code. Set the type and the target follows it.</div><button type="button" class="nr-ghost" data-nr="typeall">✅ Save every guess as the job type</button>'
     + d.groups.noType.map(r => '<div class="nr-row"><div class="nr-top"><span class="nr-code">' + escHtml(r.code) + '</span><span class="nr-tag">guess: ' + escHtml(r.guessName) + '</span></div><div class="nr-name">' + escHtml(r.name || '') + '</div><button type="button" class="nr-ghost" data-nrsettype="' + escHtml(r.uuid) + '">🏷️ Set type</button></div>').join('') + '</details>';
   h += '<button type="button" class="nr-ghost" data-nr="all">📋 See every bundle (information only)</button>';
   root.innerHTML = h;
 }
 async function nrPost(path, body) { const r = await fetch(PROXY + path, { method: 'POST', headers: { 'Content-Type': 'application/json', ...authHeaders() }, body: JSON.stringify(body) }), j = await r.json().catch(() => ({})); return { r, j }; }
 async function nrClick(e) {
-  const t = e.target.closest('[data-nr],[data-nrfix],[data-nrband],[data-nrsettype],[data-nrtype],[data-nrundo],[data-nrtypeundo]'); if (!t || t.disabled || nrBusy) return;
+  const t = e.target.closest('[data-nr],[data-nrfix],[data-nrband],[data-nrsettype],[data-nrtype],[data-nrundo],[data-nrtypeundo],[data-nrfine],[data-nrsugundo]'); if (!t || t.disabled || nrBusy) return;
   const v = t.dataset.nr, top = () => { const sh = document.getElementById('hub-sheet'); if (sh) sh.scrollTop = 0; };
   if (v === 'reload') return nrLoad();
   if (v === 'list') { nrView = 'list'; nrRow = null; nrPickType = ''; return nrRender(); }
@@ -17589,12 +17618,28 @@ async function nrClick(e) {
   if (v === 'typeall') { nrView = 'typeall'; nrMsg = ''; nrRender(); return top(); }
   if (v === 'typeback') { nrPickType = ''; return nrRender(); }
   if (t.dataset.nrtype) { nrPickType = t.dataset.nrtype; return nrRender(); }
-  if (t.dataset.nrsettype) { nrRow = nrData.groups.noType.find(r => r.uuid === t.dataset.nrsettype) || null; nrPickType = ''; nrView = nrRow ? 'type' : 'list'; nrMsg = ''; nrRender(); return top(); }
+  if (v === 'fine') { nrView = 'fine'; nrMsg = ''; nrRender(); return top(); }
+  if (v === 'sugall') { nrView = 'sugyes'; nrMsg = ''; nrRender(); return top(); }
+  if (t.dataset.nrsettype) { nrRow = nrData.groups.noType.find(r => r.uuid === t.dataset.nrsettype) || ((nrData.groups.suggestedSet || []).find(r => r.uuid === t.dataset.nrsettype)) || null; nrPickType = ''; nrView = nrRow ? 'type' : 'list'; nrMsg = ''; nrRender(); return top(); }
   nrBusy = true; t.disabled = true;
   try {
     if (t.dataset.nrband) {
       const { r, j } = await nrPost('/gp-band/setting', { above: Number(t.dataset.nrband) }); if (!r.ok) throw new Error(j.error || 'HTTP ' + r.status);
       nrMsg = '✓ Band saved: ' + j.band.above + ' points above the target (' + escHtml(j.readBack) + ').'; nrView = 'list'; await nrLoad(); return top();
+    }
+    if (t.dataset.nrfine || v === 'fineundo') {
+      const [lp, un] = (t.dataset.nrfine || '|').split('|'), { r, j } = await nrPost('/gp-band/fine-setting', v === 'fineundo' ? { undo: true } : { labourPct: Number(lp), under: Number(un) }); if (!r.ok) throw new Error(j.error || 'HTTP ' + r.status);
+      nrMsg = '✓ ' + (v === 'fineundo' ? 'Put back' : 'Saved') + ': Fine when labour is ' + j.setting.labourPct + '% of the price or more' + (j.setting.under ? ', or the price is under $' + j.setting.under : '') + ' (' + escHtml(j.readBack) + ').' + (v === 'fineundo' ? '' : ' <button type="button" class="nr-ghost nr-undo" data-nr="fineundo">↩ Undo this setting</button>');
+      nrView = 'list'; await nrLoad(); return top();
+    }
+    if (v === 'sugallyes') {
+      const { r, j } = await nrPost('/gp-band/suggest/apply', { confirm: true }); if (!r.ok) throw new Error(j.error || 'HTTP ' + r.status);
+      nrMsg = j.nothing ? 'Nothing to set.' : (j.ok ? '✓ ' : '⚠️ ') + j.count + ' job types set. ' + escHtml(j.readBack) + ' Nothing was written to ServiceM8.' + (j.eventId ? ' <button type="button" class="nr-ghost nr-undo" data-nrsugundo="' + escHtml(j.eventId) + '">↩ Undo the suggested job types</button>' : '');
+      if (typeof bsLoadTypes === 'function') bsLoadTypes(); nrView = 'list'; await nrLoad(); return top();
+    }
+    if (t.dataset.nrsugundo) {
+      const { r, j } = await nrPost('/gp-band/suggest/undo', { eventId: t.dataset.nrsugundo }); if (!r.ok) throw new Error(j.error || 'HTTP ' + r.status);
+      nrMsg = j.already ? 'Already undone.' : (j.ok ? '✓ ' : '⚠️ ') + j.restored + ' job types put back. ' + escHtml(j.readBack || ''); if (typeof bsLoadTypes === 'function') bsLoadTypes(); await nrLoad(); return top();
     }
     if (t.dataset.nrfix) {
       const row = [...nrData.groups.below, ...nrData.groups.above].find(r => r.uuid === t.dataset.nrfix);
